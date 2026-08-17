@@ -11,5 +11,11 @@ export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
   test: {
     include: ["test/schema-drift.test.ts"],
+    // drizzle-orm is ESM containing an internal require cycle. Left to
+    // Node's resolver, vitest require()s it and Node refuses the cycle
+    // outright, so the suite cannot even load. Inlining hands it to Vite,
+    // which loads it as ESM. This only shows up on a clean install, which
+    // is what CI does, so a passing local run does not prove it.
+    server: { deps: { inline: [/drizzle-orm/] } },
   },
 });
