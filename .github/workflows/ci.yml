@@ -28,21 +28,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: pnpm/action-setup@v4
         with:
-          python-version: "3.12"
-          cache: pip
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
 
       - name: Install
-        run: pip install -e ".[dev]"
+        run: pnpm install --frozen-lockfile
 
       - name: Lint
-        run: ruff check nahj tests
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
 
       - name: Unit tests
-        run: pytest -q
+        run: pnpm test
 
-      - name: End-to-end smoke test
+      - name: Build
+        run: pnpm build
+
+      - name: Schema drift
         env:
           DATABASE_URL: postgresql://nahj:nahj@localhost:5432/nahj
-        run: python scripts/smoke_test.py
+        run: pnpm test:db

@@ -1,0 +1,29 @@
+{
+  "name": "nahj",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.4",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @nahj/web dev",
+    "build": "pnpm -r build",
+    "test": "vitest run",
+    "test:db": "vitest run --config packages/db/vitest.config.ts",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "db:migrate": "tsx packages/db/src/migrate.ts",
+    "db:status": "tsx packages/db/src/status.ts",
+    "nahj": "tsx packages/pipeline/src/cli.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@types/node": "^22.10.5",
+    "eslint": "^9.17.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.19.0",
+    "vitest": "^2.1.8"
+  }
+}
