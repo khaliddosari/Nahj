@@ -1,0 +1,576 @@
+# Nahj - Product Requirements Document
+
+**Version** 2.0 (rebuild)
+**Owner** Khalid (solo, volunteer, non-commercial)
+**Date** 2026-08-11
+**Status** Draft for approval
+**Supersedes** the v1 data-layer implementation on `main`
+
+---
+
+## 0. How to read this document
+
+Section 1–7 is *what we are building and why*. Section 8 is *the stages*, and it is the part
+you will actually work from. Section 9 is the Claude Code integration, including the hook
+configuration that ships in `.claude/`.
+
+`PLAN.md` is the companion: prerequisites, every known risk with several solutions each, and
+an honest sanity check. Read this first, then that.
+
+---
+
+## 1. Thesis
+
+> Every registration period, CCIS students ask the same fifteen questions in the same group
+> chats, and the answers already exist - scattered across a Banner portal, four SharePoint
+> pages, two rating sites, a Box folder, and the memory of students who already took the
+> course. Nahj is the place those answers live.
+
+One sentence of scope discipline: **Nahj answers "which electives should I take, and can I
+even take them" for CCIS undergraduates.** Everything else is out of scope until that works.
+
+---
+
+## 2. The problem, stated as the questions students actually ask
+
+These are taken verbatim from the project brief. Every one maps to a feature, and every
+feature must trace back to one of these. If a proposed feature does not appear in this table,
+it does not get built.
+
+| # | The question | What answers it | Deterministic? |
+|---|---|---|---|
+| Q1 | "Which of the 16 electives should I register in?" | Ranked eligible list, scored | Yes, scored; LLM writes the explanation |
+| Q2 | "Is this course hard?" | Difficulty / workload / weekly-hours from student reviews | Yes |
+| Q3 | "Can I take these two together, or is that too much?" | Pair-load score from curated profiles + review workload | Yes |
+| Q4 | "Who usually teaches this course?" | Instructor history per course per term | Yes |
+| Q5 | "Who are the best professors regardless of course?" | Instructor pages with per-source ratings, never blended | Yes |
+| Q6 | "What is *actually* taught in this course?" | Curated course profile + official course spec + Box materials index | Yes |
+| Q7 | "What are the prerequisites for my cohort?" | Cohort-versioned prerequisite graph | Yes - must never be wrong |
+| Q8 | "Am I eligible right now?" | Eligibility evaluation against completed courses | Yes - must never be wrong |
+| Q9 | "Which electives are actually offered this semester?" | Section data per term | Yes, when Banner capture is fresh |
+| Q10 | "Was this course renamed / discontinued?" | Course code history and aliases | Yes |
+| Q11 | "What order should I take things in?" | Recommended schedule + prerequisite-chain depth | Yes |
+| Q12 | "Given my grades, what suits me?" | Scoring against per-subject grade averages | Yes, scored |
+| Q13 | Free-form: "I want to do ML but I'm bad at math, what now?" | LLM over the retrieved, eligible set | No - this is the one genuine LLM job |
+
+**The most important row in this table is that column 4 is almost entirely "Yes."** This is
+the central design decision of v2 and the biggest departure from v1: see §6.
+
+---
+
+## 3. Users
+
+**Primary - the deciding student.** CCIS undergraduate, level 6–8, Arabic-first, on a phone,
+during a registration window that is open for about a week. Has 10 minutes and low patience.
+Is going to cross-check whatever Nahj says against a group chat anyway, so Nahj must be
+*more* trustworthy than the group chat or it is worse than useless.
+
+**Secondary - the contributing student.** Has finished a course and is willing to spend three
+minutes saying what it was like. This person is the entire product. Without them there is no
+data that does not already exist elsewhere.
+
+**Tertiary - the maintainer (you).** Runs the Banner capture once a semester, works the review
+queues, approves curated profiles. Every design decision that adds recurring manual work for
+this person is a decision to eventually kill the project.
+
+**Non-user - the university.** Nahj is unofficial. It must never present itself as official,
+never store university credentials, and never do anything that would embarrass the college if
+a dean opened it. This is a hard constraint, not a preference.
+
+---
+
+## 4. Product principles
+
+These are testable rules, not slogans. Each one has an enforcement mechanism.
+
+| # | Principle | Enforced by |
+|---|---|---|
+| P1 | **A wrong prerequisite is the worst possible bug.** Telling a student they are eligible for a course they cannot register for destroys trust permanently. | Unparseable rules are stored `needs_review = true`, never dropped. Eligibility returns `uncertain[]` and the UI shows it. Unit tests. PostToolUse hook. |
+| P2 | **Never invent, always attribute.** Every fact on a page shows where it came from and when it was fetched. | `source_url` + `fetched_at` on every normalised row; UI renders a provenance line. |
+| P3 | **No blended scores.** "4.1 on unirate over 63 reviews, 3.8 on qeeem over 22" - never a single made-up number. | No aggregate column exists in the schema. |
+| P4 | **No university credentials, ever.** | There is no column for one. A `PreToolUse` hook blocks reading or writing `.env` and the Banner profile directory. |
+| P5 | **The deterministic layer decides, the model explains.** The model never picks what you are eligible for and never sees a course you cannot take. | `packages/core` is pure and LLM-free. Recommendation output is validated against the eligible set. |
+| P6 | **Degrade honestly.** No data is shown as "no data," never as a confident guess. Stale data shows its age. | `review_count = 0` renders an explicit empty state. Freshness banner when a source is > 30 days old. |
+| P7 | **The site works logged out.** Login buys persistence and contribution, not access. | Auth is stage S5, not S1. |
+| P8 | **Cheap by construction.** The product must be usable with the LLM budget at zero. | Hard budget cap in the client; every LLM surface has a non-LLM fallback path. |
+
+---
+
+## 5. Scope
+
+### In scope for v2.0
+
+- Public course pages for all CCIS electives (16 for CS, plus the equivalent sets for IS, IT, IST)
+- Cohort-versioned prerequisite graph, browsable and explainable
+- Client-side "what can I take" - student ticks completed courses, gets eligibility, no account
+- Instructor pages with per-source ratings and teaching history
+- Student-submitted course reviews with moderation
+- Deterministic elective scoring with a written explanation
+- Per-term offering data (which electives are actually running)
+- Arabic-first, RTL, mobile-first
+- Weekly automated refresh of everything that does not need a human
+
+### Out of scope for v2.0 (revisit later)
+
+- Transcript PDF upload (replaced at launch by the course ticker - see §8, S6)
+- RAG chatbot
+- Non-CCIS colleges
+- Non-elective (required) course planning
+- Anything that writes to the university's systems
+- Native mobile apps
+- Course materials hosting (we index and link to Box; we do not host)
+
+### Explicitly never
+
+- Scraping Blackboard (`lms.imamu.edu.sa`). Disallowed in `robots.txt`, behind SSO, and the
+  material is lecturer-owned intellectual property. The official course specification PDFs
+  the college publishes are the legitimate substitute and they are already linked from the
+  programme page.
+- Storing any student's university username or password.
+- Automating login to Banner with stored credentials.
+- Presenting Nahj as an official university service.
+
+---
+
+## 6. Why rebuild, and what v2 changes
+
+You chose a rebuild. This section is the justification that makes it a good decision rather
+than a wasteful one, plus an explicit list of what survives.
+
+### What v1 got right and v2 keeps (as design, re-implemented)
+
+1. **Cohort-versioned catalogs.** Prerequisites attach to `(program, admission_year)`, not to
+   courses. A 1444 student and a 1447 student take the same course under different rules. Any
+   schema that attaches prerequisites to a course is wrong for this domain.
+2. **Prerequisites as boolean expressions.** AND-groups of OR-options, with credit-hour and
+   level thresholds as their own clause shape. `(CS140 or CS141) and MATH201 and 90 hours` is
+   three groups.
+3. **Raw-first ingestion.** Store the snapshot, then parse. A parser bug is fixed by
+   re-running normalisation, not by re-scraping the university, and "what changed this week"
+   becomes a SQL query.
+4. **Content-hash dedupe on snapshots.** Keeps the append-only raw table survivable on a
+   512 MB free tier.
+5. **Manual Banner capture, no automation.** Given SAML + RSA 2FA and no unauthenticated
+   endpoint, section data is pulled by hand in Khalid's own browser and imported as a dated
+   file. See PLAN §4.2.
+6. **Arabic instructor identity with a guard.** Trigram similarity alone matches
+   `محمد العتيبي` to `محمد الشمري`. First and last token must also agree.
+7. **Three LLM surfaces, not eight.** LLM calls over structured HTML are slower, costlier and
+   *less* reliable than a parser, because a parser cannot hallucinate a plausible course code.
+8. **One config string per model.** Provider swapping must be a `.env` edit.
+
+### What v1 got wrong, and why that justifies the rebuild
+
+| # | Problem in v1 | Consequence | v2 answer |
+|---|---|---|---|
+| R1 | **Two runtimes with no contract.** A Python pipeline and a hypothetical Next.js app sharing a Postgres by convention. | Schema drift, duplicated query logic, two dependency trees, two CIs, two deploy targets - for one unpaid maintainer. | Single TypeScript monorepo. Types flow from the Drizzle schema into React components at compile time. |
+| R2 | **100% pipeline, 0% product.** The thing students use does not exist. | Ten thousand lines that produce nothing a student can open. | Product-first staging. A browsable site exists at S2, before any recommendation logic. |
+| R3 | **The valuable data is empty.** `course_profile` is the moat and it is an empty table. Everything that *was* scraped (professor ratings) is already available on qeeem and unirate. | Nahj offers nothing that a student cannot already get. | S3 is a data-acquisition stage with a named human process, not a code stage. |
+| R4 | **The recommendation is unevaluable.** One LLM call, no golden set, no regression test. | No way to know if it is helpful or actively harmful. | Deterministic scorer produces the *ranking*; LLM writes only the *prose*. The ranking is unit-tested against a golden set. |
+| R5 | **No contributor path - but also no contributors with write access.** Curation, moderation, Banner capture, review approval all require Khalid, by design: he is the sole gatekeeper for what renders as fact. | The project dies the semester he gets busy, and every edit must go through him regardless of mechanism. | Curated data lives in a versioned `course_profile` table, editable only by Khalid (directly, via a form, or via bot-collected submissions he approves). Every write is logged in `course_profile_revision` so nothing is lost and every change is attributable. |
+| R6 | **Transcript parsing is the riskiest, most expensive, most PII-heavy feature - and it was built first.** | Highest cost, highest legal exposure, and it gates the whole personalisation story. | Replaced at launch by a client-side course ticker. Zero PII, zero cost, thirty seconds of student time. Transcript upload becomes an optional convenience in S6. |
+| R7 | **Model IDs and prices were assumed, not verified.** `deepseek/deepseek-v4-flash` is configured for transcript vision, but **that model does not accept image input.** Prices in `PRICE_PER_MTOK` are also wrong (`0.10/0.20` configured vs `0.0679/0.168` actual). | The transcript path fails at runtime the first time a scanned PDF arrives. | Model capability is a typed registry with a `supportsVision` flag, and vision calls fail fast at config time, not runtime. |
+
+### The v2 architecture
+
+```
+                                   ┌──────────────────────────┐
+   SOURCES                         │  packages/core           │
+   ─────────                       │  PURE. No DB. No network.│
+   SharePoint plans   ──┐          │  No LLM. 100% testable.  │
+   unirate.xyz          │          │                          │
+   qeeem.com            ├─► raw ──►│  · prereq parser         │
+   Box index            │  snapshot│  · eligibility evaluator │
+   Course spec PDFs   ──┘  (jsonb, │  · Arabic name folding   │
+                           hashed) │  · elective scorer       │
+   Banner ─► manual pull ──┘       │  · Hijri/Gregorian terms │
+                                   └───────────┬──────────────┘
+                                               │
+        packages/db  ◄── Drizzle schema ───────┤
+             │           (one source of truth) │
+             │                                 │
+             ├──────────────► apps/web (Next.js, RTL, Arabic-first)
+             │                     │
+             └──► packages/pipeline│    packages/llm ──► OpenRouter
+                  (tsx CLI, run by │    (explanation only,
+                   GitHub Actions) │     budget-capped,
+                                   │     always optional)
+                                   ▼
+                              students
+```
+
+**Stack**
+
+| Layer | Choice | Why not the alternative |
+|---|---|---|
+| Language | TypeScript, Node 22 | One language for a solo maintainer beats the best-tool-per-job when the maintainer is unpaid. See PLAN §4.1 for the Python and hybrid options. |
+| Web | Next.js 15 App Router, React 19 | You already know it. RSC means most pages are a SQL query rendered on the server, no client state. |
+| Styling | Tailwind v4 | `dir="rtl"` plus logical properties handles Arabic correctly with no bidi hacks. |
+| ORM | Drizzle | SQL-first: migrations are readable `.sql` you review, not generated magic. Types are inferred from the schema. |
+| DB | Postgres on Neon (free) | Scales compute to zero after 5 min idle rather than *pausing the project* the way Supabase's free tier does after a week. A weekly cron sits exactly on that boundary. 512 MB. |
+| Scheduler | GitHub Actions cron | Free, unlimited frequency, has secrets, opens an issue on failure. Vercel Hobby caps function duration at 60s, which a full scrape will exceed. |
+| Scraping | `undici` + `cheerio`; no browser automation | Banner sections are exported by hand; qeeem's JSON endpoint is found once with browser devtools, then fetched directly. |
+| Auth | Auth.js v5, email magic link | Stage S5. No passwords to leak, and the university email domain is a natural student gate. |
+| Tests | Vitest, plus Postgres service container in CI | |
+| Monorepo | pnpm workspaces | Turborepo/Nx is overhead at four packages. |
+| Deploy | Vercel Hobby (web) + Neon (db) + GH Actions (pipeline) | Hobby forbids connecting to *organisation*-owned Git repos. `khaliddosari/Nahj` is a personal repo, so this is fine - but do not move it into an org. |
+
+**Cost at launch: $0/month** plus whatever OpenRouter credit is consumed by explanation text,
+which is capped in code and can be set to zero without breaking the product.
+
+---
+
+## 7. Data model - the load-bearing parts
+
+Full DDL lives in `packages/db/schema.ts`. These four decisions are the ones that are
+expensive to change later, so they are specified here.
+
+### 7.1 Catalog is `(program, admission_year)`
+
+```
+program ──< catalog ──< catalog_requirement >── course
+                │
+                └──< prerequisite_group ──< prerequisite_option >── course
+```
+
+A `catalog_requirement` row carries `kind` (`university_required`, `college_required`,
+`program_required`, `program_elective`, `free_elective`) and `level`. Electives are
+`kind = 'program_elective'`, which is how "the 16" is derived rather than hardcoded.
+
+### 7.2 Prerequisites are boolean expressions with provenance
+
+```
+prerequisite_group   -- ANDed together
+  ├── min_completed_credits   numeric   -- "90 hours" as its own clause
+  ├── min_level               int
+  ├── derived_from            source_kind
+  ├── confidence              numeric(3,2)
+  ├── needs_review            boolean       -- P1: never drop, always flag
+  └── prerequisite_option[]   -- ORed within the group
+        └── min_grade         text
+```
+
+`derived_from` and `confidence` exist because an LLM will eventually parse a messy admission
+announcement PDF, and when a student asks "where did this rule come from" the answer must be
+in the row, not in a log.
+
+### 7.3 Ratings are per-source and never merged
+
+```
+instructor_rating (instructor_id, source, score, raw_score, raw_scale, review_count, url, observed_at)
+```
+
+Append-only, one row per observation. The "current" view is `DISTINCT ON (instructor_id, source)`.
+There is deliberately no `overall_score` column. P3.
+
+### 7.4 `course_profile` is the moat
+
+This is the table that does not exist anywhere else on the internet, and it is hand-curated:
+
+```
+course_profile
+  summary_ar, topics[], assessment{midterm,project,final}
+  math_intensity, programming_intensity, theory_intensity   (1..5)
+  estimated_weekly_hours, has_project, project_weight
+  pairs_well_with[], pairs_badly_with[]
+  advice_ar
+  curated_by, curated_at, source_note, review_state
+```
+
+`review_state` is `llm_draft | human_reviewed | disputed`. Nothing renders to students as
+authoritative while it is `llm_draft` - it renders with a visible "draft, unverified" badge.
+
+**The database is the source of truth for this table.** Khalid is the only person with write
+access - there are no external contributors editing it directly, whether by form, by bot
+collection, or by hand. Because he is the sole gatekeeper regardless of mechanism, there is no
+benefit to routing edits through git and a pull request; that would only add a loader step and
+a review ceremony between an intake form response and the live page, without adding any safety
+that a database write doesn't already have under a single-writer model.
+
+What git-based curation *would* have bought - a durable, attributable history of every change -
+is instead bought directly with a companion table:
+
+```
+course_profile_revision (id, course_profile_id, changed_by, changed_at,
+                          diff jsonb, reason)
+```
+
+Every write to `course_profile` inserts a revision row first. Nothing is overwritten silently,
+and "what did this course profile say last semester, and who changed it" is a query, not an
+archaeology exercise through git log. This is the same guarantee PLAN R5 wanted from
+pull-request review, achieved without requiring contributors to use git.
+
+### 7.5 Every LLM call is logged, not just recommendations
+
+```
+llm_call (id, surface, model, prompt_tokens, completion_tokens, cost_usd,
+          latency_ms, cache_hit, created_at)
+```
+
+v1 stored cost on the `recommendation` table, which meant profile drafting and transcript
+parsing were invisible to the budget check - the cap undercounted every call that was not a
+recommendation. A dedicated table fixes that and makes `surface` a first-class dimension, so
+"where is the money going" is one `GROUP BY`. The pre-flight budget check reads from here.
+
+Recommendation results are cached on a hash of their retrieved context, and a cache hit is
+logged with `cost_usd = 0` so the hit rate is measurable. A student refreshing the page must
+never cost money twice.
+
+### 7.6 Instructor aliases are sticky
+
+```
+instructor_alias (id, instructor_id, source, external_id, raw_name,
+                  similarity, confirmed, confirmed_by, confirmed_at)
+```
+
+`confirmed` is how a human override survives the next scrape. Below the auto-match threshold
+the alias is created but left unconfirmed, and `pnpm nahj review instructors` is that queue.
+A wrong professor on a course page is worse than no professor.
+
+---
+
+## 8. Stages
+
+Each stage has an **entry condition**, a **definition of done** that is checkable, and a
+**demo** - the thing you can show a person at the end. If you cannot demo it, it is not done.
+
+Stages are sized for correctness, not speed (you chose no hard deadline). Time estimates are
+calendar estimates for one person working part-time, and they are guesses.
+
+---
+
+### S0 - Foundation
+
+**Entry** Nothing. Fresh repo (or `v2` branch of the existing one).
+**Estimate** ~1 week
+
+| Deliverable | Done when |
+|---|---|
+| pnpm workspace: `apps/web`, `packages/{core,db,pipeline,llm}` | `pnpm -r build` passes |
+| Drizzle schema + first migration | `pnpm db:migrate` applies against local Postgres and Neon |
+| `packages/core` skeleton with the pure modules stubbed and typed | `pnpm test` runs, 0 tests, 0 failures |
+| CI: typecheck, lint, test, on every push, with a Postgres service | Green check on a trivial PR |
+| `.claude/` hooks + `CLAUDE.md` installed | Editing an applied migration is blocked; see §9 |
+| Neon project + `DATABASE_URL` in GH secrets and `.env` | `pnpm db:status` prints table counts |
+
+**Demo** An empty but deployed Next.js page reading a row count from Neon.
+
+**Note** The five migrations from v1 (`002_raw_layer` … `007_views`) are a good starting
+point for the schema *design*. Translate them into `packages/db/schema.ts` deliberately, do
+not copy them - this is the moment to fix `course_profile.review_state` and the model-registry
+issue (R7) that v1 lacked.
+
+---
+
+### S1 - Ingest and normalise the factual layer
+
+**Entry** S0 done.
+**Estimate** ~2 weeks
+
+| Deliverable | Done when |
+|---|---|
+| `Source` base class: throttle, retry, content-hash dedupe, run bookkeeping | A source that returns identical content twice writes one snapshot |
+| SharePoint plan scraper (4 department pages + bachelor programme page) | Snapshots exist for CS, IS, IT, IST |
+| Plan normaliser → `course`, `catalog`, `catalog_requirement`, prerequisite graph | `pnpm nahj normalize plans --cohort 1447` populates the tables |
+| Prerequisite parser with the Arabic shapes | ≥ 40 unit tests, and **every** unparseable string lands in `needs_review`, none dropped |
+| Arabic subject-code alias map (`عال` → `CS`, `نظم` → `IS`, …) | Round-trips in tests |
+| unirate scraper + normaliser | Instructor rows with per-source ratings |
+| qeeem scraper (fetches the JSON endpoint found once by hand) | Same |
+| Instructor identity matching with the first/last-token guard | Test: `محمد العتيبي` does **not** match `محمد الشمري` |
+| Box shared-link index (metadata only, no file download) | Course → materials links |
+| Course-specification PDF index from the programme page | Course → official spec PDF |
+| `pnpm nahj status` - freshness, counts, storage, spend | Prints a readable table |
+| Weekly GH Actions workflow; opens an issue on failure | Manual `workflow_dispatch` run goes green |
+
+**Demo** `pnpm nahj status` showing four programmes, ~200 courses, a populated prerequisite
+graph, and N instructors matched across two rating sites.
+
+**Hard gate** Do not leave this stage while any prerequisite rule is silently dropped. Run
+`pnpm nahj review prereqs` and read every flagged row yourself.
+
+---
+
+### S2 - The public site
+
+**Entry** S1 done. This is the first stage that produces something a student can use.
+**Estimate** ~3 weeks
+
+| Deliverable | Done when |
+|---|---|
+| Arabic-first RTL layout, mobile-first, Tailwind v4 | Renders correctly at 360px |
+| `/` - what this is, who made it, the "unofficial" disclaimer | |
+| `/courses` - all electives per programme, filterable | |
+| `/courses/[code]` - the course page | Shows official description, prerequisites *for a selected cohort*, instructor history, materials links, reviews (or an honest empty state), and a provenance footer |
+| `/instructors/[id]` - per-source ratings side by side, courses taught | Never shows a blended number |
+| `/prerequisites` - cohort selector + prerequisite graph explorer | A 1444 student and a 1447 student see different rules |
+| Freshness banner when any source is > 30 days stale | |
+| `robots.txt`, `sitemap.xml`, OG tags in Arabic | |
+| Deployed on Vercel with the Neon connection | Public URL loads in under 2s on 3G |
+
+**Demo** Send the URL to five students in a group chat and watch what they click.
+
+**This is the earliest point the project has value.** Everything before it is scaffolding.
+
+---
+
+### S3 - Get the data that does not exist
+
+**Entry** S2 deployed. **This stage is mostly not code.**
+**Estimate** ~3 weeks, mostly waiting on humans
+
+| Deliverable | Done when |
+|---|---|
+| `course_profile` + `course_profile_revision` schema, admin write path, and validator | Writing a profile through the intake form or the admin view creates a revision row and rejects malformed input |
+| LLM drafting pass: official course spec PDF → draft profile | 16 drafts exist, all `review_state: llm_draft`, cost < $0.50 total |
+| A structured intake form (Google Form or a page on the site) | Live, linked, and shared |
+| **≥ 3 human respondents per elective** | 16 × 3 = 48 responses collected |
+| Every profile promoted to `human_reviewed` | `SELECT count(*) FROM course_profile WHERE review_state='llm_draft'` returns 0 |
+| `pairs_well_with` / `pairs_badly_with` filled from respondent answers | |
+
+**Demo** A course page that tells you something a group chat would have taken an hour to tell you.
+
+**This is the stage most likely to kill the project**, and it is the one with the least code
+in it. Budget more calendar time than feels reasonable. PLAN §4.4 has five options for
+getting this data if the form does not fill up.
+
+---
+
+### S4 - Eligibility, scoring, and the ticker
+
+**Entry** S3 has real profiles for at least 10 of the 16 electives.
+**Estimate** ~2 weeks
+
+| Deliverable | Done when |
+|---|---|
+| `evaluate()` in `packages/core` - pure, no DB | ≥ 30 tests including every `uncertain` path |
+| Client-side course ticker: student checks off completed courses + grades | Works logged out, state in URL/localStorage, no server write, no PII |
+| `/plan` - eligible / not-eligible / uncertain, with the *reason* for each | "Missing: CS2104" and "Rule we could not read: 'موافقة القسم' - check with the department" |
+| Deterministic elective scorer with **explainable weights** | Every score decomposes into named contributions the UI can render |
+| Golden test set: 10 realistic student profiles with expected rankings | Ranking changes fail CI |
+| Pair-load warning ("these two together is ~18 hrs/week") | |
+
+**Demo** Tick eight courses, get a ranked list with a plain-Arabic reason for every position,
+having never logged in and never uploaded anything.
+
+**Design note on the scorer.** It ranks; the LLM does not. A scorer is auditable, instant,
+free, testable, and works when OpenRouter is down or the budget is spent. Weights start
+hand-set and are tuned against the golden set - this is not machine learning and should not
+become machine learning.
+
+---
+
+### S5 - Accounts and contribution
+
+**Entry** S4 done. Deferred this late deliberately (P7).
+**Estimate** ~2 weeks
+
+| Deliverable | Done when |
+|---|---|
+| Auth.js v5 email magic link, university-domain gated | Sign-in works; non-university emails are rejected with a clear message |
+| Persist the ticker state to the account | Same result across devices |
+| Review submission form (difficulty, workload, usefulness, teaching quality, weekly hours, grade received, free text) | One review per student per course per term, enforced by a unique constraint |
+| Moderation queue for `role = 'moderator'` | Pending reviews are invisible to students |
+| Abuse controls: rate limit, minimum account age, profanity/PII screen on free text | |
+| Review aggregates feed the scorer and course pages | |
+
+**Demo** A second person signs up, writes a review, you approve it, it appears on the course page.
+
+---
+
+### S6 - The optional conveniences
+
+**Entry** S5 done and stable. Every item here is independently droppable.
+**Estimate** open-ended
+
+| Deliverable | Notes |
+|---|---|
+| Banner section import (manual export, once per semester) | See PLAN §4.2. Until this exists, "offered this term" degrades to "offered in the last 3 terms." |
+| Transcript upload as an alternative to the ticker | **Requires a vision-capable model.** `deepseek-v4-flash` is text-only. See PLAN §4.3. Text-layer PDFs can use the cheap text path; scans need vision. |
+| LLM explanation layer on the scorer output | The model receives only the already-ranked eligible set and writes prose. Cached on a context hash. Budget-capped. Fails to a static template. |
+| Admission-announcement ingestion for per-cohort prerequisite changes | The messiest source. LLM parse with `derived_from` + `confidence` + mandatory human review. |
+| Free-form Q&A (Q13) | The only true chat surface. RAG over course profiles and reviews. Not before everything above works. |
+
+---
+
+### S7 - Expansion
+
+Only after CCIS students are actually using it. Another college, or another university.
+The catalog model already supports multiple programmes; the scrapers do not. Assume every
+new institution is a fresh scraper and a fresh set of Arabic code aliases.
+
+---
+
+## 9. Claude Code integration
+
+### 9.1 Which stages are agent-driven
+
+| Stage | Claude's role | Your role |
+|---|---|---|
+| S0 Foundation | Scaffolding, config, CI - high leverage, low risk | Review, run once |
+| S1 Ingest | Parsers and normalisers, driven by tests you specify | **Read every prerequisite parse yourself.** P1. |
+| S2 Site | Components, routes, styling | Judge whether a student would actually use it |
+| S3 Data | Drafting profiles from official PDFs; nothing else | **All of it.** This stage is human work |
+| S4 Scoring | Implement the scorer; write the golden-set harness | **Set the weights and write the golden set.** These encode your judgement, not Claude's |
+| S5 Auth | Auth wiring, forms, moderation UI | Threat-model the abuse surface |
+| S6 Banner | Section-import parser and normaliser | Do the capture by hand; only you can pass the 2FA prompt |
+
+Rule of thumb: **Claude writes the machinery, you own every number and every rule that a
+student will act on.**
+
+### 9.2 The hooks
+
+`.claude/settings.json` ships in the repo. Seven hooks, each guarding a specific failure mode
+this project actually has:
+
+| Hook | Event / matcher | What it prevents |
+|---|---|---|
+| `block-secrets.sh` | `PreToolUse` on `Read\|Edit\|Write\|Bash` | Reading or writing `.env` or `*.transcript.*`. No Banner cookie jar exists to leak now that capture is manual, but `.env` and any transcript artifact must never enter a commit. **P4.** |
+| `block-applied-migration.sh` | `PreToolUse` on `Edit\|Write` | Editing a migration whose checksum is already recorded in `schema_migration`. This is the single most confusing failure mode in the v1 design. |
+| `guard-bash.sh` | `PreToolUse` on `Bash` | `rm -rf`, `git push --force`, pushing to `main`, `db:reset` / `DROP SCHEMA` against a non-localhost `DATABASE_URL`, and any scrape command aimed at production. |
+| `check-core-invariants.sh` | `PostToolUse` on `Edit\|Write` | Any change under `packages/core/` immediately runs the eligibility and prerequisite test suites. These are the P1 modules - a regression here is the worst bug the product can have. |
+| `typecheck-changed.sh` | `PostToolUse` on `Edit\|Write` | Type errors and lint drift accumulating silently across a long session. |
+| `session-context.sh` | `SessionStart` | Starting a session blind. Injects pipeline freshness, open review-queue counts, month-to-date LLM spend, and the current git branch. |
+| `remind-invariants.sh` | `UserPromptSubmit` | Injects P1/P3/P4 as explicit context when a prompt mentions prerequisites, eligibility, ratings, or credentials. |
+
+All blocking hooks use **exit code 2 with a message on stderr**, which is the unambiguous
+documented way for a `PreToolUse` hook to prevent a tool call. The JSON
+`hookSpecificOutput.permissionDecision` route is also available but the string values differ
+between documentation sections, so exit code 2 is the safer contract.
+
+`CLAUDE.md` carries the invariants in prose; the hooks carry them in code. Both, because
+prose is advisory and hooks are not.
+
+---
+
+## 10. Success metrics
+
+Non-commercial, so no revenue metric. What matters:
+
+| Metric | Target for v2.0 | How measured |
+|---|---|---|
+| Prerequisite correctness | **Zero** reported cases of "Nahj said I was eligible and registration rejected me" | Feedback link on every plan result |
+| Coverage | ≥ 14 of 16 electives at `human_reviewed` | SQL |
+| Contribution | ≥ 30 approved student reviews | SQL |
+| Use during a registration window | ≥ 100 distinct `/plan` completions | Vercel Analytics (privacy-preserving, no cookies) |
+| Maintainer burden | < 2 hours per semester of manual work | Honest self-report |
+| Cost | $0 infrastructure, < $2/month LLM | Neon + Vercel dashboards, `nahj status` |
+
+The first row is the only one that is non-negotiable.
+
+---
+
+## 11. Decisions that need you, not Claude
+
+These are listed with options in `PLAN.md §4`. They are recorded here so they do not get lost.
+
+1. Repo strategy for the rebuild: new repo, `v2` branch, or in-place (PLAN §4.0)
+2. Whether to formally ask the college/deanship for data access (PLAN §4.2, option B)
+3. Which university email domain gates sign-up, and whether alumni are allowed
+4. Whether reviews are pseudonymous or fully anonymous, and whether the grade received is public
+5. The elective scorer's weights (S4) - these encode a value judgement about what "good for
+   this student" means, and they should be yours
+6. What happens if a professor asks for their ratings page to be taken down (PLAN §4.19)
+
+---
+
+*End of PRD. Continue to `PLAN.md`.*

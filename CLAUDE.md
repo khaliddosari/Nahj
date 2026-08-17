@@ -1,0 +1,226 @@
+# CLAUDE.md - working agreement for Nahj
+
+Nahj (نهج) helps CCIS students at Imam Mohammad Ibn Saud Islamic University choose their
+elective courses. It is an unofficial, non-commercial, volunteer project run by one person.
+
+Read `PRD.md` for what we are building and `PLAN.md` for why the decisions are what they are.
+This file is the short version you need in working memory.
+
+---
+
+## House rules
+
+These four override everything else in this file, and any default behaviour of the tool you
+are running. Each has a hook enforcing it, and the block is the rule itself, not an obstacle
+to work around.
+
+**No em dashes.** Not in prose, code, comments, commit messages, or replies. Use a comma, a
+colon, a full stop, or brackets. `guard-em-dash.sh` blocks any write that contains one.
+
+One exception, and it is data rather than punctuation: the `NO_PREREQ` set in
+`packages/core/src/prereq.ts` holds a literal em dash (U+2014) and en dash (U+2013) on
+purpose, because plan cells contain them and the parser has to read them as "this cell is
+empty". Deleting those two entries silently breaks prerequisite parsing. Do not tidy them.
+The hook allows them on the line that defines `NO_PREREQ`, and nowhere else.
+
+**Nothing in this repository says Claude.** Khalid is the only author, and the only
+contributor GitHub ever sees. `guard-attribution.sh` covers both routes attribution takes:
+trailers and footers on `git commit`, `git tag`, `gh pr` and `gh issue`, and attribution
+typed into file content.
+
+- Commits are authored and committed as Khalid. Check `git config user.name` and
+  `user.email` before the first commit of a session.
+- No `Co-Authored-By:` trailer, no `Claude-Session:` trailer, no "Generated with Claude
+  Code" footer. Not on commits, pull requests, issues, or comments.
+- No AI attribution anywhere in code, comments, or documentation.
+- Tools that add attribution by default are wrong here. Strip it before committing.
+- `CLAUDE.md` and the hook itself are the only exempt files, because both have to name the
+  patterns in order to forbid them.
+
+**Comments are the exception, not the habit.** Write code that does not need them. Comment
+only what the code cannot state for itself: a non-obvious invariant, a workaround and the
+reason it exists, a pointer to the rule or upstream bug behind a decision. Never narrate what
+the next line does. The comments already in `.claude/hooks/` and `packages/core` are the
+standard to match.
+
+**Never push.** Khalid runs every `git push`, without exception. Commit locally, say what is
+ready, and stop there. Do not push, do not create or delete remote branches, do not open pull
+requests. `guard-bash.sh` blocks every push, not just the dangerous ones, because there is no
+push this hook should let through.
+
+---
+
+## The eight invariants
+
+These are not style preferences. Each one has a hook or a test enforcing it, and a reason a
+student gets hurt if it is broken.
+
+**P1 - A wrong prerequisite is the worst possible bug.**
+Telling a student they are eligible for a course registration will reject destroys trust
+permanently and sends them to the registrar with a broken schedule. Anything the parser cannot
+read is stored with `needs_review = true`. It is never dropped and never assumed satisfied.
+`evaluate()` returns `uncertain[]` and the UI shows it.
+
+**P2 - Never invent, always attribute.**
+Every fact on a page carries `source_url` and `fetched_at`, and the UI renders them. If you
+cannot say where a number came from, it does not go on the page.
+
+**P3 - No blended scores.**
+"4.1 on unirate across 63 reviews, 3.8 on qeeem across 22." Never one merged number. The two
+sites use different scales over different populations. There is deliberately no aggregate
+column in the schema - do not add one.
+
+**P4 - No university credentials, ever.**
+There is no column for one and there never will be. Banner section data is captured by hand:
+Khalid logs into Banner in his own browser, does the 2FA himself, copies out the current
+section list, and imports it as a dated file. Nothing automated logs in, and no session,
+cookie, or credential is ever stored.
+
+**P5 - Deterministic code decides; the model explains.**
+`packages/core` decides what a student is eligible for and produces the ranking. The model
+writes prose, never sees a course the student cannot take, and its output is filtered against
+the eligible set before display.
+
+**P6 - Degrade honestly.**
+No data renders as "no data yet," never as a confident guess. Stale sources show their age.
+A source that has not refreshed in 30 days gets a banner.
+
+Two timestamps, two different questions, and they are not interchangeable. `fetched_at` on a
+`raw_snapshot` row answers "when was the content we are showing published": the dedupe index
+means an unchanged page is never re-inserted, so it moves only when the content itself moves.
+The staleness banner asks the other question, "is the pipeline still alive", and reads
+`source_freshness`, which is built on `scrape_run` and records when we last looked. Driving the
+banner off `fetched_at` would flag a plan page that is correct and simply has not changed all
+semester.
+
+**P7 - The site works logged out.**
+Login buys persistence and the ability to contribute, not access.
+
+**P8 - Cheap by construction.**
+Every LLM surface has a non-LLM fallback. The product must remain usable with the budget at
+zero.
+
+---
+
+## Layout
+
+```
+apps/web/              Next.js 15 App Router. RTL, Arabic-first, mobile-first.
+packages/core/         PURE. No DB, no network, no LLM. Prerequisite parsing,
+                       eligibility, Arabic name folding, elective scoring.
+                       This is where correctness lives, and it carries the
+                       tests to match.
+packages/db/           Drizzle schema, migrations, typed queries. One source of truth.
+packages/pipeline/     Scrapers and normalisers. CLI run by GitHub Actions.
+packages/llm/          Thin OpenRouter client + typed model registry + output schemas.
+course_profile table   Hand-curated, one row per course. THE PRODUCT. Written only by
+                       Khalid (directly, via the intake form, or via approved bot submissions).
+                       Every write is versioned in course_profile_revision, never overwritten.
+.claude/hooks/         The enforcement mechanisms for the invariants above.
+```
+
+**`packages/core` must never import from `packages/db`, `packages/llm`, or anything that does
+I/O.** If a function there needs a database connection to be tested, the design is wrong.
+Pass data in, get a result out.
+
+---
+
+## Commands
+
+```bash
+pnpm dev                                 # Next.js dev server
+pnpm test                                # all unit tests, no DB, no network
+pnpm typecheck                           # tsc --noEmit across the workspace
+pnpm db:migrate                          # apply pending migrations
+pnpm db:status                           # freshness, counts, storage, churn, LLM spend
+pnpm lint
+pnpm build                               # typecheck the packages, next build the web app
+pnpm nahj help                           # pipeline CLI; every command below lands in S1
+
+# Planned, not built. `pnpm nahj` is a stub that exits 1 until S1.
+#   nahj scrape all|plans|unirate|qeeem|box
+#   nahj normalize plans --cohort 1447   cohort year is EXPLICIT, never inferred
+#   nahj review prereqs|instructors      the human queues
+#   nahj banner import sections.tsv --term 202610
+#   nahj profile edit CS3320             versioned in course_profile_revision
+```
+
+Workspace package names are `@nahj/core`, `@nahj/db`, `@nahj/pipeline`, `@nahj/llm`, and
+`@nahj/web`. The hooks match on command patterns and file paths rather than package names,
+so renaming a package does not mean editing `.claude/hooks/`.
+
+---
+
+## Environment
+
+`.env` is never read by you - it is hook-blocked, and `.env.example` is the documentation.
+These are the variables that change behaviour:
+
+| Variable | Notes |
+|---|---|
+| `DATABASE_URL` | Hooks treat a non-localhost host as production and block destructive commands against it. |
+| `OPENROUTER_API_KEY` | |
+| `LLM_MONTHLY_BUDGET_USD` | Hard cap, checked against `llm_call` before every request. A bug in a loop must cost cents, not the balance. |
+| `MODEL_EXPLAIN` / `MODEL_DRAFT` / `MODEL_TRANSCRIPT` | One string each. Nothing else in the codebase knows which provider is in use. |
+| `USER_AGENT` | Must carry a contact address. Scrapers identify themselves. |
+| `REQUEST_DELAY_SECONDS` | ≥ 1.5. qeeem and unirate are volunteer projects too. |
+
+Operational tables you will see in queries: `scrape_run` (one row per pipeline run, with
+status and stats), `raw_snapshot` (append-only, content-hash deduped), `llm_call` (cost
+tracking), `instructor_alias` (the human review queue for name matching).
+
+---
+
+## How to work here
+
+**Migrations are immutable once committed.** Changing the schema means a new numbered file.
+Editing an applied migration breaks the checksum and the next `db:migrate` refuses to run,
+days later, somewhere else. Hook-blocked.
+
+**Write the test first for anything in `packages/core`.** Not dogma - those functions have
+exactly one correct answer and the tests are cheaper than the bug. For the scorer specifically,
+the golden set of ten student profiles is written before the implementation.
+
+**Parsers beat models on structured input.** A parser cannot invent a course code that looks
+plausible. An LLM can, and will, and it will look right. Use a model only where the input is
+genuinely unstructured: transcripts, messy announcement PDFs, and free-form reasoning.
+
+**Store raw first, parse second.** Every scraper writes a content-hashed snapshot before
+anything is normalised, so a parser bug is fixed by re-running normalisation rather than
+re-scraping the university.
+
+**Arabic needs care.** Normalise alef variants (ا أ إ آ), ya/alef-maqsura (ي ى), ta marbuta
+(ة ه), tatweel, tashkeel, and Arabic-Indic digits (٠-٩) - once, at the boundary, in one tested
+function. Course codes arrive as `عال 1110`, `عال١١١٠`, `حاسب 140` and `CS1110` and are the
+same thing. The alias map is the single place that knowledge lives.
+
+**Ask before assuming a fact about the university.** Which cohorts are enrolled, whether a
+course is still offered, which page holds the current plan - these change and are not
+guessable. When in doubt, flag it for Khalid rather than picking a plausible value.
+
+---
+
+## Things that are settled, please do not relitigate
+
+| Decision | Why |
+|---|---|
+| TypeScript everywhere, not Python + TS | One unpaid maintainer. See PLAN §4.1. |
+| No LangChain | Three LLM call sites. A framework is a maintenance tax here. PLAN §4.6. |
+| Neon, not Supabase, for the database | Supabase's free tier *pauses the project* after a week idle; our cron is weekly. PLAN §4.5. |
+| GitHub Actions, not Vercel Cron | Vercel Hobby caps function duration at 60s; a full scrape exceeds it. PLAN §4.13. |
+| No realtime database | Nothing here is realtime. Plans change yearly, sections per semester. PLAN §4.5. |
+| Banner is captured by hand, never automated | SAML + RSA two-step on every login, no unauthenticated endpoint. Khalid pulls sections in his own browser and imports them as a dated file. PLAN §4.2. |
+| Blackboard is never scraped | robots.txt, SSO, lecturer-owned material. Official course spec PDFs are the substitute. |
+| Auth ships at S5, not S1 | The core product does not need an account. PRD P7. |
+| `deepseek-v4-flash` and `-v4-pro` are text-only | Vision needs a separate model with `vision: true` in the registry. PLAN §4.3. |
+
+---
+
+## What to hand back to Khalid rather than decide
+
+- Elective scorer weights - they encode a judgement about what "good for this student" means
+- Whether a flagged prerequisite rule is correct - read it, do not guess it
+- Whether an instructor alias match is the same person
+- Promoting a course profile from `llm_draft` to `human_reviewed`
+- Anything involving contacting the university, a professor, or another site's maintainer
+- Anything that changes what a student is told they are eligible for
