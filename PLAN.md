@@ -67,7 +67,7 @@ malpractice, so here is the explicit ledger.
 | Prerequisites as AND-groups of OR-options, with credit and level thresholds as their own clause | This is what the plan cells actually say. `(CS140 or CS141) and MATH201 and 90 hours` is three groups. |
 | `needs_review` instead of dropping unparseable rules | P1. A dropped prerequisite means telling a student they are eligible for a course they cannot register for. |
 | Raw-snapshot-first ingestion with content-hash dedupe | Parser bugs are fixed by re-running normalisation, not by re-scraping the university. Also keeps the raw table survivable on 512 MB. |
-| Arabic subject alias map (`عال`→CS, `نظم`→IS, `تقن`→IT, `درم`/`معل`→IST, `ريض`→MATH, `حصء`→STAT) | Hard-won. Copy it verbatim; it is the highest-value 30 lines in the old repo. |
+| Arabic subject alias map (`عال`→CS, `نال`→IS, `تال`→IT, `ريض`→MATH, `احص`→STAT, `فيز`→PHYS, `نجل`→ENG) | The *idea* is hard-won. The v1 table was not: it listed `نظم`/`تقن`/`درم`/`معل` and `حصء`, which are department words and a misspelling, not the prefixes any plan uses. Corrected against the 1447 CCIS plan by counting which prefix dominates each program's section. Verify a prefix against a real plan before adding it; a wrong entry resolves to a course that does not exist and nothing errors. |
 | Instructor matching = trigram similarity **plus** a first/last-token guard | Token-set similarity alone happily matches `محمد العتيبي` to `محمد الشمري`. |
 | Per-source ratings, never blended | P3. |
 | Manual Banner capture, no automation | Given SAML + RSA 2FA on every login and no unauthenticated endpoint, capturing by hand is the correct answer. §4.2. |

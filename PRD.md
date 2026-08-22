@@ -373,7 +373,7 @@ issue (R7) that v1 lacked.
 | SharePoint plan scraper (4 department pages + bachelor programme page) | Snapshots exist for CS, IS, IT, IST |
 | Plan normaliser → `course`, `catalog`, `catalog_requirement`, prerequisite graph | `pnpm nahj normalize plans --cohort 1447` populates the tables |
 | Prerequisite parser with the Arabic shapes | ≥ 40 unit tests, and **every** unparseable string lands in `needs_review`, none dropped |
-| Arabic subject-code alias map (`عال` → `CS`, `نظم` → `IS`, …) | Round-trips in tests |
+| Arabic subject-code alias map (`عال` → `CS`, `نال` → `IS`, `تال` → `IT`, …) | Round-trips in tests, and every prefix is one seen in a real plan |
 | unirate scraper + normaliser | Instructor rows with per-source ratings |
 | qeeem scraper (fetches the JSON endpoint found once by hand) | Same |
 | Instructor identity matching with the first/last-token guard | Test: `محمد العتيبي` does **not** match `محمد الشمري` |

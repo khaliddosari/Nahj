@@ -7,10 +7,28 @@ import { isOk, parsePrerequisites } from "../src/prereq.js";
 import { canonicalSubject, courseCode } from "../src/subjects.js";
 
 describe("subject mapping", () => {
-  it("maps Arabic prefixes", () => {
+  // Verified against the 1447 CCIS plan by counting which prefix dominates
+  // each program's section: تال under بكالوريوس تقنية المعلومات, نال under
+  // نظم معلومات, عال under علوم الحاسب. Confirmed by Khalid. These are the
+  // codes the plans actually use; نظم and تقن are the department words.
+  it("maps the CCIS program prefixes", () => {
     expect(canonicalSubject("عال")).toBe("CS");
-    expect(canonicalSubject("نظم")).toBe("IS");
-    expect(canonicalSubject("تقن")).toBe("IT");
+    expect(canonicalSubject("نال")).toBe("IS");
+    expect(canonicalSubject("تال")).toBe("IT");
+  });
+
+  it("maps the service subjects that CCIS plans depend on", () => {
+    expect(canonicalSubject("ريض")).toBe("MATH");
+    expect(canonicalSubject("احص")).toBe("STAT");
+    expect(canonicalSubject("فيز")).toBe("PHYS");
+    expect(canonicalSubject("نجل")).toBe("ENG");
+  });
+
+  it("resolves the real codes seen in the plan", () => {
+    expect(courseCode("تال", "1410")).toBe("IT1410");
+    expect(courseCode("نال", "1460")).toBe("IS1460");
+    expect(courseCode("احص", "1011")).toBe("STAT1011");
+    expect(courseCode("فيز", "1103")).toBe("PHYS1103");
   });
 
   it("passes Latin codes through", () => {
@@ -115,10 +133,21 @@ describe("OR", () => {
 
 describe("mixed", () => {
   it("handles an AND of ORs", () => {
-    const parsed = parsePrerequisites("عال 1110 أو عال 1130 + نظم 2210");
+    // نال, not نظم. This fixture used the department word until the 1447 plan
+    // showed which prefix the codes actually carry.
+    const parsed = parsePrerequisites("عال 1110 أو عال 1130 + نال 2210");
     expect(parsed.groups).toHaveLength(2);
     expect(parsed.groups[0]!.options).toEqual(["CS1110", "CS1130"]);
     expect(parsed.groups[1]!.options).toEqual(["IS2210"]);
+  });
+
+  // The department words are not course-code prefixes, so a cell using one is
+  // something we have not seen and must not silently resolve. Flagging beats
+  // inventing IS2210 out of a token no plan uses.
+  it("flags a department word used where a code prefix belongs", () => {
+    const parsed = parsePrerequisites("نظم 2210");
+    expect(parsed.groups).toEqual([]);
+    expect(parsed.unparsed).toContain("نظم 2210");
   });
 });
 
