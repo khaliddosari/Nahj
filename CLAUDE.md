@@ -48,6 +48,16 @@ ready, and stop there. Do not push, do not create or delete remote branches, do 
 requests. `guard-bash.sh` blocks every push, not just the dangerous ones, because there is no
 push this hook should let through.
 
+**Docs ship with the change, not after it.** Decisions get revised mid-session, and the commit
+usually lands before the prose catches up. `guard-doc-drift.sh` refuses a `git commit` whose
+staged changes would leave `CLAUDE.md` or `README.md` describing a repo that no longer exists.
+
+It checks exact identifiers only, never whether the prose reads well: every `package.json`
+script appears in Commands, every `.env.example` variable appears in Environment, every new
+workspace package appears in Layout, no doc still names a column a staged migration renames,
+and a hardcoded test count still matches the suite. When it blocks, fix the doc and commit both
+together. If the rule itself is wrong, change the hook rather than working around it.
+
 ---
 
 ## The eight invariants
@@ -138,6 +148,7 @@ Pass data in, get a result out.
 ```bash
 pnpm dev                                 # Next.js dev server
 pnpm test                                # all unit tests, no DB, no network
+pnpm test:db                             # schema-drift suite; needs DATABASE_URL and a live Postgres
 pnpm typecheck                           # tsc --noEmit across the workspace
 pnpm db:migrate                          # apply pending migrations
 pnpm db:status                           # freshness, counts, storage, churn, LLM spend
