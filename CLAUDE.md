@@ -170,7 +170,7 @@ These are the variables that change behaviour:
 | `OPENROUTER_API_KEY` | |
 | `LLM_MONTHLY_BUDGET_USD` | Hard cap, checked against `llm_call` before every request. A bug in a loop must cost cents, not the balance. |
 | `MODEL_EXPLAIN` / `MODEL_DRAFT` / `MODEL_TRANSCRIPT` | One string each. Nothing else in the codebase knows which provider is in use. |
-| `USER_AGENT` | Must carry a contact address. Scrapers identify themselves. |
+| `USER_AGENT` | Sent on every scraper request. |
 | `REQUEST_DELAY_SECONDS` | ≥ 1.5. qeeem and unirate are volunteer projects too. |
 
 Operational tables you will see in queries: `scrape_run` (one row per pipeline run, with

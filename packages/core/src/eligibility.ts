@@ -24,6 +24,14 @@ const GRADE_POINTS: Record<string, number> = {
   "ممتاز مرتفع": 5.0, "ممتاز": 4.75, "جيد جدا مرتفع": 4.5,
   "جيد جدا": 4.0, "جيد مرتفع": 3.5, "جيد": 3.0, "مقبول مرتفع": 2.5,
   "مقبول": 2.0, "راسب": 1.0,
+  // A withdrawal, which students report as their outcome on unirate. Scored
+  // at the floor rather than left unmapped so it aggregates as the worst
+  // outcome instead of vanishing from the counts.
+  //
+  // 1.0 is the bottom of Imam's 5.0 scale, tied with F and راسب, and the
+  // value matters less than the fact that it is below PASSING_THRESHOLD:
+  // dropping a course must never satisfy a prerequisite.
+  "حذفت المادة": 1.0,
 };
 
 const PASSING_THRESHOLD = 2.0;

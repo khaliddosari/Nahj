@@ -25,6 +25,24 @@ describe("grades", () => {
     expect(gradePoints("F")).toBe(1.0);
   });
 
+  // Students report 'حذفت المادة' as their outcome on unirate, and it is
+  // treated as the bottom of the scale rather than as missing data.
+  //
+  // The second assertion is the one that matters. A withdrawal must never
+  // satisfy a prerequisite, so it has to sit below PASSING_THRESHOLD. Giving
+  // it any value at or above 2.0 would tell a student who dropped a course
+  // that they had completed it, which is P1.
+  it("treats a withdrawal as the lowest grade, never as a pass", () => {
+    expect(gradePoints("حذفت المادة")).toBe(1.0);
+    expect(isPassing("حذفت المادة")).toBe(false);
+  });
+
+  it("does not let a withdrawal satisfy a prerequisite", () => {
+    const result = evaluate([{ options: ["CS1110"] }], [{ code: "CS1110", grade: "حذفت المادة" }]);
+    expect(result.eligible).toBe(false);
+    expect(result.missing).toEqual(["CS1110"]);
+  });
+
   it("reads Arabic letters", () => {
     expect(gradePoints("أ+")).toBe(5.0);
     expect(gradePoints("ج")).toBe(3.0);
