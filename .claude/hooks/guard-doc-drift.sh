@@ -36,7 +36,11 @@ fi
 cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null)
 [ -z "$cmd" ] && exit 0
 
-printf '%s' "$cmd" | grep -Eq 'git[[:space:]]+commit([[:space:]]|$)' || exit 0
+# Anchored to a command position, not matched anywhere in the string. An
+# unanchored match fires on `sed '/git commit/'` and on any heredoc that
+# happens to quote the phrase, which is how this hook first blocked a plain
+# file read.
+printf '%s' "$cmd" | grep -Eq '(^|[;&|]|&&|\|\||[[:space:]]-c[[:space:]])[[:space:]]*git[[:space:]]+commit([[:space:]]|$)' || exit 0
 
 REPO="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}"
 [ -d "$REPO" ] || exit 0
@@ -44,12 +48,23 @@ cd "$REPO" || exit 0
 
 DOCS="CLAUDE.md README.md"
 
-# `git commit -a` stages tracked changes at commit time, so the index does not
-# yet hold them and --cached would report an empty changeset. Diff against HEAD
-# in that case or every check below silently passes on exactly the commits that
-# sweep up the most files.
-if printf '%s' "$cmd" | grep -Eq 'git[[:space:]]+commit[^|;]*[[:space:]]-[a-zA-Z]*a'; then
-  staged=$(git diff --name-only HEAD 2>/dev/null)
+# What this commit will contain is not necessarily what the index holds right
+# now. A PreToolUse hook runs BEFORE the command, so for the usual
+# `git add X && git commit -m ...` the index is still whatever it was, and
+# reading --cached here reports the previous state. That is not a corner case:
+# it is how almost every commit in this repo is made, and it silently disabled
+# every check below until it was caught.
+#
+# `git commit -a` has the same shape for a different reason, staging tracked
+# changes at commit time.
+#
+# So whenever the command stages anything itself, fall back to the working
+# tree via porcelain, which covers staged, modified and untracked in one pass.
+# That over-approximates: it can name a file this particular commit will not
+# include. For a guard, over-approximating is the safe direction, and every
+# message names the exact file so an unnecessary block is still actionable.
+if printf '%s' "$cmd" | grep -Eq 'git[[:space:]]+add([[:space:]]|$)|git[[:space:]]+commit[^|;]*[[:space:]]-[a-zA-Z]*a'; then
+  staged=$(git status --porcelain 2>/dev/null | sed 's/^...//' | sed 's/^.* -> //')
 else
   staged=$(git diff --cached --name-only 2>/dev/null)
 fi
@@ -151,4 +166,73 @@ if [ -n "$problems" ]; then
   exit 2
 fi
 
-exit 0
+# --- the review gate ------------------------------------------------------
+# Everything above only catches drift with a literal identifier behind it, and
+# most drift has none. A decision gets revised, the prose keeps describing the
+# old one, and no grep can see it. Migration 010 is the case in point: CLAUDE.md
+# called unirate a five-point scale when it publishes percentages, and not one
+# identifier had changed.
+#
+# That half cannot be automated, so this does the next best thing and refuses
+# the commit until the docs have actually been reread. It is a block rather
+# than a printed note on purpose. A note is read once and skipped forever
+# after; a refused tool call has to be answered.
+#
+# It fires once per distinct set of non-doc changes. The fingerprint ignores
+# *.md deliberately, so that updating a doc in response does not re-arm the
+# gate and turn every commit into three attempts.
+
+code_changed=$(printf '%s\n' "$staged" | grep -v '\.md$')
+[ -z "$code_changed" ] && exit 0
+
+GIT_DIR_PATH=$(git rev-parse --git-dir 2>/dev/null) || exit 0
+marker="$GIT_DIR_PATH/nahj-doc-review-ack"
+
+# Fingerprinted from the same view of the world the checks used, or the gate
+# would key off a stale index for exactly the `git add && git commit` case it
+# most needs to cover. The file list is folded in alongside the diff so that
+# adding an untracked file counts as a different change.
+fingerprint=$( { printf '%s\n' "$code_changed"; git diff HEAD -- . ':(exclude)*.md' 2>/dev/null; } | git hash-object --stdin 2>/dev/null)
+[ -z "$fingerprint" ] && exit 0
+[ -f "$marker" ] && [ "$(cat "$marker" 2>/dev/null)" = "$fingerprint" ] && exit 0
+printf '%s' "$fingerprint" > "$marker" 2>/dev/null
+
+# Name the surfaces this particular change is most likely to have invalidated,
+# rather than printing the same four filenames every time. A generic checklist
+# is skimmed; a specific one gets read.
+surfaces=""
+surface() { case "$surfaces" in *"$1"*) ;; *) surfaces="${surfaces}  - $1"$'\n' ;; esac; }
+while read -r f; do
+  case "$f" in
+    packages/db/migrations/*|packages/db/src/schema.ts)
+      surface "schema changed: does CLAUDE.md still describe these tables and invariants correctly?" ;;
+    packages/core/*)
+      surface "packages/core changed: it holds P1. Do the eight invariants still say what the code does?" ;;
+    packages/pipeline/*)
+      surface "pipeline changed: is the Commands block, and the S1 list inside it, still accurate?" ;;
+    packages/llm/*)
+      surface "llm changed: check the Environment table and the model-registry claims." ;;
+    apps/web/*)
+      surface "web changed: README's Layout and anything it promises a student can open." ;;
+    .claude/hooks/*|.claude/settings.json)
+      surface "hooks changed: the house rules describe these. Do they still?" ;;
+  esac
+done <<< "$code_changed"
+
+{
+  echo "Docs review required before this commit."
+  echo
+  echo "Nothing mechanical is wrong. This is the half no check can see: whether"
+  echo "the prose still describes what the code now does. Khalid revises"
+  echo "decisions mid-session, so assume something above is stale until you have"
+  echo "looked."
+  echo
+  [ -n "$surfaces" ] && { echo "Most likely affected by what is staged:"; printf '%s' "$surfaces"; echo; }
+  echo "Read the relevant parts of CLAUDE.md and README.md now, and PRD.md or"
+  echo "PLAN.md if this change alters a decision either of them records. Update"
+  echo "whatever no longer matches and stage it with this commit."
+  echo
+  echo "Then run the same commit again. This gate clears itself once per change,"
+  echo "so the retry goes through and a doc edit will not re-arm it."
+} >&2
+exit 2

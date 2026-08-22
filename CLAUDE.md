@@ -62,14 +62,33 @@ commit tends to land before the prose catches up. `guard-doc-drift.sh` refuses a
 whose staged changes would leave `CLAUDE.md` or `README.md` describing a repo that no longer
 exists. It is aimed at you: hooks only see tool calls, so Khalid's own commits never reach it.
 
-It checks exact identifiers only, never whether the prose reads well: every `package.json`
-script appears in Commands, every `.env.example` variable appears in Environment, every new
-workspace package appears in Layout, no doc still names a column a staged migration renames,
-and a hardcoded test count still matches the suite.
+It blocks two ways, and the second is the important one.
 
-When it blocks, update the doc and commit both together. Like the four rules above, the block
-is the rule and not an obstacle to route around: do not edit the hook to get past it. If a
-check is genuinely wrong, say so and let Khalid decide.
+**Mechanical checks**, which catch drift with a literal identifier behind it: every
+`package.json` script appears in Commands, every `.env.example` variable appears in
+Environment, every new workspace package appears in Layout, no doc still names a column a
+staged migration renames, and a hardcoded test count still matches the suite. These block until
+you actually fix them.
+
+**A review gate**, which fires once per distinct set of non-doc changes and is the standing
+instruction, not a formality. Most drift has no identifier behind it: a decision gets revised,
+the prose keeps describing the old one, and nothing can grep for that. Migration 010 is the
+case in point, where CLAUDE.md called unirate a five-point scale when it publishes percentages
+and not one identifier had changed. So when the gate fires, genuinely reread the parts of
+`CLAUDE.md` and `README.md` your change touches, and `PRD.md` or `PLAN.md` if it alters a
+decision either records. Update what no longer matches, stage it, and run the commit again. The
+gate clears itself for that change, and staging a doc edit does not re-arm it.
+
+Retrying without having read anything is the one way to defeat this, and it defeats the whole
+point. Like the four rules above, the block is the rule and not an obstacle to route around:
+do not edit the hook to get past it. If a check is genuinely wrong, say so and let Khalid
+decide.
+
+It errs toward firing. A hook runs before its command, so on the usual
+`git add X && git commit` the index still holds the previous state, and the hook reads the
+working tree instead: it can therefore name a file this particular commit will not include.
+It also matches on the phrase `git commit`, so a `sed` or heredoc quoting it will trip the
+gate. Both are the safe direction for a guard, and both clear on retry.
 
 ---
 
