@@ -1,0 +1,164 @@
+# نهج · Nahj
+
+Helps CCIS students at Imam Mohammad Ibn Saud Islamic University work out which elective
+courses to take, and whether they can even take them.
+
+Unofficial, non-commercial, volunteer. Not affiliated with the university.
+
+**Stage: S0.** The foundation exists. There is nothing a student can open yet.
+
+---
+
+## What problem this solves
+
+Every registration period the same questions go round the same group chats. Which of the
+electives should I take? Is this one hard? Can I take these two together? Who teaches it? What
+are the prerequisites for *my* admission year? The answers exist, scattered across a Banner
+portal, four department pages, two rating sites, a Box folder, and the memory of students who
+already took the course.
+
+The part that genuinely needs software is narrow: **prerequisites are versioned by admission
+cohort**, and working out what one specific student is eligible for is fiddly enough to be
+worth automating. Everything else is a data-collection problem wearing a software costume.
+
+---
+
+## Quick start
+
+Requires Node 22+, pnpm 9+, and Postgres 14+ (local, or Docker).
+
+```bash
+pnpm install
+cp .env.example .env            # then set DATABASE_URL; the CLIs read it directly
+docker compose up -d --wait     # Postgres 16, the same image CI uses
+
+pnpm db:migrate                 # apply schema
+pnpm db:status                  # freshness, counts, storage, spend
+pnpm test                       # 121 tests, no database, no network
+pnpm dev                        # http://localhost:3000
+```
+
+`docker-compose.yml` is only for local work. Skip it if you already have Postgres on
+port 5432, and point `DATABASE_URL` at that instead.
+
+`pg_trgm`, `unaccent` and `pgcrypto` must be available. They are enabled by the first
+migration and all three are present on Neon's free tier. `pg_trgm` is not optional: Arabic
+instructor matching uses its similarity operator.
+
+---
+
+## Layout
+
+```
+apps/web/              Next.js 15 App Router, RTL and Arabic-first
+packages/core/         PURE: no DB, no network, no LLM. Where correctness lives.
+packages/db/           Drizzle schema, numbered SQL migrations, the migrator
+packages/pipeline/     Scrapers and normalisers, run by GitHub Actions  (S1)
+packages/llm/          Thin OpenRouter client + typed model registry
+data/course-profiles/  Hand-curated YAML, one file per course           (S3)
+```
+
+---
+
+## The parts worth knowing about
+
+### Prerequisites are versioned by cohort
+
+They do **not** attach to courses. They attach to a `catalog`, and a catalog is the pair
+`(program, admission_year)`. A student admitted in 1444 and one admitted in 1447 take the same
+course under different rules, and a generic course catalog cannot express that.
+
+Rules are stored as boolean expressions, because that is what they are:
+
+```
+prerequisite_group        <- ANDed together
+  └── prerequisite_option <- ORed within a group
+```
+
+`(CS140 or CS141) and MATH201 and 90 credit hours` is three groups.
+
+### Nothing unreadable is ever dropped
+
+A plan cell that the parser cannot understand is stored with `needs_review = true`, with its
+original text, rather than discarded. Dropping it would mean telling a student they are
+eligible for a course registration will reject, which is the worst failure this system can
+have.
+
+`evaluate()` therefore reports `uncertain[]` alongside its verdict, and `verdict()` collapses
+the two into the three states the UI renders:
+
+```
+eligible | not_eligible | uncertain
+```
+
+`uncertain` is rendered to the student, naming the rule we could not read, so they can go and
+check it. A plain boolean would force every unreadable rule into a lie in one direction or the
+other, which is why `if (result.eligible)` is never the right read on its own.
+
+### The same professor has three different names
+
+`د. محمد بن عبد الله العتيبي` on unirate is `محمد عبدالله العتيبي` on qeeem. Normalisation
+folds titles, alef and ya forms, tashkeel, tatweel, `بن`, and `عبد الله` / `عبدالله`.
+
+Matching then scores normalised keys **with a guard**: the first and last name tokens must
+also agree. (The trigram indexes in the schema narrow the candidate set; the score itself is an
+Indel ratio in `packages/core`, which stays pure.) Similarity alone happily matches `محمد العتيبي` to `محمد الشمري`, and a wrong
+professor on a course page is worse than no professor. Below the threshold the alias is
+created but flagged for human review, and a confirmed match survives the next scrape.
+
+### Ratings are never blended
+
+"4.1 on unirate across 63 reviews, 3.8 on qeeem across 22." There is deliberately no aggregate
+column in the schema. The two sites use different scales over different populations, so a
+single merged number would be a fabrication.
+
+### Migrations are immutable
+
+Numbered SQL, applied in order, checksummed in `schema_migration`. Editing an applied
+migration is an error, not a convenience: the migrator refuses to run, and an editor hook
+blocks the edit. Schema changes mean a new numbered file.
+
+### Model capability is typed
+
+`packages/llm/src/registry.ts` records which models accept images. Passing images to a
+text-only surface is a **compile error**, and pointing a vision surface at a text-only model
+fails at **boot**, not on the first scanned document in production. v1 shipped
+`deepseek-v4-flash` configured for transcript vision; that model is text-only.
+
+---
+
+## Testing
+
+```bash
+pnpm test         # unit tests: no database, no network
+pnpm typecheck    # also enforces the vision-capability guard
+pnpm lint
+```
+
+Tests concentrate on the parts that must never be wrong: prerequisite parsing, eligibility
+evaluation, and Arabic name folding. CI additionally applies the migrations to a real Postgres
+and asserts the Drizzle schema has not drifted from the SQL.
+
+---
+
+## What this project will not do
+
+- Scrape Blackboard. Disallowed in `robots.txt`, behind SSO, lecturer-owned material. The
+  official course specification PDFs are the legitimate substitute.
+- Store any student's university username or password. There is no column for one.
+- Automate login to Banner with stored credentials.
+- Present itself as an official university service.
+
+Scrapers identify themselves with a contact address and rate limit. qeeem and unirate are
+small volunteer projects too.
+
+---
+
+## Contributing
+
+The most valuable contribution is not code. It is `data/course-profiles/*.yaml`: what these
+courses are actually like, from people who took them. That file is the only part of this
+project that cannot be found anywhere else on the internet, and it is edited by pull request
+so every change has a readable diff.
+
+If you took one of these electives, that is the thing to send.

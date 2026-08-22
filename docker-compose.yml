@@ -1,0 +1,38 @@
+# Local Postgres for development and the schema-drift suite.
+#
+# postgres:16 is deliberately the same image as the service container in
+# .github/workflows/ci.yml. A version difference between here and CI would
+# show up as a suite that passes locally and fails on push, which is the
+# slowest possible way to find out. The three extensions migration 001
+# enables (pgcrypto, pg_trgm, unaccent) all ship with this image.
+#
+#   docker compose up -d
+#   docker compose down            stop, keep the data
+#   docker compose down -v         stop and discard the database
+#
+# The credentials match the ones CI uses and are throwaway by design. Nothing
+# in this file is a secret, and nothing in it should ever point at Neon.
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: nahj-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nahj
+      POSTGRES_PASSWORD: nahj
+      POSTGRES_DB: nahj
+    ports:
+      - "5432:5432"
+    volumes:
+      - nahj-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # `docker compose up -d --wait` blocks on this, so the first db:migrate
+      # cannot race Postgres finishing its own bootstrap.
+      test: ["CMD-SHELL", "pg_isready -U nahj -d nahj"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  nahj-pgdata:

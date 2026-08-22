@@ -1,10 +1,12 @@
 .env
-/README.md
 node_modules/
 .next/
 dist/
 *.tsbuildinfo
 coverage/
+
+# Editor and preview scaffolding. Local to one machine, not part of the project.
+.claude/launch.json
 
 # Banner session state. Contains an authenticated cookie jar.
 # This must never reach the repository.
