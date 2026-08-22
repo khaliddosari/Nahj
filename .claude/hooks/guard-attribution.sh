@@ -42,7 +42,10 @@ fi
 
 path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty' 2>/dev/null)
 # Paths arrive with Windows separators, so match on a normalised copy.
-case "$(printf '%s' "$path" | tr '\' '/')" in
+# Pure bash rather than tr: the tr form needs an unescaped backslash, which
+# GNU tr warns about on every call, so it printed noise on every edit.
+backslash='\'
+case "${path//"$backslash"//}" in
   */CLAUDE.md|CLAUDE.md|*/guard-attribution.sh) exit 0 ;;
 esac
 
