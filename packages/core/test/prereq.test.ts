@@ -41,6 +41,15 @@ describe("empty cases", () => {
       expect(parsed.unparsed).toBeNull();
     },
   );
+
+  // "No prerequisite" is a rule we read successfully, not one we failed to
+  // read. Both parse to zero groups, so anything distinguishing them has to
+  // look at `unparsed`. A normaliser writing `needs_review = !isOk(...)`
+  // would otherwise queue every unrestricted course for human review, and a
+  // queue that is mostly false positives stops being read at all.
+  it.each([null, "", "-", "لا يوجد", "none"])("reports %s as read, not as review", (value) => {
+    expect(isOk(parsePrerequisites(value))).toBe(true);
+  });
 });
 
 describe("single", () => {

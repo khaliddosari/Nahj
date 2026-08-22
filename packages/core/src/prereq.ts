@@ -61,8 +61,22 @@ export interface PrereqParse {
   unparsed: string | null;
 }
 
+/**
+ * True when every part of the cell was understood, which includes a cell
+ * saying there is no prerequisite at all.
+ *
+ * `unparsed` is the entire question: it is non-null exactly when something was
+ * left unread. Requiring `groups.length > 0` as well looks like a stricter
+ * check and is really a different one, because an unrestricted course and an
+ * unreadable cell both parse to zero groups. That made them indistinguishable
+ * here, so `needs_review = !isOk(...)` would have flagged every course that
+ * has no prerequisite.
+ *
+ * This is not the guard for "does the student meet it": that is `evaluate`,
+ * and a course with no prerequisite is trivially met.
+ */
 export function isOk(parsed: PrereqParse): boolean {
-  return parsed.groups.length > 0 && parsed.unparsed === null;
+  return parsed.unparsed === null;
 }
 
 function isNoPrereq(text: string): boolean {
