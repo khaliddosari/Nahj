@@ -1,0 +1,25 @@
+-- 012_instructor_college_no_default.sql
+-- instructor.college_code defaulted to 'CCIS', which was harmless while CCIS
+-- was the whole product and becomes a fabrication the moment it is not.
+--
+-- Nahj starts with CCIS and is intended to cover all of Imam, so the instructor
+-- table now takes university-wide rows. The unirate capture alone carries 732
+-- instructors across 59 departments, of which roughly 61 are CCIS. Inserting
+-- the other ~671 without naming a college would have stamped every one of them
+-- 'CCIS' silently, and nothing downstream could tell an asserted college from a
+-- guessed one. P2: if we cannot say where a value came from, it does not get
+-- written.
+--
+-- NULL is the honest value here, and it is available: the scraped sources give
+-- a department, never a college. Mapping the 59 departments onto Imam's
+-- colleges is a fact about the university, so it waits for Khalid rather than
+-- being inferred by a parser.
+--
+-- The column stays nullable and keeps its type. Only the default goes, so any
+-- writer that means CCIS now has to say CCIS.
+ALTER TABLE instructor ALTER COLUMN college_code DROP DEFAULT;
+
+-- program.college_code keeps its NOT NULL DEFAULT 'CCIS' deliberately. Programs
+-- are hand-entered by Khalid rather than scraped, there is no path that creates
+-- one accidentally, and every program really is CCIS today. Revisit it when the
+-- first non-CCIS program is added, not before.

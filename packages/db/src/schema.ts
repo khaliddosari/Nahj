@@ -290,7 +290,9 @@ export const instructor = pgTable("instructor", {
   // what fuzzy matching runs against. See packages/core/src/arabic.ts.
   normalizedKey: text("normalized_key").notNull().unique(),
   department: text("department"),
-  collegeCode: text("college_code").default("CCIS"),
+  // No default. The scraped sources give a department and never a college, so
+  // an unset value means "not known yet", not "CCIS". See 012.
+  collegeCode: text("college_code"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

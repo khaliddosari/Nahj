@@ -3,8 +3,17 @@
 Nahj (نهج) helps CCIS students at Imam Mohammad Ibn Saud Islamic University choose their
 elective courses. It is an unofficial, non-commercial, volunteer project run by one person.
 
+**CCIS is where it starts, not what it is.** The intent is to cover all of Imam, so nothing in
+the schema or the pipeline may assume CCIS. Treat CCIS as a filter applied when data is shown,
+never as an assumption baked into how it is stored: scrape and import the whole university,
+keep `college_code` and `department` as real discriminators rather than constants, and never
+default a row to CCIS because CCIS is all we happen to display today. A default that quietly
+asserts a college we never observed is a P2 violation, which is why `instructor.college_code`
+has no default (see migration 012).
+
 Read `PRD.md` for what we are building and `PLAN.md` for why the decisions are what they are.
-This file is the short version you need in working memory.
+This file is the short version you need in working memory. Where `PRD.md` lists non-CCIS
+colleges as out of scope, read it as "not in the first release", not "never".
 
 ---
 
