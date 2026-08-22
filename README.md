@@ -55,7 +55,7 @@ packages/core/         PURE: no DB, no network, no LLM. Where correctness lives.
 packages/db/           Drizzle schema, numbered SQL migrations, the migrator
 packages/pipeline/     Scrapers and normalisers, run by GitHub Actions  (S1)
 packages/llm/          Thin OpenRouter client + typed model registry
-data/course-profiles/  Hand-curated YAML, one file per course           (S3)
+data/course-profiles/  Field reference only; profiles live in the DB    (S3)
 ```
 
 ---
@@ -156,9 +156,20 @@ small volunteer projects too.
 
 ## Contributing
 
-The most valuable contribution is not code. It is `data/course-profiles/*.yaml`: what these
-courses are actually like, from people who took them. That file is the only part of this
-project that cannot be found anywhere else on the internet, and it is edited by pull request
-so every change has a readable diff.
+The most valuable contribution is not code. It is what these electives are actually like week
+to week, from people who took them. qeeem and unirate rate professors; nobody describes the
+courses. That gap is the whole product, and it is the part with no data in it yet.
 
-If you took one of these electives, that is the thing to send.
+If you took one of these electives, that is the thing to send. The intake form arrives in S3.
+
+Profiles are not files and are not edited by pull request. They live in the `course_profile`
+table, and Khalid is the only writer, whether an edit arrives by hand, through the intake form,
+or as a bot-collected submission he approves. Every write inserts a `course_profile_revision`
+row first, so nothing is overwritten silently and every change stays attributable. That is the
+audit trail pull-request review would have bought, without requiring a contributor to use git.
+
+`data/course-profiles/electives.example.yaml` is a field reference: it shows what a profile
+needs to say and the tone to say it in. It is not an input format.
+
+A profile is shown to students as fact only once its `review_state` is `human_reviewed`. While
+it is `llm_draft` it renders with a visible "draft, unverified" badge.
