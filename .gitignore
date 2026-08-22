@@ -8,6 +8,15 @@ coverage/
 # Editor and preview scaffolding. Local to one machine, not part of the project.
 .claude/launch.json
 
+# Hand-run source captures, kept local until they are cleaned and imported.
+# imamu_doctors_full.json is 7.9 MB against a 1.4 MB .git, and it is a dated
+# snapshot that later captures supersede: committing one permanently enlarges
+# every clone to carry a file nothing reads. The database is where this data
+# is meant to live, via the importer, with scrape_run recording the capture.
+imamu_doctors_full.json
+scrape_imamu.py
+unirate_data/
+
 # Banner session state. Contains an authenticated cookie jar.
 # This must never reach the repository.
 .banner_profile/

@@ -108,9 +108,13 @@ created but flagged for human review, and a confirmed match survives the next sc
 
 ### Ratings are never blended
 
-"4.1 on unirate across 63 reviews, 3.8 on qeeem across 22." There is deliberately no aggregate
-column in the schema. The two sites use different scales over different populations, so a
-single merged number would be a fabrication.
+"99.8% on unirate across 31 reviews, 3.8 on qeeem across 22." There is deliberately no
+aggregate column in the schema. The two sites use different scales over different populations,
+so a single merged number would be a fabrication.
+
+unirate publishes a percentage, not a five-point score. Ratings are stored in percent, with
+`raw_score` and `raw_scale` keeping exactly what the site showed. Restating one source's own
+figure in a common unit is not blending; merging two sources into one number is.
 
 ### Migrations are immutable
 
@@ -149,8 +153,7 @@ and asserts the Drizzle schema has not drifted from the SQL.
 - Automate login to Banner with stored credentials.
 - Present itself as an official university service.
 
-Scrapers identify themselves with a contact address and rate limit. qeeem and unirate are
-small volunteer projects too.
+Scrapers rate limit. qeeem and unirate are small volunteer projects too.
 
 ---
 

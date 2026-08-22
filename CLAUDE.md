@@ -189,7 +189,9 @@ pnpm build                               # typecheck the packages, next build th
 pnpm nahj help                           # pipeline CLI; every command below lands in S1
 
 # Planned, not built. `pnpm nahj` is a stub that exits 1 until S1.
-#   nahj scrape all|plans|unirate|qeeem|box
+#   nahj scrape all|plans|qeeem|box
+#   nahj unirate import <file>           unirate is captured by hand for now,
+#                                        like Banner, and imported as a file
 #   nahj normalize plans --cohort 1447   cohort year is EXPLICIT, never inferred
 #   nahj review prereqs|instructors      the human queues
 #   nahj banner import sections.tsv --term 202610
