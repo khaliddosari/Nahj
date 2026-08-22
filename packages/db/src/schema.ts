@@ -410,10 +410,13 @@ export const courseReview = pgTable(
       onDelete: "set null",
     }),
     termCode: text("term_code").references(() => term.code, { onDelete: "set null" }),
-    difficulty: smallint("difficulty"),
-    workload: smallint("workload"),
-    usefulness: smallint("usefulness"),
-    teachingQuality: smallint("teaching_quality"),
+    // 0..100, same unit as instructor_rating.score_percent. smallint rather
+    // than numeric because each of these is one student's answer on a
+    // five-option form; see 011_review_percent.
+    difficultyPercent: smallint("difficulty_percent"),
+    workloadPercent: smallint("workload_percent"),
+    usefulnessPercent: smallint("usefulness_percent"),
+    teachingQualityPercent: smallint("teaching_quality_percent"),
     wouldRecommend: boolean("would_recommend"),
     weeklyHours: numeric("weekly_hours", { precision: 4, scale: 1 }),
     gradeReceived: text("grade_received"),
@@ -426,10 +429,13 @@ export const courseReview = pgTable(
   (t) => [
     // One review per student per course per term.
     uniqueIndex("course_review_unique_idx").on(t.userId, t.courseId, t.termCode),
-    check("course_review_difficulty_check", sql`${t.difficulty} BETWEEN 1 AND 5`),
-    check("course_review_workload_check", sql`${t.workload} BETWEEN 1 AND 5`),
-    check("course_review_usefulness_check", sql`${t.usefulness} BETWEEN 1 AND 5`),
-    check("course_review_teaching_quality_check", sql`${t.teachingQuality} BETWEEN 1 AND 5`),
+    check("course_review_difficulty_percent_check", sql`${t.difficultyPercent} BETWEEN 0 AND 100`),
+    check("course_review_workload_percent_check", sql`${t.workloadPercent} BETWEEN 0 AND 100`),
+    check("course_review_usefulness_percent_check", sql`${t.usefulnessPercent} BETWEEN 0 AND 100`),
+    check(
+      "course_review_teaching_quality_percent_check",
+      sql`${t.teachingQualityPercent} BETWEEN 0 AND 100`,
+    ),
   ],
 );
 

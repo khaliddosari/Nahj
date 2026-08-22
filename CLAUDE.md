@@ -66,9 +66,17 @@ Every fact on a page carries `source_url` and `fetched_at`, and the UI renders t
 cannot say where a number came from, it does not go on the page.
 
 **P3 - No blended scores.**
-"4.1 on unirate across 63 reviews, 3.8 on qeeem across 22." Never one merged number. The two
+"99.8% on unirate across 31 reviews, 3.8 on qeeem across 22." Never one merged number. The two
 sites use different scales over different populations. There is deliberately no aggregate
 column in the schema - do not add one.
+
+unirate's figure is a percentage, read off the live site. qeeem's scale has not been confirmed
+against anything yet, so the second number is a placeholder until a scraper reads a real one.
+
+Everything is stored in percent: `instructor_rating.score_percent` and the four
+`course_review.*_percent` columns are all 0..100 with a CHECK, and `raw_score` / `raw_scale`
+keep exactly what the source published. Restating one source's own figure in a common unit is
+not blending. Merging two sources into a single number is, and that is what stays forbidden.
 
 **P4 - No university credentials, ever.**
 There is no column for one and there never will be. Banner section data is captured by hand:
