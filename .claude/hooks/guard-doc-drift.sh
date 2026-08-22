@@ -3,10 +3,15 @@
 # before the prose does. Nobody notices until the README describes a repo that
 # no longer exists.
 #
+# This is aimed at the agent, not at Khalid. PreToolUse hooks only ever see
+# tool calls, so a `git commit` typed into a terminal never reaches this file.
+# The agent is the one that commits mid-session with the docs half a decision
+# behind, and the agent is the one this stops.
+#
 # A hook cannot write prose, so this does not "update" anything. It refuses the
-# commit that would create the drift, names the exact line, and leaves the
-# fixing to whoever is at the keyboard. That is the half a script can actually
-# do, and it is the half that stops drift reaching main.
+# commit, names the exact line, and the agent fixes the doc and retries. That
+# is the half a script can do, and it is the half that stops drift reaching
+# main.
 #
 # Every check here is an EXACT identifier comparison: a script name, an env var,
 # a package directory, a renamed SQL column. Nothing tries to judge whether the
@@ -138,8 +143,10 @@ if [ -n "$problems" ]; then
     echo "Blocked: the docs would drift from this commit."
     echo
     printf '%s' "$problems"
-    echo "Update the docs and commit them together, or amend the check in"
-    echo ".claude/hooks/guard-doc-drift.sh if the rule itself is wrong."
+    echo "Update the doc, stage it with the change, and commit again."
+    echo
+    echo "Do not edit this hook to get past it. If the rule is genuinely wrong,"
+    echo "say so to Khalid and leave it to him, the same as every other guard."
   } >&2
   exit 2
 fi

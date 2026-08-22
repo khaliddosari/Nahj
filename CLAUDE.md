@@ -48,15 +48,19 @@ ready, and stop there. Do not push, do not create or delete remote branches, do 
 requests. `guard-bash.sh` blocks every push, not just the dangerous ones, because there is no
 push this hook should let through.
 
-**Docs ship with the change, not after it.** Decisions get revised mid-session, and the commit
-usually lands before the prose catches up. `guard-doc-drift.sh` refuses a `git commit` whose
-staged changes would leave `CLAUDE.md` or `README.md` describing a repo that no longer exists.
+**Docs ship with the change, not after it.** Khalid revises decisions mid-session, and the
+commit tends to land before the prose catches up. `guard-doc-drift.sh` refuses a `git commit`
+whose staged changes would leave `CLAUDE.md` or `README.md` describing a repo that no longer
+exists. It is aimed at you: hooks only see tool calls, so Khalid's own commits never reach it.
 
 It checks exact identifiers only, never whether the prose reads well: every `package.json`
 script appears in Commands, every `.env.example` variable appears in Environment, every new
 workspace package appears in Layout, no doc still names a column a staged migration renames,
-and a hardcoded test count still matches the suite. When it blocks, fix the doc and commit both
-together. If the rule itself is wrong, change the hook rather than working around it.
+and a hardcoded test count still matches the suite.
+
+When it blocks, update the doc and commit both together. Like the four rules above, the block
+is the rule and not an obstacle to route around: do not edit the hook to get past it. If a
+check is genuinely wrong, say so and let Khalid decide.
 
 ---
 
