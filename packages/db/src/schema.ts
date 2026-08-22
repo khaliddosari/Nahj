@@ -360,20 +360,28 @@ export const sectionMeeting = pgTable("section_meeting", {
 
 // --- 005_ratings_reviews.sql ------------------------------------------------
 
-export const instructorRating = pgTable("instructor_rating", {
-  id: bigserial("id", { mode: "number" }).primaryKey(),
-  instructorId: integer("instructor_id")
-    .notNull()
-    .references(() => instructor.id, { onDelete: "cascade" }),
-  source: sourceKind("source").notNull(),
-  externalId: text("external_id"),
-  score: numeric("score", { precision: 4, scale: 2 }), // normalised to a 0..5 scale
-  rawScore: text("raw_score"), // exactly what the site showed
-  rawScale: text("raw_scale"), // 'percent', 'five', 'ten'
-  reviewCount: integer("review_count"),
-  url: text("url"),
-  observedAt: timestamp("observed_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const instructorRating = pgTable(
+  "instructor_rating",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    instructorId: integer("instructor_id")
+      .notNull()
+      .references(() => instructor.id, { onDelete: "cascade" }),
+    source: sourceKind("source").notNull(),
+    externalId: text("external_id"),
+    // Percent of the source's own maximum, 0..100. Named for its unit so no
+    // caller can mistake it for a five-star average; see 010_rating_percent.
+    scorePercent: numeric("score_percent", { precision: 5, scale: 2 }),
+    rawScore: text("raw_score"), // exactly what the site showed
+    rawScale: text("raw_scale"), // what the SOURCE used: 'percent', 'five', 'ten'
+    reviewCount: integer("review_count"),
+    url: text("url"),
+    observedAt: timestamp("observed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("instructor_rating_score_percent_check", sql`${t.scorePercent} BETWEEN 0 AND 100`),
+  ],
+);
 
 export const appUser = pgTable(
   "app_user",
