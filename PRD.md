@@ -85,7 +85,7 @@ These are testable rules, not slogans. Each one has an enforcement mechanism.
 
 | # | Principle | Enforced by |
 |---|---|---|
-| P1 | **A wrong prerequisite is the worst possible bug.** Telling a student they are eligible for a course they cannot register for destroys trust permanently. | Unparseable rules are stored `needs_review = true`, never dropped. Eligibility returns `uncertain[]` and the UI shows it. Unit tests. PostToolUse hook. |
+| P1 | **A wrong prerequisite is the worst possible bug.** Telling a student they are eligible for a course they cannot register for destroys trust permanently. | Unparseable rules are stored `needs_review = true`, never dropped. Eligibility returns `uncertain[]` and the UI shows it. An unloaded rule set is `null` rather than `[]`, so "we never knew" cannot render as "no prerequisites". Unit tests. |
 | P2 | **Never invent, always attribute.** Every fact on a page shows where it came from and when it was fetched. | `source_url` + `fetched_at` on every normalised row; UI renders a provenance line. |
 | P3 | **No blended scores.** "4.1 on unirate over 63 reviews, 3.8 on qeeem over 22" - never a single made-up number. | No aggregate column exists in the schema. |
 | P4 | **No university credentials, ever.** | There is no column for one. A `PreToolUse` hook blocks reading or writing `.env` and the Banner profile directory. |
@@ -520,18 +520,18 @@ student will act on.**
 
 ### 9.2 The hooks
 
-`.claude/settings.json` ships in the repo. Seven hooks, each guarding a specific failure mode
-this project actually has:
+`.claude/settings.json` ships in the repo. Six hooks, each guarding a specific failure mode
+this project actually has. Every one of them is `PreToolUse`: a hook that runs afterwards
+reports damage rather than preventing it.
 
 | Hook | Event / matcher | What it prevents |
 |---|---|---|
-| `block-secrets.sh` | `PreToolUse` on `Read\|Edit\|Write\|Bash` | Reading or writing `.env` or `*.transcript.*`. No Banner cookie jar exists to leak now that capture is manual, but `.env` and any transcript artifact must never enter a commit. **P4.** |
-| `block-applied-migration.sh` | `PreToolUse` on `Edit\|Write` | Editing a migration whose checksum is already recorded in `schema_migration`. This is the single most confusing failure mode in the v1 design. |
-| `guard-bash.sh` | `PreToolUse` on `Bash` | `rm -rf`, `git push --force`, pushing to `main`, `db:reset` / `DROP SCHEMA` against a non-localhost `DATABASE_URL`, and any scrape command aimed at production. |
-| `check-core-invariants.sh` | `PostToolUse` on `Edit\|Write` | Any change under `packages/core/` immediately runs the eligibility and prerequisite test suites. These are the P1 modules - a regression here is the worst bug the product can have. |
-| `typecheck-changed.sh` | `PostToolUse` on `Edit\|Write` | Type errors and lint drift accumulating silently across a long session. |
-| `session-context.sh` | `SessionStart` | Starting a session blind. Injects pipeline freshness, open review-queue counts, month-to-date LLM spend, and the current git branch. |
-| `remind-invariants.sh` | `UserPromptSubmit` | Injects P1/P3/P4 as explicit context when a prompt mentions prerequisites, eligibility, ratings, or credentials. |
+| `guard-env.sh` | `PreToolUse` on `Read\|Edit\|Write\|Bash` | Reading or writing the environment file or a transcript artifact. No Banner cookie jar exists to leak now that capture is manual, but neither may ever enter a commit. **P4.** |
+| `guard-migrations.sh` | `PreToolUse` on `Edit\|Write` | Editing a committed migration. Its checksum is recorded in `schema_migration`, so the failure surfaces days later on another machine. |
+| `guard-bash.sh` | `PreToolUse` on `Bash` | `rm -rf`, **every** `git push` rather than only the dangerous ones, and `db:reset` / `DROP SCHEMA` against a non-localhost `DATABASE_URL`. |
+| `guard-em-dash.sh` | `PreToolUse` on `Edit\|Write` | Em dashes anywhere, except the `NO_PREREQ` line in `packages/core/src/prereq.ts` where the dash is data rather than punctuation. |
+| `guard-attribution.sh` | `PreToolUse` on `Bash\|Edit\|Write` | AI attribution, on both routes it takes: trailers and footers on git-writing commands, and attribution typed into file content. |
+| `guard-doc-drift.sh` | `PreToolUse` on `Bash` | A `git commit` that would leave `CLAUDE.md` or `README.md` describing a repo that no longer exists. Mechanical checks for drift with an identifier behind it, and a standing review gate for the kind that has none. |
 
 All blocking hooks use **exit code 2 with a message on stderr**, which is the unambiguous
 documented way for a `PreToolUse` hook to prevent a tool call. The JSON

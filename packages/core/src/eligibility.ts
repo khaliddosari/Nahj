@@ -110,9 +110,13 @@ export function verdict(result: EligibilityResult): Verdict {
  * `allowInProgress` answers "can I register for this next semester given
  * what I am taking now", which is the question students actually ask during
  * registration week.
+ *
+ * Pass `null` for `groups` when the prerequisites are unknown rather than
+ * absent. It is a separate value rather than a flag because the type system
+ * then forces the caller to have thought about which one they mean.
  */
 export function evaluate(
-  groups: readonly RuleGroup[],
+  groups: readonly RuleGroup[] | null,
   completed: readonly CompletedCourse[],
   options: {
     completedCredits?: number;
@@ -130,6 +134,19 @@ export function evaluate(
   }
 
   const result: EligibilityResult = { eligible: true, satisfied: [], missing: [], uncertain: [] };
+
+  // An empty list and an absent one are different claims, and conflating
+  // them is the P1 catastrophe in its purest form. [] means the source said
+  // this course has no prerequisites, which is a fact and renders as a
+  // confident 'eligible'. null means nobody has loaded prerequisites for
+  // this catalog, which is not a fact about the course at all. The 1447 plan
+  // carries no prerequisite column, so null is the live case rather than a
+  // defensive flourish: without this, every course imported from it would
+  // tell a student they are eligible, with nothing queued for review.
+  if (groups === null) {
+    result.uncertain.push("prerequisites for this catalog have not been loaded");
+    return result;
+  }
 
   for (const group of groups) {
     if (group.needsReview) {

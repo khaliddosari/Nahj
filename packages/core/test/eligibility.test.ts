@@ -240,3 +240,44 @@ describe("missing message", () => {
     expect(result.missing).toEqual(["CS1110 or level 6"]);
   });
 });
+
+// "No prerequisite rules" and "we never loaded the prerequisite rules" are
+// the same empty array, and they must not be the same answer. The 1447 plan
+// has no prerequisite column anywhere in it, so this is the live case, not a
+// hypothetical: every course imported from it would otherwise read as
+// eligible with nothing to review.
+describe("prerequisites that were never loaded", () => {
+  const completed = [done("CS1140"), done("CS1100")];
+
+  it("a course with genuinely no prerequisites stays confidently eligible", () => {
+    const result = evaluate([], completed);
+    expect(verdict(result)).toBe("eligible");
+    expect(isTrustworthy(result)).toBe(true);
+  });
+
+  it("a catalog whose prerequisites are unknown is never confidently eligible", () => {
+    const result = evaluate(null, completed);
+    expect(verdict(result)).toBe("uncertain");
+    expect(isTrustworthy(result)).toBe(false);
+  });
+
+  it("says why, rather than leaving an empty reason on the page", () => {
+    expect(evaluate(null, completed).uncertain).toHaveLength(1);
+    expect(evaluate(null, completed).uncertain[0]).toMatch(/not been loaded/i);
+  });
+
+  it("claims nothing satisfied and nothing missing, because it knows neither", () => {
+    const result = evaluate(null, completed);
+    expect(result.satisfied).toEqual([]);
+    expect(result.missing).toEqual([]);
+  });
+
+  it("does not become eligible just because the student has taken a lot", () => {
+    const result = evaluate(null, completed, { completedCredits: 200, currentLevel: 8 });
+    expect(verdict(result)).toBe("uncertain");
+  });
+
+  it("is still uncertain with no completed courses at all", () => {
+    expect(verdict(evaluate(null, []))).toBe("uncertain");
+  });
+});

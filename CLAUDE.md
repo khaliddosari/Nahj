@@ -103,6 +103,13 @@ permanently and sends them to the registrar with a broken schedule. Anything the
 read is stored with `needs_review = true`. It is never dropped and never assumed satisfied.
 `evaluate()` returns `uncertain[]` and the UI shows it.
 
+**An absent rule set is not an empty one.** `evaluate([], ...)` means the source said this
+course has no prerequisites, and renders as a confident "eligible". `evaluate(null, ...)` means
+nobody has loaded prerequisites for this catalog, and renders as "uncertain" however much the
+student has completed. They are separate values rather than a flag so the type system makes a
+caller choose. This is live rather than theoretical: the 1447 plan carries no prerequisite
+column at all, so every course imported from it is `null` until a real source turns up.
+
 **P2 - Never invent, always attribute.**
 Every fact on a page carries `source_url` and `fetched_at`, and the UI renders them. If you
 cannot say where a number came from, it does not go on the page.
