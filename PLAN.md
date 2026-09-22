@@ -476,9 +476,12 @@ in hand is the ABET course syllabi, which describe the 1445 and transit plans, n
 Until that is settled there is no authoritative prerequisite source for the current cohort,
 which is a larger problem than the conflict this section was written about.
 
-Those syllabi are now parsed, by `nahj syllabus read`. 80 courses across the two documents.
-The 1445 plan comes out complete: 38 prerequisites parsed, 4 declaring none, nothing needing
-review and nothing unknown. The transit plan queues five, and they are all the same shape.
+Those syllabi are now parsed and normalised, by `nahj syllabus read`. 80 courses across the
+two documents. The 1445 plan comes out complete: 38 prerequisites parsed, 4 declaring none,
+nothing needing review and nothing unknown, which becomes 54 `prerequisite_group` rows over 54
+options. The transit plan gives 50 groups with 7 flagged, those 7 being the three
+contradictions below. Neither document produces a single corequisite group, which confirms
+what the geometry said: every corequisite cell in both of them reads "none".
 
 **Settled: a dash between two codes is an AND.** `CS 151 - CS 114`, `CS 114 - STA 111` and
 three more like them. The worry was that a lone dash is already how a cell says *no*

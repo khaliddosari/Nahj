@@ -110,6 +110,12 @@ student has completed. They are separate values rather than a flag so the type s
 caller choose. This is live rather than theoretical: the 1447 plan carries no prerequisite
 column at all, so every course imported from it is `null` until a real source turns up.
 
+The database cannot hold that distinction, because both are no rows. So `normaliseSyllabus`
+writes an unknown as a `prerequisite_group` carrying no options, no credit threshold and no
+level threshold, with `needs_review = true`. Nothing about it can be satisfied, which is the
+point: the course stays out of every eligible list and sits in the queue until a human looks.
+Never write a course's prerequisites as zero rows unless the source said there are none.
+
 **A rule can parse cleanly and still point nowhere.** The transit syllabi require CS 242,
 CS 364 and CS 393, none of which that document describes, and each is one digit from a real
 course. They are reported, on `SyllabusCourse.danglingPrerequisites`, and never corrected to
@@ -171,8 +177,8 @@ zero.
 apps/web/              Next.js 15 App Router. RTL, Arabic-first, mobile-first.
 packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        PDF geometry, plan-table and syllabus reconstruction,
-                       catalog normalisation, prerequisite parsing,
-                       eligibility, Arabic name folding, elective scoring.
+                       catalog and prerequisite normalisation, prerequisite
+                       parsing, eligibility, Arabic name folding, scoring.
                        This is where correctness lives, and it carries the
                        tests to match.
 packages/db/           Drizzle schema, migrations, typed queries. One source of truth.

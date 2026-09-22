@@ -7,7 +7,13 @@
  * not read is the number that matters: it is work for a human, and until
  * someone does it those courses cannot be shown as eligible to anyone.
  */
-import { assembleSyllabus, type FormRow, readFormRows, type SyllabusCourse } from "@nahj/core";
+import {
+  assembleSyllabus,
+  type FormRow,
+  normaliseSyllabus,
+  readFormRows,
+  type SyllabusCourse,
+} from "@nahj/core";
 
 import { readPositionedText } from "./pdf.js";
 
@@ -89,6 +95,17 @@ export async function syllabusRead(argv: readonly string[]): Promise<void> {
       }
     }
   }
+  // The rows an import would write. A course whose prerequisites were never
+  // recorded still gets a group, carrying nothing that can be satisfied, so
+  // that absence of data can never read as absence of prerequisites.
+  const draft = normaliseSyllabus(courses);
+  const needReview = draft.groups.filter((group) => group.needsReview);
+  const options = draft.groups.reduce((total, group) => total + group.options.length, 0);
+  console.log(
+    `  would write ${draft.groups.length} prerequisite groups over ${options} options, ` +
+      `${needReview.length} of them for review`,
+  );
+
   if (services.size > 0) {
     console.log(`\n  service courses required from other subjects: ${[...services].sort().join(", ")}`);
   }

@@ -34,7 +34,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 247 tests, no database, no network
+pnpm test                       # 261 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -94,6 +94,11 @@ eligible | not_eligible | uncertain
 `uncertain` is rendered to the student, naming the rule we could not read, so they can go and
 check it. A plain boolean would force every unreadable rule into a lie in one direction or the
 other, which is why `if (result.eligible)` is never the right read on its own.
+
+The same care applies one level down, to a course nobody has recorded prerequisites for at
+all. "No prerequisites" and "we have not been told" are the same empty table, and only the
+first of them means every student is eligible. So an unrecorded course is stored as a rule
+that carries nothing anyone can satisfy, flagged for review, rather than as no rule.
 
 ### The same professor has three different names
 
