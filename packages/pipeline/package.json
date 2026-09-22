@@ -9,6 +9,7 @@
   "dependencies": {
     "@nahj/core": "workspace:*",
     "@nahj/db": "workspace:*",
-    "@nahj/llm": "workspace:*"
+    "@nahj/llm": "workspace:*",
+    "pdfjs-dist": "^6.3.289"
   }
 }

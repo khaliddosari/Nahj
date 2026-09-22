@@ -9,6 +9,8 @@
  * reading the exit code.
  */
 
+import { planRead } from "./plan-read.js";
+
 export interface Command {
   readonly name: string;
   readonly args: string;
@@ -19,9 +21,16 @@ export interface Command {
 
 export const COMMANDS: readonly Command[] = [
   {
+    name: "plan read",
+    args: "<file.pdf> [--verbose]",
+    summary: "Parse a plan capture and check it against the totals it states. Touches no database.",
+    stage: "S1",
+    run: planRead,
+  },
+  {
     name: "plan import",
     args: "<file.pdf> --program <code> --cohort <year>",
-    summary: "Import an official plan PDF as a dated capture. Cohort is explicit, never inferred.",
+    summary: "Import a read-clean plan capture. Cohort is explicit, never inferred.",
     stage: "S1",
     run: null,
   },

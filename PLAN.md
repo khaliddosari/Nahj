@@ -42,7 +42,26 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 
 ### Information you must gather yourself
 
-- [ ] **Confirm the elective list.** The PRD says "16 electives for CS." Verify against the current CS study plan and confirm the equivalent sets for IS, IT and IST. Everything downstream keys off this.
+- [x] **Confirm the elective list.** Read off the 1447 CCIS plan by the parser in
+  `packages/core/src/plan.ts`, which reconciles all 85 blocks against the totals the document
+  states about itself. For CS the answer is not one list of 16. A CS student makes **six
+  separate choices**, picking 11 courses out of 50:
+
+  | Pool | Choose | Of | Credits |
+  |---|---|---|---|
+  | علوم حاسب متطلبات اختيارية (the departmental electives) | 3 | 19 | 9 |
+  | مقررات حرة لكلية الحاسب (college free electives) | 3 | 13 | 6 |
+  | المعارف والقيم الاسلامية | 1 | 4 | 2 |
+  | قيم تاريخية ووطنية واجتماعية | 2 | 5 | 4 |
+  | المهارات المهنية وسوق العمل | 2 | 5 | 4 |
+  | المهارات التواصلية والشخصية | 1 | 4 | 2 |
+  | متطلب جامعي ٥ | 2 | 4 | 4 |
+
+  PRD still says 16 in three places (Q1, the S4 entry condition, and the success metrics).
+  **Khalid to decide** which pools Nahj actually advises on before those are rewritten: the
+  19 departmental electives are clearly the product, the 13 free electives plausibly are, and
+  the university pools may be out of scope. The equivalent sets for IS and IT are in the same
+  document and parse the same way.
 - [ ] **Confirm which admission cohorts are live.** As of Aug 2026 (≈ Safar 1448) that is likely 1444–1447 enrolled with 1448 incoming - **verify, do not assume.** The cohort list determines how many catalogs you build.
 - [ ] **Confirm the four CCIS department SharePoint page URLs still resolve.** v1 hardcoded paths like `/AcademicDepts/Pages/kesm Olom alhaseb.aspx`. SharePoint page paths are edited by hand and move.
 - [ ] **Collect 3–5 real transcripts** (yours + friends', with permission) as parser fixtures. Redact names and IDs before they touch the repo. Needed for S6, useful earlier for understanding grade formats.
@@ -120,6 +139,16 @@ Build in this order, easiest to hardest, so you learn the shape of the domain on
 3. **SharePoint plans** - HTML tables, inconsistent between departments, hand-edited. Store
    the raw HTML in the snapshot alongside the structured parse, because the parser *will* be
    wrong about some edge case and you want to re-parse rather than re-scrape.
+
+   There is now a second plan path that does not go through SharePoint at all. Banner emits
+   the whole college plan as one PDF report (SWRCAPP), Khalid exports it by hand, and
+   `nahj plan read` parses it: `packages/core/src/plan.ts` rebuilds the table from the text
+   geometry and checks every block against the totals the document states about itself. The
+   1447 export covers **six programmes**, bachelor and تجسير for CS, IS and IT, in 85 blocks
+   and 482 course rows, all reconciling. It carries codes, titles, credits, levels and the
+   elective pools with their choose-counts. It does **not** carry prerequisites; see 4.9.
+   Whether this replaces the SharePoint scrape or sits beside it is Khalid's call, and turns
+   on whether the SharePoint pages carry anything this report does not.
 4. **Course-spec PDFs** - links extracted from the programme page. These are the legitimate
    substitute for Blackboard.
 5. **qeeem** - SPA. Its data comes from a JSON endpoint the page calls on load. Find that
@@ -427,6 +456,14 @@ messy PDFs and Word documents.
 `confidence`, land in the human review queue, and any conflict is *shown to the student* rather
 than resolved silently. `prerequisite_group.derived_from` exists precisely for this.
 
+**Open, and it undercuts the base.** The Banner plan report for 1447 carries no prerequisite
+column anywhere in its 12 pages, checked across all six programmes. So "the plan" in option A
+has to mean the SharePoint page rather than the official Banner export, and nobody has
+verified that the SharePoint page carries prerequisites either. The only prerequisite source
+in hand is the ABET course syllabi, which describe the 1445 and transit plans, not 1447.
+Until that is settled there is no authoritative prerequisite source for the current cohort,
+which is a larger problem than the conflict this section was written about.
+
 ---
 
 ### 4.10 - Arabic course codes are ambiguous
@@ -666,9 +703,11 @@ Things that will bite. Most have no clean fix; they need awareness.
    are free text written by different people over years. The mitigation is not a better parser;
    it is that unparseable input is *visible* rather than dropped.
 
-3. **"16 electives" may not survive contact with reality.** Different tracks, different years,
-   and courses that are elective for one programme and required for another. Verify before
-   hardcoding anything.
+3. **"16 electives" did not survive contact with reality.** Verified against the 1447 plan: CS
+   has 19 departmental electives choose-3, not 16, and that is one of six separate choices a
+   student makes. See the checklist in §1. The underlying warning stands for everything else
+   in this document: different tracks, different years, and courses that are elective for one
+   programme and required for another. Verify before hardcoding anything.
 
 4. **Banner term codes are opaque.** `202510` - is that the Gregorian year plus a season digit,
    or Hijri-derived? Do not decode it. Store it as a string, display the human name Banner
