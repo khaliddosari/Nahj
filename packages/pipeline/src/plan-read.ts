@@ -2,14 +2,25 @@
  * `nahj plan read <file.pdf>`: parse a plan capture and report what it says,
  * without touching the database.
  *
- * This is the step that goes before an import rather than a substitute for
- * one. The plan document states, for every block, how many courses and
- * credits that block requires, and the parser checks itself against those
- * numbers. A capture that reconciles everywhere is one worth importing; a
- * capture that does not has either changed shape or been exported wrong, and
- * either way a human should look before any of it reaches a student.
+ * This is the step before an import rather than a substitute for one. The
+ * report states, for every block, how many courses and credits that block
+ * requires, and for every programme how many courses and credits the whole
+ * programme is. The parser checks itself against both. A capture that
+ * reconciles everywhere is one worth importing; a capture that does not has
+ * either changed shape or been exported wrong, and a human should look
+ * before any of it reaches a student.
+ *
+ * Output is grouped by programme rather than by page, because a programme is
+ * what a catalog is keyed on and it spans more than one page.
  */
-import { parsePlanPage, type PlanBlock } from "@nahj/core";
+import {
+  type CatalogDraft,
+  normalisePlan,
+  parsePlanPage,
+  type PlanBlock,
+  type PlanHeader,
+  readPlanHeader,
+} from "@nahj/core";
 
 import { readPositionedText } from "./pdf.js";
 
@@ -25,67 +36,91 @@ function parseArgs(argv: readonly string[]): Options {
   return { file, verbose: argv.includes("--verbose") };
 }
 
-function describe(block: PlanBlock): string {
-  const label = block.label || "(no label)";
-  if (block.selection === "choose") {
-    return `${label}: choose ${block.requiredCourses} of ${block.courses.length} (${block.requiredCredits} credits)`;
-  }
-  return `${label}: all ${block.courses.length} (${block.requiredCredits ?? "?"} credits)`;
+interface Programme {
+  readonly header: PlanHeader;
+  readonly blocks: PlanBlock[];
+  readonly pages: number[];
 }
 
 export async function planRead(argv: readonly string[]): Promise<void> {
   const { file, verbose } = parseArgs(argv);
   const pages = await readPositionedText(file);
 
+  const programmes = new Map<string, Programme>();
+  const headerless: number[] = [];
   let blocks = 0;
-  let courses = 0;
-  let unresolved = 0;
+  let unchecked = 0;
   const warnings: string[] = [];
-  const pools: PlanBlock[] = [];
-  const unchecked: string[] = [];
 
   for (const { page, items } of pages) {
-    for (const block of parsePlanPage(items)) {
-      blocks++;
-      courses += block.courses.length;
-      unresolved += block.courses.filter((course) => course.code === null).length;
-      if (block.selection === "choose") pools.push(block);
-      if (block.selection === "unknown") {
-        unchecked.push(`page ${page}, ${block.label || "(no label)"}`);
-      }
+    const parsed = parsePlanPage(items);
+    blocks += parsed.length;
+    for (const block of parsed) {
+      if (block.selection === "unknown") unchecked++;
       for (const warning of block.warnings) {
         warnings.push(`page ${page}, ${block.label || "(no label)"}: ${warning}`);
       }
-      if (verbose) console.log(`page ${page}  ${describe(block)}`);
+    }
+
+    const header = readPlanHeader(items);
+    if (!header) {
+      if (parsed.length > 0) headerless.push(page);
+      continue;
+    }
+    const existing = programmes.get(header.programCode);
+    if (existing) {
+      existing.blocks.push(...parsed);
+      existing.pages.push(page);
+    } else {
+      programmes.set(header.programCode, { header, blocks: [...parsed], pages: [page] });
     }
   }
 
+  const drafts: CatalogDraft[] = [];
+  for (const { header, blocks: programmeBlocks } of programmes.values()) {
+    drafts.push(normalisePlan(header, programmeBlocks));
+  }
+
   console.log(`\n${file}`);
-  console.log(`  ${pages.length} pages, ${blocks} blocks, ${courses} course rows`);
-  console.log(`  ${pools.length} of those blocks are a choice rather than a requirement`);
-  // A subject the alias map does not know is kept with code null rather than
-  // dropped, so this number is a queue length and not a loss.
-  console.log(`  ${unresolved} rows whose subject is not in the alias map`);
+  console.log(`  ${pages.length} pages, ${programmes.size} programmes, ${blocks} blocks`);
 
-  if (!verbose && pools.length > 0) {
-    console.log("\n  choices:");
-    for (const pool of pools) console.log(`    ${describe(pool)}`);
+  for (const draft of drafts) {
+    const pools = draft.pools.reduce((total, pool) => total + (pool.chooseCount ?? 0), 0);
+    console.log(`\n  ${draft.programCode}  ${draft.programNameAr}  cohort ${draft.admissionYear}`);
+    console.log(
+      `    ${draft.courses.length} distinct courses, ${draft.requirements.length} required outright, ` +
+        `${pools} chosen from ${draft.pools.length} pools`,
+    );
+    for (const pool of draft.pools) {
+      const kind = pool.kind ?? "UNCLASSIFIED";
+      console.log(
+        `    ${kind.padEnd(19)} choose ${String(pool.chooseCount).padStart(2)} of ` +
+          `${String(pool.courseCodes.length).padStart(2)}  ${pool.nameAr}`,
+      );
+    }
+    if (verbose) {
+      for (const requirement of draft.requirements) {
+        console.log(
+          `      ${requirement.courseCode.padEnd(10)} ${String(requirement.kind).padEnd(19)} ` +
+            `level ${requirement.level ?? "-"}`,
+        );
+      }
+    }
+    for (const warning of draft.warnings) console.log(`    ! ${warning}`);
   }
 
+  if (headerless.length > 0) {
+    console.log(`\n  pages with blocks but no programme header: ${headerless.join(", ")}`);
+  }
   // A block that states no totals cannot be checked against anything, so
-  // saying "everything reconciles" about it would be a guess dressed as a
-  // result. It gets its own category rather than being counted as a pass.
-  if (unchecked.length > 0) {
-    console.log(`\n  ${unchecked.length} blocks state no totals, so nothing checks them:`);
-    for (const block of unchecked) console.log(`    ${block}`);
+  // calling it a pass would be a guess dressed as a result.
+  if (unchecked > 0) {
+    console.log(`\n  ${unchecked} of ${blocks} blocks state no totals, so nothing checks them`);
   }
-
   if (warnings.length > 0) {
     console.log(`\n  ${warnings.length} blocks do not reconcile:`);
     for (const warning of warnings) console.log(`    ${warning}`);
     return;
   }
-  console.log(
-    `\n  ${blocks - unchecked.length} of ${blocks} blocks reconcile against the totals they state.`,
-  );
+  console.log(`\n  ${blocks - unchecked} of ${blocks} blocks reconcile against the totals they state.`);
 }

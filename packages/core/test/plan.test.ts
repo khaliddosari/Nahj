@@ -5,7 +5,7 @@
 // header they share. Item order is the PDF's own, which is grouped by font
 // run and not by row: reconstructing rows from geometry is the job here.
 import { describe, expect, it } from "vitest";
-import { parsePlanPage, type PositionedText } from "../src/plan.js";
+import { parsePlanPage, type PositionedText, readPlanHeader } from "../src/plan.js";
 
 const PLAN_PAGE_3: PositionedText[] = [
   { text: "ف١", x: 501.4, y: 616.2, width: 15.8 },
@@ -245,5 +245,52 @@ describe("a block header this parser cannot read", () => {
 
   it("does not claim the block reconciles, and does not claim it fails either", () => {
     expect(block.warnings).toEqual([]);
+  });
+});
+
+// Captured from page 3 of `1447 CCIS first sem plan.pdf`, y > 630, in the
+// presentation forms the PDF actually stores. The report puts six programmes
+// in one file, so without this a course row does not know which catalog it
+// belongs to, and catalog is (programme, admission year).
+describe("readPlanHeader", () => {
+  const HEADER: PositionedText[] = [
+    { text: "ﺍﻟﺖﺤﺠﻩ ﺍﻟﺃﺤﺍﺳﻴﺔ", x: 295.2, y: 696, width: 78.8 },
+    { text: "علوم الحاسب والمعلومات", x: 92, y: 757.9, width: 148.7 },
+    { text: "الفصل الدراسي الأول ١٤٤٧", x: 74.2, y: 725.5, width: 134.1 },
+    { text: "بكالوريوس علوم الحاسب", x: 368.5, y: 664, width: 114.9 },
+    { text: "٤٦", x: 224.8, y: 644.5, width: 15.7 },
+    { text: "١٣٥", x: 86.7, y: 644.5, width: 23.6 },
+    { text: "إجمالي مقررات البرنامج", x: 182.4, y: 665.7, width: 94.2 },
+    { text: "إجمالي وحدات البرنامج", x: 52.8, y: 665.7, width: 90.8 },
+    { text: "القسم", x: 544.5, y: 661.8, width: 24.4 },
+    { text: "بكا-عال حاسب", x: 387.7, y: 644.5, width: 66 },
+    { text: "البرنامج", x: 543.2, y: 644.5, width: 36.8 },
+  ];
+
+  const header = readPlanHeader(HEADER)!;
+
+  it("reads the programme code the report prints", () => {
+    expect(header.programCode).toBe("بكا-عال حاسب");
+  });
+
+  it("reads the programme name", () => {
+    expect(header.programNameAr).toBe("بكالوريوس علوم الحاسب");
+  });
+
+  it("reads the cohort year, which is never inferred from the clock", () => {
+    expect(header.admissionYear).toBe(1447);
+  });
+
+  it("reads the programme totals, which are the page's own checksum", () => {
+    expect(header.totalCourses).toBe(46);
+    expect(header.totalCredits).toBe(135);
+  });
+
+  it("reads the college", () => {
+    expect(header.collegeNameAr).toBe("علوم الحاسب والمعلومات");
+  });
+
+  it("returns null on a page with no programme header", () => {
+    expect(readPlanHeader([{ text: "الوحدات", x: 40, y: 500, width: 29 }])).toBe(null);
   });
 });

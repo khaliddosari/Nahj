@@ -147,6 +147,12 @@ Build in this order, easiest to hardest, so you learn the shape of the domain on
    1447 export covers **six programmes**, bachelor and تجسير for CS, IS and IT, in 85 blocks
    and 482 course rows, all reconciling. It carries codes, titles, credits, levels and the
    elective pools with their choose-counts. It does **not** carry prerequisites; see 4.9.
+
+   `normalisePlan` turns those blocks into the rows migration 003 wants, keyed on the
+   programme and the admission year the page itself states. Every programme comes out the same
+   shape: 46 courses, of which a bachelor requires 32 outright and chooses 14 from pools, and a
+   تجسير requires 40 and chooses 6. That 46 is the report's own figure for each programme, so
+   the sum is a second independent check on top of the per-block one, and all six pass.
    Whether this replaces the SharePoint scrape or sits beside it is Khalid's call, and turns
    on whether the SharePoint pages carry anything this report does not.
 4. **Course-spec PDFs** - links extracted from the programme page. These are the legitimate

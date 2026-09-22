@@ -73,6 +73,24 @@ export interface PlanBlock {
   readonly warnings: readonly string[];
 }
 
+/**
+ * The page header, which says which catalog everything below it belongs to.
+ *
+ * The report puts six programmes in one file (bachelor and تجسير for each of
+ * CS, IS and IT), so without this a course row does not know which catalog
+ * it is part of, and a catalog is the pair (programme, admission year).
+ */
+export interface PlanHeader {
+  /** The programme code the report prints, e.g. 'بكا-عال حاسب'. */
+  readonly programCode: string;
+  readonly programNameAr: string;
+  readonly collegeNameAr: string;
+  /** Hijri admission year, read off the page. Never inferred from a clock. */
+  readonly admissionYear: number | null;
+  readonly totalCourses: number | null;
+  readonly totalCredits: number | null;
+}
+
 const COLUMN_LABELS = ["م", "رمز المقرر", "اسم المقرر", "الوحدات"] as const;
 const CODE_COLUMN_LABEL = "رمز المقرر";
 const COURSES_LABEL = "المقررات";
@@ -164,6 +182,67 @@ function toCourse(cells: readonly Cell[], table: Table): PlanCourse | null {
     code: courseCode(match[1]!, match[2]!),
     titleAr: columns[2]!.map((cell) => cell.text).join(" ").trim(),
     credits: creditsCell ? integer(creditsCell.text) : null,
+  };
+}
+
+const PROGRAM_LABEL = "البرنامج";
+const DEPARTMENT_LABEL = "القسم";
+const TOTAL_COURSES_LABEL = "إجمالي مقررات البرنامج";
+const TOTAL_CREDITS_LABEL = "إجمالي وحدات البرنامج";
+const TERM_RE = /الفصل\s+الدراسي.*?(\d{4})\s*$/;
+
+/**
+ * Read the programme header off a page. Values sit to the left of their
+ * label, because the page is right to left, so each label takes the nearest
+ * cell on its left within the same row.
+ */
+export function readPlanHeader(items: readonly PositionedText[]): PlanHeader | null {
+  const cells = toCells(items);
+  const rows = clusterRows(cells, ROW_TOLERANCE);
+
+  const valueLeftOf = (label: string): string => {
+    for (const row of rows) {
+      const index = row.findIndex((cell) => cell.text === label);
+      if (index < 0) continue;
+      // Rows are sorted x descending, so the next entry is the one to the left.
+      const value = row[index + 1];
+      if (value) return value.text;
+    }
+    return "";
+  };
+
+  const programCode = valueLeftOf(PROGRAM_LABEL);
+  if (!programCode) return null;
+
+  const term = cells.map((cell) => normaliseDigits(cell.text)).find((text) => TERM_RE.test(text));
+  const totals = rows.find((row) => row.some((cell) => cell.text === TOTAL_CREDITS_LABEL));
+  // The two totals sit on the row below their labels, each under its own.
+  const totalsRow = totals ? rows[rows.indexOf(totals) + 1] : undefined;
+  const numberUnder = (label: string): number | null => {
+    if (!totals || !totalsRow) return null;
+    const anchor = totals.find((cell) => cell.text === label);
+    if (!anchor) return null;
+    let best: number | null = null;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const cell of totalsRow) {
+      const value = parseInt(normaliseDigits(cell.text), 10);
+      if (Number.isNaN(value)) continue;
+      const distance = Math.abs(cell.x - anchor.x);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = value;
+      }
+    }
+    return best;
+  };
+
+  return {
+    programCode,
+    programNameAr: valueLeftOf(DEPARTMENT_LABEL),
+    collegeNameAr: rows[0]?.[0]?.text ?? "",
+    admissionYear: term ? parseInt(TERM_RE.exec(term)![1]!, 10) : null,
+    totalCourses: numberUnder(TOTAL_COURSES_LABEL),
+    totalCredits: numberUnder(TOTAL_CREDITS_LABEL),
   };
 }
 

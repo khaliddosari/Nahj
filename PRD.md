@@ -372,7 +372,8 @@ issue (R7) that v1 lacked.
 | `Source` base class: throttle, retry, content-hash dedupe, run bookkeeping | A source that returns identical content twice writes one snapshot |
 | SharePoint plan scraper (4 department pages + bachelor programme page) | Snapshots exist for CS, IS, IT, IST |
 | Banner plan report parser (`nahj plan read`) | Every block in a capture reconciles against the totals it states. The 1447 export holds six programmes, bachelor and تجسير for CS, IS and IT, and no IST. |
-| Plan normaliser → `course`, `catalog`, `catalog_requirement`, prerequisite graph | `pnpm nahj normalize plans --cohort 1447` populates the tables |
+| Catalog normaliser (`normalisePlan`, pure) | Blocks become `course`, `catalog_requirement` and `elective_pool` rows keyed on the programme and admission year the page states. Each programme's 46-course total reconciles independently of the per-block check. |
+| Plan normaliser → `course`, `catalog`, `catalog_requirement`, prerequisite graph | `pnpm nahj normalize plans --cohort 1447` populates the tables. The pure half is done in `packages/core/src/catalog.ts`; what remains is the write. |
 | Prerequisite parser with the Arabic shapes | ≥ 40 unit tests, and **every** unparseable string lands in `needs_review`, none dropped |
 | Arabic subject-code alias map (`عال` → `CS`, `نال` → `IS`, `تال` → `IT`, …) | Round-trips in tests, and every prefix is one seen in a real plan |
 | unirate scraper + normaliser | Instructor rows with per-source ratings |
