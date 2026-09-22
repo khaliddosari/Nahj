@@ -369,12 +369,12 @@ issue (R7) that v1 lacked.
 
 | Deliverable | Done when |
 |---|---|
-| `Source` base class: throttle, retry, content-hash dedupe, run bookkeeping | A source that returns identical content twice writes one snapshot |
+| `Source` base class: throttle, retry, content-hash dedupe, run bookkeeping | A source that returns identical content twice writes one snapshot. Dedupe and run bookkeeping are in `packages/db/src/raw-layer.ts` and proven by the plan import: a second run of the same capture writes 0 of 6 snapshots. |
 | SharePoint plan scraper (4 department pages + bachelor programme page) | Snapshots exist for CS, IS, IT, IST |
 | Banner plan report parser (`nahj plan read`) | Every block in a capture reconciles against the totals it states. The 1447 export holds six programmes, bachelor and تجسير for CS, IS and IT, and no IST. |
 | Catalog normaliser (`normalisePlan`, pure) | Blocks become `course`, `catalog_requirement` and `elective_pool` rows keyed on the programme and admission year the page states. Each programme's 46-course total reconciles independently of the per-block check. |
 | Prerequisite normaliser (`normaliseSyllabus`, pure) | Courses become `prerequisite_group` and `prerequisite_option` rows. A course whose prerequisites were never recorded gets a group that nothing can satisfy, flagged for review, rather than no rows at all. |
-| Plan normaliser → `course`, `catalog`, `catalog_requirement`, prerequisite graph | `pnpm nahj normalize plans --cohort 1447` populates the tables. The pure half is done in `packages/core/src/catalog.ts`; what remains is the write. |
+| Plan normaliser → `course`, `catalog`, `catalog_requirement`, prerequisite graph | Done for everything the plan carries: `pnpm nahj plan import <file> --cohort 1447` writes 6 programmes, 165 courses, 216 requirements and 31 pools over 266 options, idempotently. The prerequisite graph waits on a source that has one. |
 | Prerequisite parser with the Arabic shapes | ≥ 40 unit tests, and **every** unparseable string lands in `needs_review`, none dropped |
 | Arabic subject-code alias map (`عال` → `CS`, `نال` → `IS`, `تال` → `IT`, …) | Round-trips in tests, and every prefix is one seen in a real plan |
 | unirate scraper + normaliser | Instructor rows with per-source ratings |

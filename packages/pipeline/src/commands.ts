@@ -9,6 +9,7 @@
  * reading the exit code.
  */
 
+import { planImport } from "./plan-import.js";
 import { planRead } from "./plan-read.js";
 import { syllabusRead } from "./syllabus-read.js";
 
@@ -30,10 +31,10 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     name: "plan import",
-    args: "<file.pdf> --program <code> --cohort <year>",
-    summary: "Import a read-clean plan capture. Cohort is explicit, never inferred.",
+    args: "<file.pdf> --cohort <year> [--program <code>] [--dry-run]",
+    summary: "Import a plan capture that reconciles. Cohort is given and checked against the page.",
     stage: "S1",
-    run: null,
+    run: planImport,
   },
   {
     name: "syllabus read",

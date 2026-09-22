@@ -56,6 +56,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@nahj/core':
+        specifier: workspace:*
+        version: link:../core
       drizzle-orm:
         specifier: ^0.38.2
         version: 0.38.4(@types/react@19.2.18)(postgres@3.4.9)(react@19.2.8)

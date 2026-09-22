@@ -10,7 +10,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
   test: {
-    include: ["test/schema-drift.test.ts"],
+    include: ["test/schema-drift.test.ts", "test/catalog-import.test.ts"],
+    // The importer test mutates rows, so it must not race the drift test.
+    fileParallelism: false,
     // drizzle-orm is ESM containing an internal require cycle. Left to
     // Node's resolver, vitest require()s it and Node refuses the cycle
     // outright, so the suite cannot even load. Inlining hands it to Vite,

@@ -181,7 +181,8 @@ packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        parsing, eligibility, Arabic name folding, scoring.
                        This is where correctness lives, and it carries the
                        tests to match.
-packages/db/           Drizzle schema, migrations, typed queries. One source of truth.
+packages/db/           Drizzle schema, migrations, typed queries, the catalog
+                       importer. One source of truth.
 packages/pipeline/     Scrapers and normalisers. CLI run by GitHub Actions.
 packages/llm/          Thin OpenRouter client + typed model registry + output schemas.
 course_profile table   Hand-curated, one row per course. THE PRODUCT. Written only by
@@ -201,7 +202,9 @@ Pass data in, get a result out.
 ```bash
 pnpm dev                                 # Next.js dev server
 pnpm test                                # all unit tests, no DB, no network
-pnpm test:db                             # schema-drift suite; needs DATABASE_URL and a live Postgres
+pnpm test:db                             # schema drift and the catalog importer; needs DATABASE_URL
+                                         # and a live Postgres. packages/db/test is excluded from
+                                         # pnpm test wholesale, so a DB test cannot leak into it.
 pnpm typecheck                           # tsc --noEmit across the workspace
 pnpm db:migrate                          # apply pending migrations
 pnpm db:status                           # freshness, counts, storage, churn, LLM spend
@@ -220,8 +223,10 @@ pnpm nahj help                           # the command table, generated from it
 #   nahj syllabus read <file.pdf> [--verbose]   built: parses an ABET syllabus
 #                                        capture, the only prerequisite source
 #                                        we hold
-#   nahj plan import <file.pdf> --program CS --cohort 1447
-#                                        cohort year is EXPLICIT, never inferred
+#   nahj plan import <file.pdf> --cohort 1447 [--program <code>] [--dry-run]
+#                                        built: cohort is given AND checked against
+#                                        the page, and a capture whose blocks do not
+#                                        reconcile is refused before anything is written
 #   nahj scrape all|plans|qeeem|box
 #   nahj unirate import <file>           unirate is captured by hand for now,
 #                                        like Banner, and imported as a file

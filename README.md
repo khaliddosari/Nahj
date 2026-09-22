@@ -38,6 +38,17 @@ pnpm test                       # 261 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
+With a database up, an official plan capture goes in like this. The cohort is given and
+checked against what the page says, and a capture whose blocks do not add up to the totals
+the report states about itself is refused before anything is written:
+
+```bash
+pnpm nahj plan read   "1447 CCIS first sem plan.pdf"                 # look first
+pnpm nahj plan import "1447 CCIS first sem plan.pdf" --cohort 1447   # then write
+```
+
+Importing the same file twice leaves the database as one import would.
+
 `docker-compose.yml` is only for local work. Skip it if you already have Postgres on
 port 5432, and point `DATABASE_URL` at that instead.
 
@@ -52,8 +63,8 @@ instructor matching uses its similarity operator.
 ```
 apps/web/              Next.js 15 App Router, RTL and Arabic-first
 packages/core/         PURE: no DB, no network, no LLM. Where correctness lives.
-packages/db/           Drizzle schema, numbered SQL migrations, the migrator
-packages/pipeline/     Scrapers and normalisers, run by GitHub Actions  (S1)
+packages/db/           Drizzle schema, numbered SQL migrations, migrator, importer
+packages/pipeline/     Scrapers, normalisers and the nahj CLI             (S1)
 packages/llm/          Thin OpenRouter client + typed model registry
 data/course-profiles/  Field reference only; profiles live in the DB    (S3)
 ```
