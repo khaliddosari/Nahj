@@ -8,8 +8,11 @@ import { db } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "المدرّسون | نهج",
+  title: "المدرّسون",
   description: "تقييمات المدرّسين كما نشرها كل مصدر على حدة، دون دمج",
+  // Kept out of search results: the page carries a named person's rating
+  // republished from a site Nahj does not control. See robots.ts.
+  robots: { index: false, follow: true },
 };
 
 export default async function InstructorsPage({

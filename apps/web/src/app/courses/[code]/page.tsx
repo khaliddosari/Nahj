@@ -19,9 +19,9 @@ const POOL_KIND_NAMES: Record<string, string> = {
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const course = await courseByCode(db(), decodeURIComponent(code));
-  if (!course) return { title: "مقرر غير معروف | نهج" };
+  if (!course) return { title: "مقرر غير معروف" };
   return {
-    title: `${course.code} ${course.titleAr ?? ""} | نهج`.trim(),
+    title: `${course.code} ${course.titleAr ?? ""}`.trim(),
     description: `أين يقع ${course.code} في الخطط الدراسية، ومتطلباته السابقة`,
   };
 }

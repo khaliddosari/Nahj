@@ -268,6 +268,7 @@ These are the variables that change behaviour:
 | `MODEL_EXPLAIN` / `MODEL_DRAFT` / `MODEL_TRANSCRIPT` | One string each. Nothing else in the codebase knows which provider is in use. |
 | `USER_AGENT` | Sent on every scraper request. A bare product token: no name, no handle, no repo link, no contact address. Nothing Nahj sends another site identifies Khalid or routes back to him, and that holds for every header on every outbound request. PLAN §4.8. |
 | `REQUEST_DELAY_SECONDS` | ≥ 1.5. qeeem and unirate are volunteer projects too. |
+| `SITE_URL` | Where the site is served from, used by `robots.txt`, the sitemap and canonical URLs. Not `NEXT_PUBLIC_`: Next inlines those at build time, and a runtime-only address would publish a sitemap link to localhost. |
 
 Operational tables you will see in queries: `scrape_run` (one row per pipeline run, with
 status and stats), `raw_snapshot` (append-only, content-hash deduped), `llm_call` (cost

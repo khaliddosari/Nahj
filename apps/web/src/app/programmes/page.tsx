@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "الخطط الدراسية | نهج",
+  title: "الخطط الدراسية",
   description: "الخطط الدراسية المتاحة، مجمّعة حسب البرنامج ودفعة القبول",
 };
 

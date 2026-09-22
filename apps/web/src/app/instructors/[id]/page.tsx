@@ -8,6 +8,10 @@ import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
+// Kept out of search results: the page carries a named person's rating
+// republished from a site Nahj does not control. See robots.ts.
+export const metadata = { robots: { index: false, follow: true } };
+
 export default async function InstructorPage({
   params,
 }: {

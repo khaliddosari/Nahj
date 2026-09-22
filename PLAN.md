@@ -730,6 +730,13 @@ rather than quietly treating it as satisfied.
 ✅ **A/C + D.** Write the policy page during S2, before you need it. Remove what you host,
 link to what you do not, and never argue.
 
+Also decided, and part of the same concern: **instructor pages carry `noindex`.** A page
+removed from Nahj can sit in a search cache for weeks, so keeping those pages out of the index
+in the first place is what makes the removal promise worth anything. Crawling is left open
+deliberately, because a `Disallow` stops a crawler ever reading the `noindex`, which is how a
+URL ends up indexed with no content and no route to removal. The catalog pages are indexable;
+only the pages naming a person are not. One line to reverse.
+
 Written: `/policy`, and the instructor pages point at it. It states the A/C policy outright,
 that a request needs no reason and no proof and is never referred to the university. The one
 gap left deliberately blank is **how to reach you**, because inventing a contact address

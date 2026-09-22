@@ -1,7 +1,7 @@
 import { Panel } from "@/components/panel";
 
 export const metadata = {
-  title: "السياسة والإزالة | نهج",
+  title: "السياسة والإزالة",
   description: "ما ينشره نهج، وما لا ينشره، وكيف تُزال صفحة عند الطلب",
 };
 

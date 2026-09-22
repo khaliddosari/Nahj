@@ -1,12 +1,29 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SITE_NAME, siteUrl } from "@/lib/site";
+
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "نهج",
+  metadataBase: siteUrl(),
+  title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
   description:
     "دليل غير رسمي لاختيار المقررات الاختيارية لطلاب الحاسب وأنظمة المعلومات بجامعة الإمام",
+  applicationName: SITE_NAME,
+  // Said in the metadata as well as on the page, because a link preview is
+  // often the only thing someone reads before forming an impression.
+  openGraph: {
+    type: "website",
+    locale: "ar_SA",
+    siteName: SITE_NAME,
+    title: SITE_NAME,
+    description:
+      "دليل طلابي غير رسمي وتطوعي لاختيار المقررات الاختيارية. غير تابع لجامعة الإمام.",
+  },
+  twitter: { card: "summary" },
+  // Mirrors robots.ts: the catalog is indexable, instructor pages are not.
+  robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {

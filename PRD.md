@@ -414,7 +414,7 @@ graph, and N instructors matched across two rating sites.
 | `/programmes` and `/programmes/[code]/[cohort]` | Done. Six catalogs, their pools with choose-counts, their required courses by level, a provenance footer and a freshness banner. The prerequisite panel says outright that nothing is recorded rather than showing an empty list. |
 | Freshness banner when any source is > 30 days stale | |
 | `/policy` - what Nahj is, and the removal policy | Done. Written before it is needed, per PLAN 4.19. The contact method is the one thing left blank. |
-| `robots.txt`, `sitemap.xml`, OG tags in Arabic | |
+| `robots.txt`, `sitemap.xml`, OG tags in Arabic | Done. The sitemap is built from the database, so a plan imported next semester appears without anyone remembering. Instructor pages carry `noindex` and are absent from the sitemap, while crawling stays open so the directive is actually read. |
 | Deployed on Vercel with the Neon connection | Public URL loads in under 2s on 3G |
 
 **Demo** Send the URL to five students in a group chat and watch what they click.

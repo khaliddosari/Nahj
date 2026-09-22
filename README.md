@@ -190,6 +190,10 @@ and asserts the Drizzle schema has not drifted from the SQL.
 
 Scrapers rate limit. qeeem and unirate are small volunteer projects too.
 
+Instructor pages are kept out of search results with `noindex`, and crawling is deliberately
+left open so that directive is actually read: a `Disallow` would stop a crawler ever seeing it,
+which is how a URL ends up indexed with no content and no way to ask for its removal.
+
 A professor who asks to be removed is removed, without argument and without being asked why.
 Nahj deletes what it hosts and stops linking to what it does not; the ratings themselves belong
 to the sites that published them and stay there. The policy is written at `/policy`, which
