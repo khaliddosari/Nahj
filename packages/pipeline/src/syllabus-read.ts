@@ -69,22 +69,33 @@ export async function syllabusRead(argv: readonly string[]): Promise<void> {
     }
   }
 
-  // A prerequisite naming a course this document never describes is either a
-  // service course from another department (MATH, STA, PHY) or a typo in the
-  // source. Both are worth seeing, and only a human can tell them apart.
+  // Two different things look alike here, and only one is a problem. A
+  // reference to another subject is a service course the department does not
+  // write syllabi for. A reference in the document's own subject that it
+  // never describes is a contradiction in the source.
   const described = new Set(courses.map((course) => course.code).filter(Boolean));
-  const dangling = new Map<string, string[]>();
+  const contradictions = new Map<string, string[]>();
+  const services = new Set<string>();
   for (const course of courses) {
+    const from = course.code ?? course.rawCode;
+    for (const code of course.danglingPrerequisites) {
+      contradictions.set(code, [...(contradictions.get(code) ?? []), from]);
+    }
     for (const group of course.prerequisites?.groups ?? []) {
       for (const option of group.options) {
-        if (described.has(option)) continue;
-        dangling.set(option, [...(dangling.get(option) ?? []), course.code ?? course.rawCode]);
+        if (!described.has(option) && !course.danglingPrerequisites.includes(option)) {
+          services.add(option);
+        }
       }
     }
   }
-  if (dangling.size > 0) {
-    console.log(`\n  ${dangling.size} prerequisites name a course this document does not describe:`);
-    for (const [code, from] of [...dangling].sort()) {
+  if (services.size > 0) {
+    console.log(`\n  service courses required from other subjects: ${[...services].sort().join(", ")}`);
+  }
+  if (contradictions.size > 0) {
+    console.log(`\n  ${contradictions.size} prerequisites name a course in this document's own`);
+    console.log("  subject that it never describes. The source contradicts itself:");
+    for (const [code, from] of [...contradictions].sort()) {
       console.log(`    ${code.padEnd(9)} required by ${from.join(", ")}`);
     }
   }

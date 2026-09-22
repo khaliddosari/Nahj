@@ -39,6 +39,32 @@ const CREDIT_RULE_RE = /(?:اجتياز|إتمام|انهاء|إنهاء|complet
 // the definite article is not always present.
 const LEVEL_RULE_RE = /(?:ال)?مستو[ىي]\s*(\d{1,2})/;
 
+// A dash between two course codes is an AND, and a dash on its own is how a
+// cell says there is no prerequisite. Both are in the sources: the transit
+// syllabi write 'CS 151 - CS 114' and 'CS 114 - STA 111', three of them with
+// a hyphen and two with an en dash, while plan cells use a bare hyphen, an
+// en dash or an em dash to mean an empty cell.
+//
+// The two readings cannot collide, so the dash is rewritten to the AND
+// separator only for a cell that is entirely course codes joined by dashes.
+// A dash without a code on both sides is left exactly as it was, which keeps
+// an empty cell empty and sends 'CS 1140 - with departmental approval' to
+// review rather than inventing a requirement out of the prose after it.
+//
+// The three dash characters are written as escapes rather than literals,
+// because U+2014 is otherwise banned in this repository and because the
+// escapes name which characters are meant.
+const SUBJECT_PATTERN = "(?:[A-Za-z]{2,4}|[ء-ي]{2,6})";
+const DASH = "[-\\u2013\\u2014]";
+const DASH_JOINED_CODES_RE = new RegExp(
+  `^\\s*${SUBJECT_PATTERN}\\s*\\d{3,4}(?:\\s*${DASH}\\s*${SUBJECT_PATTERN}\\s*\\d{3,4})+\\s*$`,
+);
+const DASH_SEPARATOR_RE = new RegExp(`\\s*${DASH}\\s*`, "g");
+
+function rewriteDashAnds(text: string): string {
+  return DASH_JOINED_CODES_RE.test(text) ? text.replace(DASH_SEPARATOR_RE, " + ") : text;
+}
+
 // "This cell is empty." Plan cells use an ordinary hyphen, a real em dash
 // (U+2014) and an en dash (U+2013) interchangeably to mean "no
 // prerequisite" depending on which page they were pasted from. Do not tidy
@@ -109,8 +135,10 @@ export function parsePrerequisites(raw: string | null | undefined): PrereqParse 
 
   // foldSourceText first: a cell out of a PDF is presentation forms wrapped
   // in bidi controls, and none of the patterns below can see through either.
-  const text = normaliseDigits(foldSourceText(raw)).trim();
-  if (isNoPrereq(text)) return { groups: [], unparsed: null };
+  const folded = normaliseDigits(foldSourceText(raw)).trim();
+  // isNoPrereq first, so a cell that is only a dash stays an empty cell.
+  if (isNoPrereq(folded)) return { groups: [], unparsed: null };
+  const text = rewriteDashAnds(folded);
 
   const groups: PrereqGroup[] = [];
   const leftovers: string[] = [];

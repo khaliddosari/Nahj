@@ -474,19 +474,26 @@ Those syllabi are now parsed, by `nahj syllabus read`. 80 courses across the two
 The 1445 plan comes out complete: 38 prerequisites parsed, 4 declaring none, nothing needing
 review and nothing unknown. The transit plan queues five, and they are all the same shape.
 
-**Khalid to decide: a dash between two codes.** `CS 151 – CS 114`, `CS 114 - STA 111`,
-`CS 125 - PHY 104`, `CS 252 - CS 205` and `CS 125 – CS 252`. In context these read as AND, but
-a lone dash is already how a plan cell says *no* prerequisite, which is why `NO_PREREQ` holds
-one. The parser refuses both readings and queues the five rather than pick. Five rows is a
-five-minute job by hand, and a rule that turns a dash into AND is a rule that will one day
-turn an empty cell into a requirement.
+**Settled: a dash between two codes is an AND.** `CS 151 - CS 114`, `CS 114 - STA 111` and
+three more like them. The worry was that a lone dash is already how a cell says *no*
+prerequisite, so the two readings might collide. They cannot: the rewrite fires only on a cell
+that is entirely course codes joined by dashes, and a dash without a code on both sides is left
+untouched. An empty cell stays empty, and `CS 1140 - with departmental approval` still yields
+one requirement rather than two.
 
-**Two more for the same queue.** The transit plan contradicts itself: `CS 242`, `CS 364` and
-`CS 393` are named as prerequisites and described nowhere in it, and the nearest real courses
-are CS 252, CS 361 and CS 392. `CS 364` is required by five courses. And the syllabi write
-service subjects as `STA`, `PHY` and `MATH`, while the Arabic plans give `احص`, `فيز` and
-`ريض`, which the alias map sends to `STAT`, `PHYS` and `MATH`. So one course arrives under two
-canonical codes, and only `MATH` agrees.
+**Settled: `STA` and `PHY` are `احص` and `فيز`.** The syllabi abbreviate in Latin what the plans
+write in Arabic, and the course numbers are what settles it rather than the abbreviations
+looking right: the 1447 plan lists احص١٠١١ and فيز١١٠٤, and the 1445 syllabi require STA 1011
+and PHY 1104 for those same two courses. Without this one course arrives under two canonical
+codes.
+
+**Not settled, and deliberately not: the transit plan contradicts itself.** `CS 242`, `CS 364`
+and `CS 393` are named as prerequisites and described nowhere in it. The nearest real courses
+are CS 252, CS 361 and CS 392, one digit away each, and `CS 364` is required by five courses.
+That closeness is the reason not to touch them: a prerequisite corrected to the course we
+guessed it meant is the P1 catastrophe with extra steps, and it would be invisible afterwards.
+`SyllabusCourse.danglingPrerequisites` carries them and `nahj syllabus read` prints them, kept
+apart from references to another subject, which are service courses rather than typos.
 
 ---
 
@@ -505,6 +512,15 @@ digits (`١١١٠`).
 
 ✅ **A + D**, with normalisation at the boundary. Every rejected prefix goes to a log you read.
 This is the highest-leverage 30 lines in the project.
+
+D still holds, but the map is no longer CCIS-only. The 1447 report prints 25 non-CCIS subject
+prefixes, and until they were added 173 of its 482 rows resolved to no code at all, including
+every one of the free electives a CS student picks 3 of 13 from. They map to **themselves**
+rather than to an invented Latin code: no Latin rendering of ترخ or جمع appears in any document
+we hold, unlike STA and PHY where two documents agreed on the numbers, so inventing HIST or SOC
+would key a course on a string no other source will ever print. It is an explicit list rather
+than a blanket fallback, so an Arabic prefix nobody has seen in a real plan is still rejected,
+which is what D asks for.
 
 "Normalisation" turned out to be two layers, not one. Arabic-Indic digits (`١١١٠`) are the
 layer this section was written about. Underneath it sits the encoding the source actually

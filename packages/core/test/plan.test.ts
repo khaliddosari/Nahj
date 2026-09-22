@@ -138,11 +138,15 @@ describe("parsePlanPage reconciliation", () => {
   });
 
   it("keeps a course whose subject is not in the alias map, with code null", () => {
+    // سلا is not a subject any plan prints. ترخ used to stand here and no
+    // longer can: it is one of the 25 non-CCIS prefixes the 1447 report does
+    // print, so it now resolves. The row survives either way, which is the
+    // property being tested.
     const foreign = PLAN_PAGE_3.map((i) =>
-      i.text === "فيز١١٠٣" ? { ...i, text: "ترخ١٣٢٠" } : i,
+      i.text === "فيز١١٠٣" ? { ...i, text: "سلا١٣٢٠" } : i,
     );
     const course = parsePlanPage(foreign)[0]!.courses[2]!;
-    expect(course.rawCode).toBe("ترخ١٣٢٠");
+    expect(course.rawCode).toBe("سلا١٣٢٠");
     expect(course.code).toBe(null);
     expect(course.titleAr).toBe("الفيزياء العامة");
   });

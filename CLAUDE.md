@@ -110,6 +110,12 @@ student has completed. They are separate values rather than a flag so the type s
 caller choose. This is live rather than theoretical: the 1447 plan carries no prerequisite
 column at all, so every course imported from it is `null` until a real source turns up.
 
+**A rule can parse cleanly and still point nowhere.** The transit syllabi require CS 242,
+CS 364 and CS 393, none of which that document describes, and each is one digit from a real
+course. They are reported, on `SyllabusCourse.danglingPrerequisites`, and never corrected to
+the course they probably meant. Correcting one would be a guessed prerequisite, which is this
+invariant broken in the way that is hardest to see afterwards.
+
 **P2 - Never invent, always attribute.**
 Every fact on a page carries `source_url` and `fetched_at`, and the UI renders them. If you
 cannot say where a number came from, it does not go on the page.
@@ -266,6 +272,14 @@ re-scraping the university.
 (ة ه), tatweel, tashkeel, and Arabic-Indic digits (٠-٩) - once, at the boundary, in one tested
 function. Course codes arrive as `عال 1110`, `عال١١١٠`, `حاسب 140` and `CS1110` and are the
 same thing. The alias map is the single place that knowledge lives.
+
+**A canonical code is not always Latin.** The map sends the CCIS subjects and the service
+subjects to Latin (عال to CS, احص and STA both to STAT, فيز and PHY both to PHYS), because two
+documents agree on those. The 25 non-CCIS prefixes the 1447 report prints map to **themselves**,
+because no Latin rendering of ترخ or جمع exists in anything we hold and inventing one would key
+a course on a string no other source will ever print. Seven of those subjects are where the CS
+free electives come from, so this is not a corner. It is an explicit list, not a fallback: an
+Arabic prefix nobody has seen in a real plan is still rejected rather than guessed.
 
 A source rarely hands over the characters a plan was typed in, and that damage comes before
 any of the folding above. A PDF stores the glyph it painted, so `pdftotext` returns `عال` as

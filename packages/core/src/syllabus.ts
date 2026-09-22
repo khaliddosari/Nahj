@@ -50,6 +50,16 @@ export interface SyllabusCourse {
   readonly prerequisites: PrereqParse | null;
   readonly corequisitesRaw: string;
   readonly requirement: "required" | "elective" | "unknown";
+  /**
+   * Prerequisites in this course's own subject that the document never
+   * describes. The transit plan has three, one of them required by five
+   * courses, and each is one digit away from a real course. They are
+   * reported and never corrected: a guessed prerequisite is the P1
+   * catastrophe with extra steps. A reference to another subject is not
+   * listed here, because a CS syllabus naming MATH1227 is a service course
+   * rather than a typo.
+   */
+  readonly danglingPrerequisites: readonly string[];
   readonly warnings: readonly string[];
 }
 
@@ -151,8 +161,39 @@ function finish(draft: Draft): SyllabusCourse {
     prerequisites,
     corequisitesRaw: draft.corequisitesRaw,
     requirement: draft.requirement,
+    danglingPrerequisites: [],
     warnings,
   };
+}
+
+const CANONICAL_CODE_RE = /^([A-Z]+)\d+$/;
+
+function subjectOf(code: string | null): string | null {
+  const match = code ? CANONICAL_CODE_RE.exec(code) : null;
+  return match ? match[1]! : null;
+}
+
+/**
+ * Second pass, because a dangling reference can only be seen once every
+ * course in the document has been read.
+ */
+function markDangling(courses: readonly SyllabusCourse[]): SyllabusCourse[] {
+  const described = new Set(courses.map((course) => course.code).filter(Boolean));
+  return courses.map((course) => {
+    const subject = subjectOf(course.code);
+    const dangling = (course.prerequisites?.groups ?? [])
+      .flatMap((group) => group.options)
+      .filter((option) => subjectOf(option) === subject && !described.has(option));
+    if (dangling.length === 0) return course;
+    return {
+      ...course,
+      danglingPrerequisites: dangling,
+      warnings: [
+        ...course.warnings,
+        `prerequisite ${dangling.join(", ")} is not described in this document`,
+      ],
+    };
+  });
 }
 
 /**
@@ -205,5 +246,5 @@ export function assembleSyllabus(rows: readonly FormRow[]): SyllabusCourse[] {
   }
 
   if (draft) out.push(finish(draft));
-  return out;
+  return markDangling(out);
 }

@@ -149,10 +149,15 @@ describe("assembleSyllabus refuses to guess", () => {
       row("", "PHY 1104"),
       row("c. Required,", "Required"),
     ]);
-    // PHY is not عال/ريض/احص/فيز and is not in the map, so it passes through
-    // as a Latin code rather than resolving to PHYS. Whether PHY and PHYS are
-    // the same subject is Khalid's call, not the parser's.
-    expect(course!.prerequisites!.groups.map((g) => g.options)).toEqual([["CS1242"], ["PHY1104"]]);
+    // PHY now resolves to PHYS, because the 1447 plan lists فيز١١٠٤ for the
+    // same course number. Khalid confirmed it. The course itself is still
+    // not described by this document, but it is another subject, so it is a
+    // service course rather than a dangling reference.
+    expect(course!.prerequisites!.groups.map((g) => g.options)).toEqual([["CS1242"], ["PHYS1104"]]);
+    // PHYS1104 is another subject, so it is a service course and not flagged.
+    // CS1242 is the same subject and this one-course fixture does not
+    // describe it, so it is flagged, which is the rule working.
+    expect(course!.danglingPrerequisites).toEqual(["CS1242"]);
   });
 
   it("ignores rows before the first course", () => {
@@ -191,5 +196,50 @@ describe("a course number the PDF split mid-token", () => {
 
   it("still puts a space where the page has one", () => {
     expect(readFormRows(CS1323)[1]!.value).toBe("Level 9 / Third Year");
+  });
+});
+
+// The transit plan contradicts itself: CS 242, CS 364 and CS 393 are named
+// as prerequisites and described nowhere in it, and CS 364 is named by five
+// courses. The nearest real courses are CS 252, CS 361 and CS 392, one digit
+// away each, which is exactly why the parser must not "correct" them. A
+// guessed prerequisite is the P1 catastrophe with extra steps.
+//
+// A reference to another subject is different: a CS syllabus naming MATH1227
+// is a service course, not a typo, and must not be flagged.
+describe("prerequisites naming a course the document never describes", () => {
+  const rows: FormRow[] = [
+    row("1. Course Number", "CS 383 Course Name Professional Development Seminar"),
+    row("b. Prerequisites", "CS 393"),
+    row("c. Required,", "Required"),
+    row("1. Course Number", "CS 392 Course Name Software Engineering 2"),
+    row("b. Prerequisites", "CS 290"),
+    row("c. Required,", "Required"),
+    row("1. Course Number", "CS 290 Course Name Software Engineering 1"),
+    row("b. Prerequisites", "MATH 227"),
+    row("c. Required,", "Required"),
+  ];
+  const courses = assembleSyllabus(rows);
+  const byCode = new Map(courses.map((c) => [c.code, c]));
+
+  it("flags a same-subject reference that resolves to nothing", () => {
+    expect(byCode.get("CS383")!.danglingPrerequisites).toEqual(["CS393"]);
+  });
+
+  it("says so in the warnings, where a human will read it", () => {
+    expect(byCode.get("CS383")!.warnings.join(" ")).toMatch(/CS393/);
+  });
+
+  it("does not flag a service course from another subject", () => {
+    expect(byCode.get("CS290")!.danglingPrerequisites).toEqual([]);
+    expect(byCode.get("CS290")!.warnings.join(" ")).not.toMatch(/MATH227/);
+  });
+
+  it("does not flag a reference that does resolve", () => {
+    expect(byCode.get("CS392")!.danglingPrerequisites).toEqual([]);
+  });
+
+  it("never rewrites the code to the one it probably meant", () => {
+    expect(byCode.get("CS383")!.prerequisites!.groups[0]!.options).toEqual(["CS393"]);
   });
 });

@@ -299,3 +299,109 @@ describe("the English ways of saying there is no prerequisite", () => {
     expect(parsed.unparsed).not.toBe(null);
   });
 });
+
+// The syllabi abbreviate the service subjects the Arabic plans spell in
+// Arabic, and the course numbers corroborate each other across the two
+// documents: the 1447 plan lists احص١٠١١ and فيز١١٠٤, and the 1445 syllabi
+// require STA 1011 and PHY 1104 for the same courses. Same subject, same
+// number, two alphabets.
+describe("the Latin abbreviations the ABET syllabi use", () => {
+  it("maps STA to the same subject as احص", () => {
+    expect(canonicalSubject("STA")).toBe(canonicalSubject("احص"));
+    expect(courseCode("STA", "1011")).toBe("STAT1011");
+  });
+
+  it("maps PHY to the same subject as فيز", () => {
+    expect(canonicalSubject("PHY")).toBe(canonicalSubject("فيز"));
+    expect(courseCode("PHY", "1104")).toBe("PHYS1104");
+  });
+
+  it("agrees with ريض on MATH, which already matched", () => {
+    expect(canonicalSubject("MATH")).toBe(canonicalSubject("ريض"));
+  });
+
+  it("gives one course one code whichever document it came from", () => {
+    expect(parsePrerequisites("STA 1011").groups[0]!.options).toEqual(["STAT1011"]);
+    expect(parsePrerequisites("احص ١٠١١").groups[0]!.options).toEqual(["STAT1011"]);
+  });
+});
+
+// A dash between two course codes is an AND separator. A dash on its own is
+// how a plan cell says there is no prerequisite, and NO_PREREQ holds three
+// kinds of it. Those two never collide, because one has a code either side
+// and the other has no code at all, so the rewrite below is limited to cells
+// that are nothing but codes joined by dashes.
+describe("a dash joining two course codes", () => {
+  // All five are real cells from ABET_Course_Syllabi_Transit_Plan.pdf.
+  const cases: [string, string[][]][] = [
+    ["CS 151 – CS 114", [["CS151"], ["CS114"]]],
+    ["CS 114 - STA 111", [["CS114"], ["STAT111"]]],
+    ["CS 125 - PHY 104", [["CS125"], ["PHYS104"]]],
+    ["CS 252 - CS 205", [["CS252"], ["CS205"]]],
+    ["CS 125 – CS 252", [["CS125"], ["CS252"]]],
+  ];
+  for (const [cell, expected] of cases) {
+    it(`reads ${JSON.stringify(cell)} as an AND`, () => {
+      const parsed = parsePrerequisites(cell);
+      expect(parsed.unparsed).toBe(null);
+      expect(parsed.groups.map((g) => g.options)).toEqual(expected);
+    });
+  }
+
+  it("still reads a lone dash as no prerequisite", () => {
+    for (const dash of ["-", "--", "—", "–", " - "]) {
+      expect(parsePrerequisites(dash)).toEqual({ groups: [], unparsed: null });
+    }
+  });
+
+  it("does not rewrite a dash that has no code on both sides", () => {
+    // One requirement, not two: the dash here separates a code from prose,
+    // so the rewrite must not fire and manufacture a second group.
+    const parsed = parsePrerequisites("CS 1140 - with departmental approval");
+    expect(parsed.groups).toHaveLength(1);
+    expect(parsed.groups[0]!.options).toEqual(["CS1140"]);
+  });
+
+  it("handles three codes chained by dashes", () => {
+    const parsed = parsePrerequisites("CS 114 - CS 151 - CS 205");
+    expect(parsed.groups.map((g) => g.options)).toEqual([["CS114"], ["CS151"], ["CS205"]]);
+  });
+});
+
+// The 25 prefixes below are every non-CCIS subject in the 1447 report, with
+// the counts they were observed at. They are the university requirements and
+// the free electives, and the free electives are the product: a CS student
+// picks 3 of 13 from مقررات حرة لكلية الحاسب.
+//
+// They map to themselves. No Latin rendering of any of them appears in any
+// document we hold, so inventing one (HIST for ترخ, SOC for جمع) would be
+// precisely the plausible-and-wrong failure this file exists to prevent, and
+// a course keyed on an invented code is a course no other source can match.
+// The Arabic prefix is what every source actually prints.
+describe("the non-CCIS subjects the 1447 plan lists", () => {
+  it("resolves the seven subjects the CS free electives are drawn from", () => {
+    expect(courseCode("ترخ", "1320")).toBe("ترخ1320");
+    expect(courseCode("جغر", "1104")).toBe("جغر1104");
+    expect(courseCode("جمع", "1447")).toBe("جمع1447");
+    expect(courseCode("خدم", "1217")).toBe("خدم1217");
+    expect(courseCode("صحف", "1101")).toBe("صحف1101");
+    expect(courseCode("علق", "1308")).toBe("علق1308");
+    expect(courseCode("نفس", "1308")).toBe("نفس1308");
+  });
+
+  it("resolves the university-requirement subjects", () => {
+    for (const subject of ["قرا", "نحو", "اصل", "سنه", "عقد", "فقه", "ثقف", "ادت", "دار", "رحب", "مال", "ادب", "حيا", "ذاع", "اصت", "بلغ", "نهج", "حسب"]) {
+      expect(canonicalSubject(subject)).toBe(subject);
+    }
+  });
+
+  it("still refuses an Arabic prefix nobody has seen in a plan", () => {
+    expect(canonicalSubject("سلا")).toBe(null);
+    expect(courseCode("سلا", "1101")).toBe(null);
+  });
+
+  it("does not disturb the CCIS subjects", () => {
+    expect(canonicalSubject("عال")).toBe("CS");
+    expect(canonicalSubject("احص")).toBe("STAT");
+  });
+});

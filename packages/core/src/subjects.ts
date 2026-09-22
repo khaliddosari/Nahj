@@ -37,7 +37,41 @@ const SUBJECT_ALIASES: Record<string, string> = {
   stat: "STAT",
   phys: "PHYS",
   eng: "ENG",
+
+  // The ABET syllabi abbreviate the service subjects differently again, and
+  // without these the same course arrives under two canonical codes: STA1011
+  // from the syllabus and STAT1011 from the plan. The numbers are what
+  // settles it rather than the abbreviation looking right. The 1447 plan
+  // lists احص١٠١١ and فيز١١٠٤; the 1445 syllabi require STA 1011 and PHY 1104
+  // for those same two courses. Two independent documents, same numbers.
+  sta: "STAT",
+  phy: "PHYS",
 };
+
+// Every non-CCIS subject the 1447 report prints, with the number of codes
+// each was observed at across its 12 pages. These are the university
+// requirements and, more to the point, the free electives: a CS student
+// picks 3 of 13 out of مقررات حرة لكلية الحاسب, drawn from ترخ, جغر, جمع,
+// خدم, صحف, علق and نفس. Without these, 173 of the 482 rows in that report
+// resolve to no code at all, and the electives Nahj exists to advise on are
+// among them.
+//
+// They map to themselves on purpose. No Latin rendering of any of them
+// appears in any document we hold, unlike STA and PHY above where two
+// documents agreed on the course numbers. Inventing HIST for ترخ or SOC for
+// جمع would be the plausible-and-wrong failure described at the top of this
+// file, and it would key a course on a string no other source will ever
+// print. The Arabic prefix is what the plan says, so it is what we store.
+//
+// This is a list rather than a blanket fallback, which keeps PLAN 4.10
+// option D intact: an Arabic prefix nobody has seen in a real plan is still
+// rejected rather than guessed at.
+const OBSERVED_SUBJECTS = [
+  "ترخ", "خدم", "صحف", "علق", "نفس", "جغر", "قرا", "عقد", "جمع", "ثقف",
+  "ادت", "رحب", "ادب", "نهج", "نحو", "اصل", "سنه", "فقه", "دار", "مال",
+  "حيا", "ذاع", "اصت", "بلغ", "حسب",
+];
+for (const subject of OBSERVED_SUBJECTS) SUBJECT_ALIASES[subject] ??= subject;
 
 export function canonicalSubject(raw: string): string | null {
   const key = foldSourceText(raw).trim().toLowerCase();
