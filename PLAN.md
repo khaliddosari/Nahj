@@ -395,13 +395,18 @@ blocked.
 
 | Option | Pros | Cons |
 |---|---|---|
-| **A. Identify the bot, rate limit, cache aggressively, weekly cadence** ✅ | Correct behaviour. `User-Agent` with a contact address. Content-hash dedupe means you store only what changed. | Slower |
+| **A. Rate limit, cache aggressively, weekly cadence** ✅ | Correct behaviour. Content-hash dedupe means you store only what changed. | Slower |
 | **B. Email both maintainers first, offer attribution and a link back** ✅ | Turns a scraper into a partnership. May get you a feed. | Costs an email |
 | **C. Do not scrape; link out to them instead** | Zero burden on them, zero legal question | Students lose the "everything in one place" benefit - which is the point of Nahj |
 | **D. Aggressive scraping** | - | Do not. |
 
 ✅ **A + B.** Send the emails before the first automated run. Attribution on every rating you
 display, with a link to the source page. If either asks you to stop, stop that day.
+
+**A no longer includes identifying the bot, and that is deliberate.** `USER_AGENT` is a bare
+product token: no name, no handle, no repo link, no contact address. Khalid's decision, and it
+applies to every outbound request, not just the polite ones. Reaching a maintainer is what B
+is for, from him, on purpose. A request header is not a channel he wants to be reachable on.
 
 ---
 
