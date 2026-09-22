@@ -730,6 +730,11 @@ rather than quietly treating it as satisfied.
 ✅ **A/C + D.** Write the policy page during S2, before you need it. Remove what you host,
 link to what you do not, and never argue.
 
+Written: `/policy`, and the instructor pages point at it. It states the A/C policy outright,
+that a request needs no reason and no proof and is never referred to the university. The one
+gap left deliberately blank is **how to reach you**, because inventing a contact address
+publishes a channel Khalid has not agreed to. Fill that in before the site goes to students.
+
 ---
 
 ### 4.20 - Scraper breakage is silent by default

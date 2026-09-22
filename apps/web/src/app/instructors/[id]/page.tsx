@@ -84,7 +84,7 @@ export default async function InstructorPage({
       <Provenance
         source="unirate"
         capturedAt={observed}
-        note="نهج يعرض ما نشرته المصادر ولا يضيف تقييماً من عنده. إن كنت المدرّس وتريد إزالة صفحتك، تواصل مع خالد."
+        note="نهج يعرض ما نشرته المصادر ولا يضيف تقييماً من عنده. لطلب إزالة هذه الصفحة، انظر صفحة السياسة والإزالة."
       />
     </main>
   );
