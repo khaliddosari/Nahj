@@ -437,8 +437,16 @@ digits (`١١١٠`).
 | **C. LLM resolves ambiguous codes** | Handles novelty | Non-deterministic on the most correctness-critical join in the system |
 | **D. Reject unknown Arabic subjects, accept unknown Latin ones** ✅ | An unknown Latin code (`PHYS201`) is still usable as-is; an unknown Arabic prefix is a guess | Requires reviewing the reject log |
 
-✅ **A + D**, with normalisation of Arabic-Indic digits at the boundary. Every rejected prefix
-goes to a log you read. This is the highest-leverage 30 lines in the project.
+✅ **A + D**, with normalisation at the boundary. Every rejected prefix goes to a log you read.
+This is the highest-leverage 30 lines in the project.
+
+"Normalisation" turned out to be two layers, not one. Arabic-Indic digits (`١١١٠`) are the
+layer this section was written about. Underneath it sits the encoding the source actually
+arrives in: a PDF stores the glyph it painted, so `pdftotext` returns `عال` as presentation
+forms outside the Arabic block, with bidi embedding controls between the subject and the
+number. Neither `\s` nor NFKC clears those controls. `foldSourceText` handles that layer and
+runs before the digit conversion; see `packages/core/src/text.ts`. Skipping it does not
+produce wrong codes, it produces no codes at all, which is safe and equally unusable.
 
 ---
 

@@ -156,8 +156,9 @@ zero.
 
 ```
 apps/web/              Next.js 15 App Router. RTL, Arabic-first, mobile-first.
-packages/core/         PURE. No DB, no network, no LLM. Prerequisite parsing,
-                       eligibility, Arabic name folding, elective scoring.
+packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
+                       prerequisite parsing, eligibility, Arabic name folding,
+                       elective scoring.
                        This is where correctness lives, and it carries the
                        tests to match.
 packages/db/           Drizzle schema, migrations, typed queries. One source of truth.
@@ -246,6 +247,15 @@ re-scraping the university.
 (ة ه), tatweel, tashkeel, and Arabic-Indic digits (٠-٩) - once, at the boundary, in one tested
 function. Course codes arrive as `عال 1110`, `عال١١١٠`, `حاسب 140` and `CS1110` and are the
 same thing. The alias map is the single place that knowledge lives.
+
+A source rarely hands over the characters a plan was typed in, and that damage comes before
+any of the folding above. A PDF stores the glyph it painted, so `pdftotext` returns `عال` as
+presentation forms outside the Arabic block, with bidi embedding controls sitting between the
+subject and the number where a pattern expects whitespace. `foldSourceText` in
+`packages/core/src/text.ts` is that boundary, and `canonicalSubject` and `parsePrerequisites`
+both run it first. Its tests use codepoints captured from the real 1447 plan rather than
+hand-written ones. Without it every course code in every Arabic source reads as unparseable,
+which fails safe and is still useless.
 
 **Ask before assuming a fact about the university.** Which cohorts are enrolled, whether a
 course is still offered, which page holds the current plan - these change and are not

@@ -13,6 +13,7 @@
  */
 
 import { courseCode } from "./subjects.js";
+import { foldSourceText } from "./text.js";
 
 const ARABIC_DIGITS: Record<string, string> = {
   "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4",
@@ -98,7 +99,9 @@ function isNoPrereq(text: string): boolean {
 export function parsePrerequisites(raw: string | null | undefined): PrereqParse {
   if (raw == null) return { groups: [], unparsed: null };
 
-  const text = normaliseDigits(String(raw)).trim();
+  // foldSourceText first: a cell out of a PDF is presentation forms wrapped
+  // in bidi controls, and none of the patterns below can see through either.
+  const text = normaliseDigits(foldSourceText(raw)).trim();
   if (isNoPrereq(text)) return { groups: [], unparsed: null };
 
   const groups: PrereqGroup[] = [];

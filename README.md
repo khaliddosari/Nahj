@@ -34,7 +34,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 126 tests, no database, no network
+pnpm test                       # 141 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -140,7 +140,7 @@ pnpm lint
 ```
 
 Tests concentrate on the parts that must never be wrong: prerequisite parsing, eligibility
-evaluation, and Arabic name folding. CI additionally applies the migrations to a real Postgres
+evaluation, Arabic name folding, and the source-text fold every Arabic source passes through. CI additionally applies the migrations to a real Postgres
 and asserts the Drizzle schema has not drifted from the SQL.
 
 ---

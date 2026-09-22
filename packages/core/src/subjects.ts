@@ -5,6 +5,8 @@
  * it lives.
  */
 
+import { foldSourceText } from "./text.js";
+
 // Arabic subject prefixes to canonical Latin subject codes.
 //
 // The three program prefixes were read off the 1447 CCIS plan rather than
@@ -38,7 +40,7 @@ const SUBJECT_ALIASES: Record<string, string> = {
 };
 
 export function canonicalSubject(raw: string): string | null {
-  const key = raw.trim().toLowerCase();
+  const key = foldSourceText(raw).trim().toLowerCase();
   const alias = SUBJECT_ALIASES[key];
   if (alias) return alias;
   // Latin codes we have not seen before are still usable as-is.
