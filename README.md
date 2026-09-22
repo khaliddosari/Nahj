@@ -7,7 +7,7 @@ Unofficial, non-commercial, volunteer. Not affiliated with the university.
 
 **Stage: S1, partly, and the first of S2.** The official plan report and the unirate
 capture are parsed, checked and imported: six catalogs, 165 courses, 31 elective pools,
-714 instructors. `/programmes` and `/instructors` render them. Nothing is deployed, the scrapers that need
+714 instructors. `/programmes`, `/courses` and `/instructors` render them. Nothing is deployed, the scrapers that need
 live endpoints are not written, and **no cohort has prerequisites yet**, so the site can be
 opened but cannot yet answer the question it exists for. It says so on the page.
 

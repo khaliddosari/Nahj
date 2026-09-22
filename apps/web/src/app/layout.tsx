@@ -27,6 +27,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <Link className="text-muted-foreground hover:text-foreground" href="/programmes">
                 الخطط
               </Link>
+              <Link className="text-muted-foreground hover:text-foreground" href="/courses">
+                المقررات
+              </Link>
               <Link className="text-muted-foreground hover:text-foreground" href="/instructors">
                 المدرّسون
               </Link>

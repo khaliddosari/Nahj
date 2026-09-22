@@ -101,6 +101,10 @@ These are testable rules, not slogans. Each one has an enforcement mechanism.
 ### In scope for v2.0
 
 - Public course pages for all CCIS electives (16 for CS, plus the equivalent sets for IS, IT, IST)
+  - Neither number nor list survived the 1447 plan. It shows **six** programmes, bachelor and
+    تجسير for CS, IS and IT, and no IST at all; and a CS student makes six separate choices
+    rather than one from sixteen, the departmental pool being 3 of 19. Whether IST still
+    exists and which pools Nahj advises on are both open, see PLAN §1.
 - Cohort-versioned prerequisite graph, browsable and explainable
 - Client-side "what can I take" - student ticks completed courses, gets eligibility, no account
 - Instructor pages with per-source ratings and teaching history
@@ -403,8 +407,8 @@ graph, and N instructors matched across two rating sites.
 |---|---|
 | Arabic-first RTL layout, mobile-first, Tailwind v4 | Renders correctly at 360px. Navy glass theme, logical properties throughout, numbers kept LTR and tabular. |
 | `/` - what this is, who made it, the "unofficial" disclaimer | |
-| `/courses` - all electives per programme, filterable | |
-| `/courses/[code]` - the course page | Shows official description, prerequisites *for a selected cohort*, instructor history, materials links, reviews (or an honest empty state), and a provenance footer |
+| `/courses` - all electives per programme, filterable | Done. Filters by plan and by whether the course is an elective, which is the default because that is what a student is choosing. |
+| `/courses/[code]` - the course page | Partly. Shows where the course sits in every plan that lists it, with the choose-count of the pool it belongs to, plus a provenance footer. Description, prerequisites, instructor history and reviews are honest empty states until their sources exist. |
 | `/instructors/[id]` - per-source ratings side by side, courses taught | Done, apart from courses taught, which waits on a Banner section import. Never shows a blended number, says so on the page, and renders an unrated instructor as unrated rather than as zero. |
 | `/prerequisites` - cohort selector + prerequisite graph explorer | A 1444 student and a 1447 student see different rules |
 | `/programmes` and `/programmes/[code]/[cohort]` | Done. Six catalogs, their pools with choose-counts, their required courses by level, a provenance footer and a freshness banner. The prerequisite panel says outright that nothing is recorded rather than showing an empty list. |

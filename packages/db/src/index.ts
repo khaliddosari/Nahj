@@ -40,3 +40,11 @@ export {
   type InstructorProfile,
   type InstructorRatingRow,
 } from "./instructor-queries.js";
+export {
+  courseByCode,
+  searchCourses,
+  type CourseDetail,
+  type CoursePlacement,
+  type CourseRow,
+  type CourseSearchOptions,
+} from "./course-queries.js";
