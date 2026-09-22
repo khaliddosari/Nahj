@@ -180,6 +180,8 @@ zero.
 
 ```
 apps/web/              Next.js 15 App Router. RTL, Arabic-first, mobile-first.
+                       Tailwind v4 with the navy glass theme. Provenance and
+                       freshness are shared components used on every page.
 packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        PDF geometry, plan-table and syllabus reconstruction,
                        catalog and prerequisite normalisation, prerequisite

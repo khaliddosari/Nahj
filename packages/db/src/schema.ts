@@ -154,6 +154,10 @@ export const electivePool = pgTable(
     nameEn: text("name_en"),
     chooseCount: integer("choose_count"),
     minCredits: numeric("min_credits", { precision: 4, scale: 1 }),
+    // 013. Null means the source did not say, which is reviewable rather than
+    // a default: a pool's courses are candidates and have no
+    // catalog_requirement row to infer it from.
+    kind: requirementKind("kind"),
   },
   (t) => [uniqueIndex("elective_pool_unique_idx").on(t.catalogId, t.code)],
 );

@@ -21,3 +21,14 @@ export {
   unconfirmedAliases,
   type InstructorImportResult,
 } from "./instructor-import.js";
+export {
+  catalogByProgramme,
+  electivePools,
+  listProgrammes,
+  requiredCourses,
+  sourceFreshness,
+  type CatalogCourseRow,
+  type CatalogPoolRow,
+  type ProgrammeSummary,
+  type SourceFreshness,
+} from "./catalog-queries.js";

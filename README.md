@@ -5,7 +5,11 @@ courses to take, and whether they can even take them.
 
 Unofficial, non-commercial, volunteer. Not affiliated with the university.
 
-**Stage: S0.** The foundation exists. There is nothing a student can open yet.
+**Stage: S1, partly, and the first of S2.** The official plan report and the unirate
+capture are parsed, checked and imported: six catalogs, 165 courses, 31 elective pools,
+714 instructors. `/programmes` renders them. Nothing is deployed, the scrapers that need
+live endpoints are not written, and **no cohort has prerequisites yet**, so the site can be
+opened but cannot yet answer the question it exists for. It says so on the page.
 
 ---
 
@@ -49,6 +53,10 @@ pnpm nahj plan import "1447 CCIS first sem plan.pdf" --cohort 1447   # then writ
 
 Importing the same file twice leaves the database as one import would.
 
+Then `pnpm dev` and open `/programmes`. The pages read from the database, so they need
+`DATABASE_URL`; the production build does not, because every page that touches data is
+rendered on demand.
+
 `docker-compose.yml` is only for local work. Skip it if you already have Postgres on
 port 5432, and point `DATABASE_URL` at that instead.
 
@@ -61,7 +69,7 @@ instructor matching uses its similarity operator.
 ## Layout
 
 ```
-apps/web/              Next.js 15 App Router, RTL and Arabic-first
+apps/web/              Next.js 15 App Router, RTL and Arabic-first, Tailwind v4
 packages/core/         PURE: no DB, no network, no LLM. Where correctness lives.
 packages/db/           Drizzle schema, numbered SQL migrations, migrator, importer
 packages/pipeline/     Scrapers, normalisers and the nahj CLI             (S1)

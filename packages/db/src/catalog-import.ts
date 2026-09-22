@@ -154,6 +154,7 @@ export async function importCatalog(
         catalogId,
         code: pool.code,
         nameAr: pool.nameAr,
+        kind: pool.kind,
         chooseCount: pool.chooseCount,
         minCredits: pool.minCredits === null ? null : String(pool.minCredits),
       })
@@ -161,6 +162,7 @@ export async function importCatalog(
         target: [electivePool.catalogId, electivePool.code],
         set: {
           nameAr: pool.nameAr,
+          kind: pool.kind,
           chooseCount: pool.chooseCount,
           minCredits: pool.minCredits === null ? null : String(pool.minCredits),
         },
