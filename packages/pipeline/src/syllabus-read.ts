@@ -1,0 +1,102 @@
+/**
+ * `nahj syllabus read <file.pdf>`: parse an ABET course-syllabus capture and
+ * report what it says, without touching the database.
+ *
+ * The syllabi are the only prerequisite source Nahj holds, so this reports
+ * the review queue rather than a pass mark. A prerequisite the parser could
+ * not read is the number that matters: it is work for a human, and until
+ * someone does it those courses cannot be shown as eligible to anyone.
+ */
+import { assembleSyllabus, type FormRow, readFormRows, type SyllabusCourse } from "@nahj/core";
+
+import { readPositionedText } from "./pdf.js";
+
+interface Options {
+  readonly file: string;
+  readonly verbose: boolean;
+}
+
+function parseArgs(argv: readonly string[]): Options {
+  const positional = argv.filter((arg) => !arg.startsWith("--"));
+  const file = positional[0];
+  if (!file) throw new Error("usage: nahj syllabus read <file.pdf> [--verbose]");
+  return { file, verbose: argv.includes("--verbose") };
+}
+
+function prerequisiteSummary(course: SyllabusCourse): string {
+  if (course.prerequisites === null) return "unknown";
+  if (course.prerequisites.groups.length === 0 && course.prerequisites.unparsed === null) {
+    return "none";
+  }
+  const codes = course.prerequisites.groups.flatMap((group) => group.options).join(" and ");
+  const review = course.prerequisites.unparsed ? "  NEEDS REVIEW" : "";
+  return `${codes || "(nothing readable)"}${review}`;
+}
+
+export async function syllabusRead(argv: readonly string[]): Promise<void> {
+  const { file, verbose } = parseArgs(argv);
+  const pages = await readPositionedText(file);
+
+  const rows: FormRow[] = [];
+  for (const page of pages) rows.push(...readFormRows(page.items));
+  const courses = assembleSyllabus(rows);
+
+  const unknown = courses.filter((course) => course.prerequisites === null);
+  const review = courses.filter((course) => course.prerequisites?.unparsed != null);
+  const none = courses.filter(
+    (course) => course.prerequisites?.unparsed === null && course.prerequisites.groups.length === 0,
+  );
+  const unresolved = courses.filter((course) => course.code === null);
+  const elective = courses.filter((course) => course.requirement === "elective");
+
+  console.log(`\n${file}`);
+  console.log(`  ${pages.length} pages, ${courses.length} courses`);
+  console.log(`  ${elective.length} marked elective, ${courses.length - elective.length} required`);
+  console.log(
+    `  prerequisites: ${courses.length - unknown.length - review.length - none.length} parsed, ` +
+      `${none.length} declared none, ${review.length} need review, ${unknown.length} unknown`,
+  );
+  if (unresolved.length > 0) {
+    console.log(`  ${unresolved.length} course numbers did not resolve to a code`);
+  }
+
+  if (verbose) {
+    for (const course of courses) {
+      console.log(
+        `  ${(course.code ?? course.rawCode).padEnd(9)} ${String(course.credits ?? "?").padStart(2)}cr  ` +
+          `${course.requirement.padEnd(8)} ${course.titleEn.slice(0, 38).padEnd(38)} ${prerequisiteSummary(course)}`,
+      );
+    }
+  }
+
+  // A prerequisite naming a course this document never describes is either a
+  // service course from another department (MATH, STA, PHY) or a typo in the
+  // source. Both are worth seeing, and only a human can tell them apart.
+  const described = new Set(courses.map((course) => course.code).filter(Boolean));
+  const dangling = new Map<string, string[]>();
+  for (const course of courses) {
+    for (const group of course.prerequisites?.groups ?? []) {
+      for (const option of group.options) {
+        if (described.has(option)) continue;
+        dangling.set(option, [...(dangling.get(option) ?? []), course.code ?? course.rawCode]);
+      }
+    }
+  }
+  if (dangling.size > 0) {
+    console.log(`\n  ${dangling.size} prerequisites name a course this document does not describe:`);
+    for (const [code, from] of [...dangling].sort()) {
+      console.log(`    ${code.padEnd(9)} required by ${from.join(", ")}`);
+    }
+  }
+
+  if (review.length > 0) {
+    console.log("\n  needing review:");
+    for (const course of review) {
+      console.log(`    ${course.code ?? course.rawCode}: ${course.prerequisites!.unparsed}`);
+    }
+  }
+  if (unknown.length > 0) {
+    console.log("\n  no prerequisite row at all:");
+    for (const course of unknown) console.log(`    ${course.code ?? course.rawCode}`);
+  }
+}

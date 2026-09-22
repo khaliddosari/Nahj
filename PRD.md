@@ -380,6 +380,7 @@ issue (R7) that v1 lacked.
 | Instructor identity matching with the first/last-token guard | Test: `محمد العتيبي` does **not** match `محمد الشمري` |
 | Box shared-link index (metadata only, no file download) | Course → materials links |
 | Course-specification PDF index from the programme page | Course → official spec PDF |
+| ABET syllabus parser (`nahj syllabus read`) | 80 courses across the 1445 and transit plans, with every line of a multi-line prerequisite kept. Anything unreadable is queued, never dropped. |
 | `pnpm db:status` - freshness, counts, storage, spend | Prints a readable table |
 | Weekly GH Actions workflow; opens an issue on failure | Manual `workflow_dispatch` run goes green |
 

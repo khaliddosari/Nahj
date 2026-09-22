@@ -151,6 +151,12 @@ Build in this order, easiest to hardest, so you learn the shape of the domain on
    on whether the SharePoint pages carry anything this report does not.
 4. **Course-spec PDFs** - links extracted from the programme page. These are the legitimate
    substitute for Blackboard.
+
+   The ABET course syllabi are these, captured by hand, and `nahj syllabus read` parses them:
+   `packages/core/src/syllabus.ts` reads the form by geometry. Besides the prerequisites in
+   4.9 they carry credits, contact hours, level, the named instructor, a required/elective
+   flag, the catalog description, the learning outcomes, the topics by week and the assessment
+   split. That last set is most of what a `course_profile` wants, and S3 drafts from it.
 5. **qeeem** - SPA. Its data comes from a JSON endpoint the page calls on load. Find that
    endpoint once, by hand, in browser devtools (watch the Network tab), and put its URL in
    config. From then on the scraper fetches the JSON directly. No browser automation.
@@ -463,6 +469,24 @@ verified that the SharePoint page carries prerequisites either. The only prerequ
 in hand is the ABET course syllabi, which describe the 1445 and transit plans, not 1447.
 Until that is settled there is no authoritative prerequisite source for the current cohort,
 which is a larger problem than the conflict this section was written about.
+
+Those syllabi are now parsed, by `nahj syllabus read`. 80 courses across the two documents.
+The 1445 plan comes out complete: 38 prerequisites parsed, 4 declaring none, nothing needing
+review and nothing unknown. The transit plan queues five, and they are all the same shape.
+
+**Khalid to decide: a dash between two codes.** `CS 151 – CS 114`, `CS 114 - STA 111`,
+`CS 125 - PHY 104`, `CS 252 - CS 205` and `CS 125 – CS 252`. In context these read as AND, but
+a lone dash is already how a plan cell says *no* prerequisite, which is why `NO_PREREQ` holds
+one. The parser refuses both readings and queues the five rather than pick. Five rows is a
+five-minute job by hand, and a rule that turns a dash into AND is a rule that will one day
+turn an empty cell into a requirement.
+
+**Two more for the same queue.** The transit plan contradicts itself: `CS 242`, `CS 364` and
+`CS 393` are named as prerequisites and described nowhere in it, and the nearest real courses
+are CS 252, CS 361 and CS 392. `CS 364` is required by five courses. And the syllabi write
+service subjects as `STA`, `PHY` and `MATH`, while the Arabic plans give `احص`, `فيز` and
+`ريض`, which the alias map sends to `STAT`, `PHYS` and `MATH`. So one course arrives under two
+canonical codes, and only `MATH` agrees.
 
 ---
 

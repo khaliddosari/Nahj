@@ -46,6 +46,13 @@ const LEVEL_RULE_RE = /(?:ال)?مستو[ىي]\s*(\d{1,2})/;
 // the pages that use it.
 const NO_PREREQ = new Set(["", "-", "--", "—", "–", "لا يوجد", "لايوجد", "none", "n/a", "لا شيء"]);
 
+// The ABET syllabi write it out in English instead, and inconsistently: the
+// two documents between them contain 'No pre-requisites', 'No co-requisites',
+// 'No Co-requisites', 'No co-requisite' and 'Noco-requisites'. A pattern
+// rather than five more literals, because the next export will invent a sixth
+// spacing of the same sentence.
+const NO_PREREQ_RE = /^no\s*-?\s*(?:pre|co)\s*-?\s*requisites?$/;
+
 /** One ANDed clause. `options` are ORed within it. */
 export interface PrereqGroup {
   options: string[];
@@ -81,7 +88,8 @@ export function isOk(parsed: PrereqParse): boolean {
 }
 
 function isNoPrereq(text: string): boolean {
-  return NO_PREREQ.has(text.replace(/\s+/g, " ").trim().toLowerCase());
+  const normalised = text.replace(/\s+/g, " ").trim().toLowerCase();
+  return NO_PREREQ.has(normalised) || NO_PREREQ_RE.test(normalised);
 }
 
 /**

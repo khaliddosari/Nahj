@@ -267,3 +267,35 @@ describe("nothing is dropped silently", () => {
     expect(parsed.unparsed).toBeNull();
   });
 });
+
+// The ABET syllabi write "no prerequisite" as a sentence, and neither
+// document is consistent about it. These five spellings are every form the
+// two of them actually contain.
+describe("the English ways of saying there is no prerequisite", () => {
+  for (const cell of [
+    "No pre-requisites",
+    "No co-requisites",
+    "No Co-requisites",
+    "No co-requisite",
+    "Noco-requisites",
+    "None",
+  ]) {
+    it(`reads ${JSON.stringify(cell)} as an empty rule set`, () => {
+      expect(parsePrerequisites(cell)).toEqual({ groups: [], unparsed: null });
+    });
+  }
+
+  it("does not swallow a longer sentence that merely starts that way", () => {
+    // The pattern is anchored, so this is still read as a requirement rather
+    // than as an empty cell. Here that happens to be right: the sentence does
+    // require CS 1140.
+    const parsed = parsePrerequisites("No pre-requisites are needed beyond CS 1140");
+    expect(parsed.groups.map((g) => g.options)).toEqual([["CS1140"]]);
+  });
+
+  it("sends a sentence it cannot read to review rather than calling it empty", () => {
+    const parsed = parsePrerequisites("No pre-requisites listed, ask the department");
+    expect(parsed.groups).toEqual([]);
+    expect(parsed.unparsed).not.toBe(null);
+  });
+});

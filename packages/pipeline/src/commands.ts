@@ -10,6 +10,7 @@
  */
 
 import { planRead } from "./plan-read.js";
+import { syllabusRead } from "./syllabus-read.js";
 
 export interface Command {
   readonly name: string;
@@ -33,6 +34,13 @@ export const COMMANDS: readonly Command[] = [
     summary: "Import a read-clean plan capture. Cohort is explicit, never inferred.",
     stage: "S1",
     run: null,
+  },
+  {
+    name: "syllabus read",
+    args: "<file.pdf> [--verbose]",
+    summary: "Parse an ABET course-syllabus capture. The only prerequisite source we hold.",
+    stage: "S1",
+    run: syllabusRead,
   },
   {
     name: "scrape",

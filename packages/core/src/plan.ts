@@ -29,16 +29,11 @@
  * stays put.
  */
 
+import { type Cell, clusterRows, type PositionedText, toCells } from "./geometry.js";
 import { normaliseDigits } from "./prereq.js";
 import { courseCode } from "./subjects.js";
-import { foldSourceText } from "./text.js";
 
-export interface PositionedText {
-  readonly text: string;
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-}
+export type { PositionedText };
 
 export interface PlanCourse {
   readonly serial: number | null;
@@ -98,50 +93,11 @@ const HEADER_BAND = 30;
 // still lands in that table rather than in no table at all.
 const TABLE_MARGIN = 12;
 
-interface Cell {
-  readonly text: string;
-  readonly x: number;
-  readonly y: number;
-  readonly right: number;
-}
-
 interface Table {
   /** Right edges of the four columns, in the order of COLUMN_LABELS. */
   readonly anchors: readonly number[];
   readonly left: number;
   readonly right: number;
-}
-
-function toCells(items: readonly PositionedText[]): Cell[] {
-  return items
-    .map((item) => ({
-      text: foldSourceText(item.text).replace(/\s+/g, " ").trim(),
-      x: item.x,
-      y: item.y,
-      right: item.x + item.width,
-    }))
-    .filter((cell) => cell.text.length > 0);
-}
-
-/**
- * Cluster cells into rows by y, seeded from the highest y downward so the
- * result does not depend on the order the PDF happened to list them in.
- */
-function toRows(cells: readonly Cell[], tolerance: number): Cell[][] {
-  const sorted = [...cells].sort((a, b) => b.y - a.y);
-  const out: Cell[][] = [];
-  let current: Cell[] = [];
-  let seed = Number.POSITIVE_INFINITY;
-  for (const cell of sorted) {
-    if (cell.y < seed - tolerance) {
-      if (current.length) out.push(current);
-      current = [];
-      seed = cell.y;
-    }
-    current.push(cell);
-  }
-  if (current.length) out.push(current);
-  return out.map((row) => [...row].sort((a, b) => b.x - a.x));
 }
 
 /**
@@ -320,7 +276,7 @@ function reconcile(
  */
 export function parsePlanPage(items: readonly PositionedText[]): PlanBlock[] {
   const cells = toCells(items);
-  const rows = toRows(cells, ROW_TOLERANCE);
+  const rows = clusterRows(cells, ROW_TOLERANCE);
 
   const headerRows = rows.filter((row) => row.some((cell) => cell.text === CODE_COLUMN_LABEL));
   if (headerRows.length === 0) return [];

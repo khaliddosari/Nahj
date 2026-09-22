@@ -164,8 +164,9 @@ zero.
 ```
 apps/web/              Next.js 15 App Router. RTL, Arabic-first, mobile-first.
 packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
-                       plan-table reconstruction, prerequisite parsing,
-                       eligibility, Arabic name folding, elective scoring.
+                       PDF geometry, plan-table and syllabus reconstruction,
+                       prerequisite parsing, eligibility, Arabic name folding,
+                       elective scoring.
                        This is where correctness lives, and it carries the
                        tests to match.
 packages/db/           Drizzle schema, migrations, typed queries. One source of truth.
@@ -203,6 +204,9 @@ pnpm nahj help                           # the command table, generated from it
 #   nahj plan read <file.pdf> [--verbose]   built: parses a plan capture and
 #                                        checks it against the totals it states,
 #                                        touching no database
+#   nahj syllabus read <file.pdf> [--verbose]   built: parses an ABET syllabus
+#                                        capture, the only prerequisite source
+#                                        we hold
 #   nahj plan import <file.pdf> --program CS --cohort 1447
 #                                        cohort year is EXPLICIT, never inferred
 #   nahj scrape all|plans|qeeem|box
