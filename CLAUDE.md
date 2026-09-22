@@ -134,6 +134,10 @@ column in the schema - do not add one.
 unirate's figure is a percentage, read off the live site. qeeem's scale has not been confirmed
 against anything yet, so the second number is a placeholder until a scraper reads a real one.
 
+The UI enforces this as much as the schema does: `RatingList` renders one card per source, each
+with its own figure, scale, review count, link and read date, and there is no component and no
+query field that could hold a combined number. Add one and something will populate it.
+
 Everything is stored in percent: `instructor_rating.score_percent` and the four
 `course_review.*_percent` columns are all 0..100 with a CHECK, and `raw_score` / `raw_scale`
 keep exactly what the source published. Restating one source's own figure in a common unit is

@@ -1,0 +1,57 @@
+/**
+ * Counted nouns in Arabic, which do not work the way a template string
+ * assumes.
+ *
+ * "10 تقييماً" is wrong and "10 تقييمات" is right, and the rule changes again
+ * at 11 and at 100. Getting this wrong is the kind of thing that makes an
+ * Arabic-first product read as translated, so it is a function rather than an
+ * interpolation.
+ *
+ * The forms, by the last two digits of the number:
+ *   1        singular, no numeral needed
+ *   2        dual
+ *   3 to 10  plural
+ *   11 to 99 singular accusative (تمييز منصوب)
+ *   0, 100+  singular genitive
+ */
+export interface CountedNoun {
+  readonly singular: string;
+  readonly dual: string;
+  readonly plural: string;
+  /** The accusative singular used after 11 to 99, if it differs. */
+  readonly accusative?: string;
+}
+
+export const REVIEW: CountedNoun = {
+  singular: "تقييم",
+  dual: "تقييمان",
+  plural: "تقييمات",
+  accusative: "تقييماً",
+};
+
+export const COURSE: CountedNoun = {
+  singular: "مقرر",
+  dual: "مقرران",
+  plural: "مقررات",
+  accusative: "مقرراً",
+};
+
+/** The noun form for a count. The numeral is rendered separately, LTR. */
+export function countedNoun(count: number, noun: CountedNoun): string {
+  const n = Math.abs(Math.trunc(count));
+  if (n === 1) return noun.singular;
+  if (n === 2) return noun.dual;
+  const lastTwo = n % 100;
+  if (lastTwo >= 3 && lastTwo <= 10) return noun.plural;
+  if (lastTwo >= 11 && lastTwo <= 99) return noun.accusative ?? noun.singular;
+  return noun.singular;
+}
+
+/**
+ * Whether the numeral should be shown at all. "تقييم واحد" reads better than
+ * "1 تقييم", and "تقييمان" already carries the two.
+ */
+export function showsNumeral(count: number): boolean {
+  const n = Math.abs(Math.trunc(count));
+  return n !== 1 && n !== 2;
+}

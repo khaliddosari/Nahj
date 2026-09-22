@@ -405,10 +405,11 @@ graph, and N instructors matched across two rating sites.
 | `/` - what this is, who made it, the "unofficial" disclaimer | |
 | `/courses` - all electives per programme, filterable | |
 | `/courses/[code]` - the course page | Shows official description, prerequisites *for a selected cohort*, instructor history, materials links, reviews (or an honest empty state), and a provenance footer |
-| `/instructors/[id]` - per-source ratings side by side, courses taught | Never shows a blended number |
+| `/instructors/[id]` - per-source ratings side by side, courses taught | Done, apart from courses taught, which waits on a Banner section import. Never shows a blended number, says so on the page, and renders an unrated instructor as unrated rather than as zero. |
 | `/prerequisites` - cohort selector + prerequisite graph explorer | A 1444 student and a 1447 student see different rules |
 | `/programmes` and `/programmes/[code]/[cohort]` | Done. Six catalogs, their pools with choose-counts, their required courses by level, a provenance footer and a freshness banner. The prerequisite panel says outright that nothing is recorded rather than showing an empty list. |
 | Freshness banner when any source is > 30 days stale | |
+| `/policy` - what Nahj is, and the removal policy | Done. Written before it is needed, per PLAN 4.19. The contact method is the one thing left blank. |
 | `robots.txt`, `sitemap.xml`, OG tags in Arabic | |
 | Deployed on Vercel with the Neon connection | Public URL loads in under 2s on 3G |
 

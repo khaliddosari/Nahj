@@ -7,7 +7,7 @@ Unofficial, non-commercial, volunteer. Not affiliated with the university.
 
 **Stage: S1, partly, and the first of S2.** The official plan report and the unirate
 capture are parsed, checked and imported: six catalogs, 165 courses, 31 elective pools,
-714 instructors. `/programmes` renders them. Nothing is deployed, the scrapers that need
+714 instructors. `/programmes` and `/instructors` render them. Nothing is deployed, the scrapers that need
 live endpoints are not written, and **no cohort has prerequisites yet**, so the site can be
 opened but cannot yet answer the question it exists for. It says so on the page.
 
@@ -38,7 +38,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 284 tests, no database, no network
+pnpm test                       # 298 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -146,6 +146,11 @@ unirate publishes a percentage, not a five-point score. Ratings are stored in pe
 `raw_score` and `raw_scale` keeping exactly what the site showed. Restating one source's own
 figure in a common unit is not blending; merging two sources into one number is.
 
+The UI holds the same line. `RatingList` renders one card per source, each with its own
+figure, scale, review count, link and read date, and there is no component or query field that
+could carry a combined number. An instructor nobody has rated is rendered as unrated, never as
+a zero, which is 125 of the 714 in the current capture.
+
 ### Migrations are immutable
 
 Numbered SQL, applied in order, checksummed in `schema_migration`. Editing an applied
@@ -184,6 +189,11 @@ and asserts the Drizzle schema has not drifted from the SQL.
 - Present itself as an official university service.
 
 Scrapers rate limit. qeeem and unirate are small volunteer projects too.
+
+A professor who asks to be removed is removed, without argument and without being asked why.
+Nahj deletes what it hosts and stops linking to what it does not; the ratings themselves belong
+to the sites that published them and stay there. The policy is written at `/policy`, which
+exists before anyone needs it rather than after.
 
 ---
 

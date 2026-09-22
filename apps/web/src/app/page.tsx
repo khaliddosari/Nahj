@@ -27,6 +27,19 @@ export default function HomePage() {
           </Link>
         </Panel>
 
+        <Panel title="تقييمات المدرّسين" caption="كل مصدر على حدة، دون دمج">
+          <p className="text-sm text-muted-foreground">
+            ٧١٤ مدرّساً من unirate، معروضين بأرقام مصدرهم نفسها. من لم يقيّمه أحد يظهر كذلك، لا
+            بصفر.
+          </p>
+          <Link
+            href="/instructors"
+            className="inline-flex w-fit rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
+          >
+            ابحث عن مدرّس
+          </Link>
+        </Panel>
+
         <Panel title="ما الذي يعد به نهج" caption="وما الذي لا يعد به">
           <ul className="flex list-disc flex-col gap-2 ps-5 text-sm">
             <li>

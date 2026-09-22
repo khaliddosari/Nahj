@@ -27,6 +27,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <Link className="text-muted-foreground hover:text-foreground" href="/programmes">
                 الخطط
               </Link>
+              <Link className="text-muted-foreground hover:text-foreground" href="/instructors">
+                المدرّسون
+              </Link>
             </nav>
             {/* Never presented as official. A hard constraint, not a preference. */}
             <span className="ms-auto text-xs text-muted-foreground">غير رسمي</span>

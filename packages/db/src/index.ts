@@ -32,3 +32,11 @@ export {
   type ProgrammeSummary,
   type SourceFreshness,
 } from "./catalog-queries.js";
+export {
+  instructorById,
+  instructorDepartments,
+  searchInstructors,
+  type InstructorListRow,
+  type InstructorProfile,
+  type InstructorRatingRow,
+} from "./instructor-queries.js";
