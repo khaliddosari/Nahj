@@ -379,10 +379,10 @@ issue (R7) that v1 lacked.
 | Instructor identity matching with the first/last-token guard | Test: `محمد العتيبي` does **not** match `محمد الشمري` |
 | Box shared-link index (metadata only, no file download) | Course → materials links |
 | Course-specification PDF index from the programme page | Course → official spec PDF |
-| `pnpm nahj status` - freshness, counts, storage, spend | Prints a readable table |
+| `pnpm db:status` - freshness, counts, storage, spend | Prints a readable table |
 | Weekly GH Actions workflow; opens an issue on failure | Manual `workflow_dispatch` run goes green |
 
-**Demo** `pnpm nahj status` showing four programmes, ~200 courses, a populated prerequisite
+**Demo** `pnpm db:status` showing four programmes, ~200 courses, a populated prerequisite
 graph, and N instructors matched across two rating sites.
 
 **Hard gate** Do not leave this stage while any prerequisite rule is silently dropped. Run
@@ -553,7 +553,7 @@ Non-commercial, so no revenue metric. What matters:
 | Contribution | ≥ 30 approved student reviews | SQL |
 | Use during a registration window | ≥ 100 distinct `/plan` completions | Vercel Analytics (privacy-preserving, no cookies) |
 | Maintainer burden | < 2 hours per semester of manual work | Honest self-report |
-| Cost | $0 infrastructure, < $2/month LLM | Neon + Vercel dashboards, `nahj status` |
+| Cost | $0 infrastructure, < $2/month LLM | Neon + Vercel dashboards, `pnpm db:status` |
 
 The first row is the only one that is non-negotiable.
 

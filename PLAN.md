@@ -554,7 +554,7 @@ instructor per week. A few hundred instructors × 52 weeks fills the free tier i
 | **D. Upgrade to a paid tier** | Simple | Costs money on a no-income project |
 | **E. Archive old snapshots to a cheap object store** | Unbounded history | Another system, another credential |
 
-✅ **A + B.** Also: `nahj status` should report database size, the five largest tables, and
+✅ **A + B.** Also: `pnpm db:status` should report database size, the five largest tables, and
 snapshot-versions-per-key. **A rising versions-per-key number means some source is changing
 its hash every run** - that is the metric to watch on a 512 MB budget.
 

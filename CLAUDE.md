@@ -187,13 +187,18 @@ pnpm db:migrate                          # apply pending migrations
 pnpm db:status                           # freshness, counts, storage, churn, LLM spend
 pnpm lint
 pnpm build                               # typecheck the packages, next build the web app
-pnpm nahj help                           # pipeline CLI; every command below lands in S1
+pnpm nahj help                           # the command table, generated from it
 
-# Planned, not built. `pnpm nahj` is a stub that exits 1 until S1.
+# Declared in packages/pipeline/src/commands.ts. `nahj help` is generated from
+# that table, so it cannot drift from what the router dispatches on. A command
+# that is declared but not built yet exits 1 and names the stage it waits on;
+# an unknown command exits 2. A CI step can tell those apart.
+#   nahj plan import <file.pdf> --program CS --cohort 1447
+#                                        cohort year is EXPLICIT, never inferred
 #   nahj scrape all|plans|qeeem|box
 #   nahj unirate import <file>           unirate is captured by hand for now,
 #                                        like Banner, and imported as a file
-#   nahj normalize plans --cohort 1447   cohort year is EXPLICIT, never inferred
+#   nahj normalize plans --cohort 1447
 #   nahj review prereqs|instructors      the human queues
 #   nahj banner import sections.tsv --term 202610
 #   nahj profile edit CS3320             versioned in course_profile_revision
