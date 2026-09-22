@@ -377,7 +377,7 @@ issue (R7) that v1 lacked.
 | Plan normaliser → `course`, `catalog`, `catalog_requirement`, prerequisite graph | Done for everything the plan carries: `pnpm nahj plan import <file> --cohort 1447` writes 6 programmes, 165 courses, 216 requirements and 31 pools over 266 options, idempotently. The prerequisite graph waits on a source that has one. |
 | Prerequisite parser with the Arabic shapes | ≥ 40 unit tests, and **every** unparseable string lands in `needs_review`, none dropped |
 | Arabic subject-code alias map (`عال` → `CS`, `نال` → `IS`, `تال` → `IT`, …) | Round-trips in tests, and every prefix is one seen in a real plan |
-| unirate scraper + normaliser | Instructor rows with per-source ratings |
+| unirate importer + normaliser (`nahj unirate import`) | Done from a hand capture: 714 instructors over 59 departments, 589 rated, 125 stored as no score rather than as zero, 9 non-people excluded, 9 name collisions queued. No row asserts a college. |
 | qeeem scraper (fetches the JSON endpoint found once by hand) | Same |
 | Instructor identity matching with the first/last-token guard | Test: `محمد العتيبي` does **not** match `محمد الشمري` |
 | Box shared-link index (metadata only, no file download) | Course → materials links |

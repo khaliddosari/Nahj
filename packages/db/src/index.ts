@@ -15,3 +15,9 @@ export {
   type CatalogImportOptions,
   type CatalogImportResult,
 } from "./catalog-import.js";
+export {
+  importUnirate,
+  instructorsWithoutCollege,
+  unconfirmedAliases,
+  type InstructorImportResult,
+} from "./instructor-import.js";

@@ -1,0 +1,153 @@
+/**
+ * The unirate importer against a real Postgres.
+ *
+ * The three properties worth holding: a rating nobody gave is stored as no
+ * score rather than as zero, no row asserts a college the capture never
+ * carried, and two profiles that fold to one name are queued rather than
+ * merged with one of their scores silently winning.
+ *
+ * Needs DATABASE_URL. Not part of `pnpm test`, which stays DB-free.
+ */
+import { parseUnirateCapture } from "@nahj/core";
+import postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { connect, type Connection } from "../src/client.js";
+import { importUnirate } from "../src/instructor-import.js";
+import { migrate } from "../src/migrate.js";
+
+const databaseUrl = process.env["DATABASE_URL"];
+
+function doctor(partial: Record<string, unknown> = {}) {
+  return {
+    doctor_key: "tst-aaa",
+    name: "تجريبي محمد التجريبي",
+    department: "قسم الاختبار",
+    college: "",
+    overall_rating: "88.5%",
+    reviews_count: 12,
+    profile_url: "https://unirate.xyz/doctor/tst-aaa",
+    ...partial,
+  };
+}
+
+function capture(doctors: Record<string, unknown>[], scrapedAt = "2026-08-22 05:52:13") {
+  return parseUnirateCapture({
+    university: "جامعة الاختبار",
+    scraped_at: scrapedAt,
+    doctors,
+    reviews: [],
+  });
+}
+
+describe.skipIf(!databaseUrl)("importUnirate", () => {
+  let connection: Connection;
+  const sql = postgres(databaseUrl!, { max: 1, onnotice: () => {} });
+
+  beforeAll(async () => {
+    await migrate(databaseUrl!);
+    connection = connect(databaseUrl!);
+  });
+
+  afterAll(async () => {
+    await sql`DELETE FROM instructor WHERE department = 'قسم الاختبار'`;
+    await connection.close();
+    await sql.end();
+  });
+
+  beforeEach(async () => {
+    await sql`DELETE FROM instructor WHERE department = 'قسم الاختبار'`;
+  });
+
+  async function ratingFor(externalId: string) {
+    const [row] = await sql`
+      SELECT score_percent, raw_score, raw_scale, review_count
+      FROM instructor_rating WHERE external_id = ${externalId}`;
+    return row;
+  }
+
+  it("writes the instructor, its alias and its rating", async () => {
+    const result = await importUnirate(connection.db, capture([doctor()]));
+    expect(result).toMatchObject({ instructors: 1, aliases: 1, ratings: 1, unrated: 0, queued: 0 });
+    const rating = await ratingFor("tst-aaa");
+    expect(Number(rating!["score_percent"])).toBe(88.5);
+    expect(rating!["raw_scale"]).toBe("percent");
+  });
+
+  it("stores an unrated profile as no score, keeping what the site printed", async () => {
+    const result = await importUnirate(
+      connection.db,
+      capture([doctor({ overall_rating: "0%", reviews_count: 0 })]),
+    );
+    expect(result.unrated).toBe(1);
+    const rating = await ratingFor("tst-aaa");
+    expect(rating!["score_percent"]).toBe(null);
+    expect(rating!["raw_score"]).toBe("0%");
+    expect(rating!["review_count"]).toBe(0);
+  });
+
+  it("never writes a college, because the capture carries none", async () => {
+    await importUnirate(connection.db, capture([doctor()]));
+    const [row] = await sql`
+      SELECT college_code, department FROM instructor WHERE department = 'قسم الاختبار'`;
+    expect(row!["college_code"]).toBe(null);
+    expect(row!["department"]).toBe("قسم الاختبار");
+  });
+
+  it("queues a folded-name collision instead of merging the two", async () => {
+    const result = await importUnirate(
+      connection.db,
+      capture([
+        doctor({ doctor_key: "tst-one", name: "أحمد محمد التجريبي" }),
+        doctor({ doctor_key: "tst-two", name: "احمد محمد التجريبي", overall_rating: "10%" }),
+      ]),
+    );
+    expect(result.instructors).toBe(1);
+    expect(result.queued).toBe(1);
+
+    // The queued profile must not have brought a score with it: it might
+    // belong to a different person with the same name.
+    expect(await ratingFor("tst-two")).toBeUndefined();
+    const [alias] = await sql`SELECT confirmed FROM instructor_alias WHERE external_id = 'tst-two'`;
+    expect(alias!["confirmed"]).toBe(false);
+  });
+
+  it("is idempotent, so a second import of one capture changes no counts", async () => {
+    await importUnirate(connection.db, capture([doctor()]));
+    await importUnirate(connection.db, capture([doctor()]));
+    const [row] = await sql`
+      SELECT
+        (SELECT count(*) FROM instructor WHERE department = 'قسم الاختبار') AS people,
+        (SELECT count(*) FROM instructor_rating WHERE external_id = 'tst-aaa') AS ratings,
+        (SELECT count(*) FROM instructor_alias WHERE external_id = 'tst-aaa') AS aliases`;
+    expect(Number(row!["people"])).toBe(1);
+    expect(Number(row!["ratings"])).toBe(1);
+    expect(Number(row!["aliases"])).toBe(1);
+  });
+
+  it("keeps a later capture as a second observation rather than overwriting", async () => {
+    await importUnirate(connection.db, capture([doctor()], "2026-08-22 05:52:13"));
+    await importUnirate(
+      connection.db,
+      capture([doctor({ overall_rating: "91.0%", reviews_count: 15 })], "2026-09-22 05:52:13"),
+    );
+    const rows = await sql`
+      SELECT score_percent FROM instructor_rating
+      WHERE external_id = 'tst-aaa' ORDER BY observed_at`;
+    expect(rows).toHaveLength(2);
+    // instructor_rating_current takes the newest per (instructor, source).
+    const [current] = await sql`
+      SELECT r.score_percent FROM instructor_rating_current r
+      JOIN instructor i ON i.id = r.instructor_id
+      WHERE i.department = 'قسم الاختبار'`;
+    expect(Number(current!["score_percent"])).toBe(91);
+  });
+
+  it("fills a department it does not have without replacing one it does", async () => {
+    await importUnirate(connection.db, capture([doctor()]));
+    await importUnirate(connection.db, capture([doctor({ department: "قسم آخر" })]));
+    const [row] = await sql`SELECT department FROM instructor WHERE normalized_key <> ''
+      AND department IN ('قسم الاختبار', 'قسم آخر')`;
+    expect(row!["department"]).toBe("قسم الاختبار");
+  });
+});

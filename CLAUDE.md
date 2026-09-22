@@ -154,6 +154,11 @@ the eligible set before display.
 No data renders as "no data yet," never as a confident guess. Stale sources show their age.
 A source that has not refreshed in 30 days gets a banner.
 
+The unirate capture is what this looks like in practice: 125 of its 714 instructors show
+"0%" on a page nobody has rated, and that is not a score of zero. They are stored with a null
+`score_percent`, a `review_count` of 0, and `raw_score` still holding the "0%" the site
+printed, so the reading stays auditable and no professor gets a made-up zero on their page.
+
 Two timestamps, two different questions, and they are not interchangeable. `fetched_at` on a
 `raw_snapshot` row answers "when was the content we are showing published": the dedupe index
 means an unchanged page is never re-inserted, so it moves only when the content itself moves.
@@ -182,7 +187,7 @@ packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        This is where correctness lives, and it carries the
                        tests to match.
 packages/db/           Drizzle schema, migrations, typed queries, the catalog
-                       importer. One source of truth.
+                       and instructor importers. One source of truth.
 packages/pipeline/     Scrapers and normalisers. CLI run by GitHub Actions.
 packages/llm/          Thin OpenRouter client + typed model registry + output schemas.
 course_profile table   Hand-curated, one row per course. THE PRODUCT. Written only by
@@ -228,8 +233,10 @@ pnpm nahj help                           # the command table, generated from it
 #                                        the page, and a capture whose blocks do not
 #                                        reconcile is refused before anything is written
 #   nahj scrape all|plans|qeeem|box
-#   nahj unirate import <file>           unirate is captured by hand for now,
-#                                        like Banner, and imported as a file
+#   nahj unirate import <file.json> [--dry-run]
+#                                        built: unirate is captured by hand, like
+#                                        Banner, and imported as a dated file.
+#                                        Nothing here logs in
 #   nahj normalize plans --cohort 1447
 #   nahj review prereqs|instructors      the human queues
 #   nahj banner import sections.tsv --term 202610

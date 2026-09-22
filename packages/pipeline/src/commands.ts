@@ -12,6 +12,7 @@
 import { planImport } from "./plan-import.js";
 import { planRead } from "./plan-read.js";
 import { syllabusRead } from "./syllabus-read.js";
+import { unirateImport } from "./unirate-import.js";
 
 export interface Command {
   readonly name: string;
@@ -52,10 +53,10 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     name: "unirate import",
-    args: "<file>",
-    summary: "Import a hand-run unirate capture, like Banner.",
+    args: "<file.json> [--dry-run]",
+    summary: "Import a hand-run unirate capture, like Banner. Nothing here logs in.",
     stage: "S1",
-    run: null,
+    run: unirateImport,
   },
   {
     name: "normalize plans",

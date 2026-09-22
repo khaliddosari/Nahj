@@ -556,6 +556,14 @@ something else again in Banner. A wrong professor on a course page is worse than
 ✅ **A**, with **D as an optional suggester** that never auto-confirms. Confirmed matches are
 sticky: a human decision must survive the next scrape.
 
+The cross-source half is not built yet, because only one source writes instructors so far. The
+within-source half is: the unirate capture holds eight names that fold to a key another profile
+already has, and `importUnirate` queues the second as an unconfirmed alias rather than merging
+it, and deliberately drops its rating. Some are obviously one person with a duplicate profile
+(أحمد عبدالله أحمد الجميد, twice, same department) and some are obviously not
+(محمد أحمد ولد سيداتي in نظم المعلومات and in الرياضيات). Telling those apart is Khalid's call,
+which is what `instructor_alias.confirmed` is for.
+
 ---
 
 ### 4.12 - Courses get renamed, renumbered and discontinued

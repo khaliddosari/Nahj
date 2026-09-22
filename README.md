@@ -34,7 +34,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 261 tests, no database, no network
+pnpm test                       # 284 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -121,6 +121,12 @@ also agree. (The trigram indexes in the schema narrow the candidate set; the sco
 Indel ratio in `packages/core`, which stays pure.) Similarity alone happily matches `محمد العتيبي` to `محمد الشمري`, and a wrong
 professor on a course page is worse than no professor. Below the threshold the alias is
 created but flagged for human review, and a confirmed match survives the next scrape.
+
+Identical keys get the same care. The unirate capture contains eight names that fold to a key
+another profile already holds, and two profiles with one folded name may be one person with a
+duplicate or two people who happen to share a name. The second is queued as an unconfirmed
+alias and brings no rating with it, so neither reading is asserted and no score can land on
+the wrong page.
 
 ### Ratings are never blended
 
