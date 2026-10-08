@@ -94,16 +94,22 @@ describe.skipIf(!databaseUrl)("importUnirate", () => {
     expect(row!["department"]).toBe("قسم الاختبار");
   });
 
-  it("queues a folded-name collision instead of merging the two", async () => {
+  it("queues a folded-name collision when the departments differ", async () => {
     const result = await importUnirate(
       connection.db,
       capture([
         doctor({ doctor_key: "tst-one", name: "أحمد محمد التجريبي" }),
-        doctor({ doctor_key: "tst-two", name: "احمد محمد التجريبي", overall_rating: "10%" }),
+        doctor({
+          doctor_key: "tst-two",
+          name: "احمد محمد التجريبي",
+          department: "قسم الاختبار الثاني",
+          overall_rating: "10%",
+        }),
       ]),
     );
     expect(result.instructors).toBe(1);
     expect(result.queued).toBe(1);
+    expect(result.merged).toBe(0);
 
     // The queued profile must not have brought a score with it: it might
     // belong to a different person with the same name.

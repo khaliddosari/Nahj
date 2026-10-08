@@ -220,9 +220,9 @@ Pass data in, get a result out.
 ```bash
 pnpm dev                                 # Next.js dev server
 pnpm test                                # all unit tests, no DB, no network
-pnpm test:db                             # schema drift and the catalog importer; needs DATABASE_URL
-                                         # and a live Postgres. packages/db/test is excluded from
-                                         # pnpm test wholesale, so a DB test cannot leak into it.
+pnpm test:db                             # schema drift, catalog and instructor importers; needs
+                                         # DATABASE_URL and a live Postgres. packages/db/test is
+                                         # excluded from pnpm test wholesale, so none leaks in.
 pnpm typecheck                           # tsc --noEmit across the workspace
 pnpm db:migrate                          # apply pending migrations
 pnpm db:status                           # freshness, counts, storage, churn, LLM spend

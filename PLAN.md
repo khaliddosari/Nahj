@@ -479,6 +479,12 @@ prerequisite column anywhere in its 12 pages, checked across all six programmes,
 naming a course the sheet itself lists, nothing needing review. `nahj schedule read` parses it.
 It covers بكا-عال حاسب only, so the other five programmes are still without.
 
+Imported and checked end to end: 69 groups over 69 options in catalog 3, nothing flagged. Run
+against a student who has finished the first six semesters, `evaluate()` returns 15 of the 19
+departmental electives eligible and names what blocks the other four: CS1465 wants CS1461, and
+the three security electives all want CS1472. Both of those are level-7 courses the student
+takes the same semester, which is the answer being right rather than lucky.
+
 The original problem, restated. So "the plan" in option A
 has to mean the SharePoint page rather than the official Banner export, and nobody has
 verified that the SharePoint page carries prerequisites either. The only prerequisite source
