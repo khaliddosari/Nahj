@@ -13,6 +13,7 @@
  */
 import { normaliseSchedule, parseScheduleSheet } from "@nahj/core";
 import {
+  catalogCourseCodes,
   connect,
   findCatalog,
   finishRun,
@@ -94,6 +95,23 @@ export async function scheduleImport(argv: readonly string[]): Promise<void> {
       );
     }
 
+    // A course the sheet lists and the plan does not is reported here and
+    // nowhere else. It is not necessarily a mistake in either document, and it
+    // is never guessed at: the sheet's ENG 1040 and the plan's ENG 1050 carry
+    // the same Arabic title and differ by one digit, which is precisely the
+    // case a human has to settle rather than a parser.
+    const held = await catalogCourseCodes(db, catalogId);
+    const foreign = parsed.courses
+      .map((entry) => entry.code)
+      .filter((code): code is string => code !== null && !held.has(code));
+    if (foreign.length > 0) {
+      console.error(
+        `  ! the sheet names ${foreign.length} ${foreign.length === 1 ? "course" : "courses"}` +
+          ` this catalog does not list: ${foreign.join(", ")}`,
+      );
+      console.error("    Nothing was guessed at. Check those numbers against the plan.");
+    }
+
     const snapshot = await putSnapshot(db, {
       runId,
       source: SOURCE,
@@ -110,6 +128,7 @@ export async function scheduleImport(argv: readonly string[]): Promise<void> {
       groups: result.groups,
       options: result.options,
       needs_review: result.needsReview,
+      not_in_catalog: foreign,
       snapshot_written: snapshot.inserted,
     });
 
@@ -118,11 +137,13 @@ export async function scheduleImport(argv: readonly string[]): Promise<void> {
     );
     console.log(`  ${result.needsReview} groups need review`);
     if (result.skipped.length > 0) {
-      console.error(`  ! ${result.skipped.length} courses are not in this catalog: ${result.skipped.join(", ")}`);
+      console.error(
+        `  ! ${result.skipped.length} courses have no course row at all: ${result.skipped.join(", ")}`,
+      );
     }
     if (result.unresolved.length > 0) {
       console.error(
-        `  ! requirements naming a course this catalog does not hold: ${result.unresolved.join(", ")}`,
+        `  ! requirements naming a course nahj does not hold: ${result.unresolved.join(", ")}`,
       );
       console.error("    Those groups were written flagged, not dropped.");
     }

@@ -1,7 +1,8 @@
 /**
  * Reading the ABET course syllabi.
  *
- * These are the only prerequisite source Nahj holds. Each course is a
+ * These carry the prerequisites for the 1445 and transit plans, and only
+ * those: 1447 comes from a schedule sheet instead. Each course is a
  * two-column form rendered to PDF: a label on the left, its value on the
  * right, with a handful of rows carrying a second label/value pair further
  * across ("Course Number | CS 1100 | Course Name | Discrete Structures 1").

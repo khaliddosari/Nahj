@@ -2,8 +2,8 @@
  * `nahj syllabus read <file.pdf>`: parse an ABET course-syllabus capture and
  * report what it says, without touching the database.
  *
- * The syllabi are the only prerequisite source Nahj holds, so this reports
- * the review queue rather than a pass mark. A prerequisite the parser could
+ * The syllabi are the prerequisite source for 1445 and transit, and the only
+ * one either has, so this reports the review queue rather than a pass mark. A prerequisite the parser could
  * not read is the number that matters: it is work for a human, and until
  * someone does it those courses cannot be shown as eligible to anyone.
  */

@@ -57,7 +57,7 @@ export const COMMANDS: readonly Command[] = [
   {
     name: "syllabus read",
     args: "<file.pdf> [--verbose]",
-    summary: "Parse an ABET course-syllabus capture. The only prerequisite source we hold.",
+    summary: "Parse an ABET course-syllabus capture. Prerequisites for 1445 and transit.",
     stage: "S1",
     run: syllabusRead,
   },

@@ -56,6 +56,19 @@ pnpm nahj plan import "1447 CCIS first sem plan.pdf" --cohort 1447   # then writ
 
 Importing the same file twice leaves the database as one import would.
 
+The plan report carries no prerequisite column, so after that import no course has any
+prerequisites recorded and the pages say exactly that. They come from a separate document, a
+two-semester schedule sheet, and the programme is named on the command line because the sheet
+does not say which one it is:
+
+```bash
+pnpm nahj schedule read   1447.xlsx                                        # look first
+pnpm nahj schedule import 1447.xlsx --program "بكا-عال حاسب" --cohort 1447  # then write
+```
+
+It replaces rather than appends, so a corrected sheet is corrected rather than doubled, and it
+reports any course the sheet names that the plan does not instead of quietly skipping it.
+
 Then `pnpm dev` and open `/programmes`. The pages read from the database, so they need
 `DATABASE_URL`; the production build does not, because every page that touches data is
 rendered on demand.

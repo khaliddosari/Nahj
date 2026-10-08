@@ -1,6 +1,7 @@
-// The ABET course syllabi are the only prerequisite source we hold, so the
-// thing that matters here is that a requirement can never go missing
-// quietly. Two ways it nearly did:
+// The ABET course syllabi are the prerequisite source for the 1445 and
+// transit plans, and nothing else describes those, so the thing that matters
+// here is that a requirement can never go missing quietly. Two ways it nearly
+// did:
 //
 //   - A prerequisite is a vertical list. CS 1492 requires CS 1481, CS 1343
 //     and CS 1323 on three separate lines. Reading only the first line drops

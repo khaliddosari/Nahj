@@ -23,6 +23,7 @@ export {
 } from "./instructor-import.js";
 export {
   catalogByProgramme,
+  catalogCourseCodes,
   electivePools,
   listProgrammes,
   requiredCourses,

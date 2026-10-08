@@ -146,3 +146,27 @@ export async function sourceFreshness(db: Database): Promise<SourceFreshness[]> 
     status: row["last_status"] === null ? null : String(row["last_status"]),
   }));
 }
+
+/**
+ * Every course code a catalog holds, required or in an elective pool.
+ *
+ * An importer needs this to say what its source named that the plan does not.
+ * A course with no prerequisites produces no group, so it reaches
+ * `importPrerequisites` not at all and cannot be reported from there: without
+ * this, a source row the plan has never heard of disappears in silence, which
+ * is the one outcome P1 does not allow.
+ */
+export async function catalogCourseCodes(db: Database, catalogId: number): Promise<Set<string>> {
+  const rows = await db.execute<Record<string, unknown>>(sql`
+    SELECT co.code
+    FROM catalog_requirement r
+    JOIN course co ON co.id = r.course_id
+    WHERE r.catalog_id = ${catalogId}
+    UNION
+    SELECT co.code
+    FROM elective_pool ep
+    JOIN elective_pool_course epc ON epc.pool_id = ep.id
+    JOIN course co ON co.id = epc.course_id
+    WHERE ep.catalog_id = ${catalogId}`);
+  return new Set(rows.map((row) => String(row["code"])));
+}

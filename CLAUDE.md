@@ -112,16 +112,23 @@ column at all. The two-semester schedule sheet does, and `nahj schedule import` 
 in; anything that sheet does not cover stays `null`.
 
 The database cannot hold that distinction, because both are no rows. So `normaliseSyllabus`
-writes an unknown as a `prerequisite_group` carrying no options, no credit threshold and no
-level threshold, with `needs_review = true`. Nothing about it can be satisfied, which is the
-point: the course stays out of every eligible list and sits in the queue until a human looks.
-Never write a course's prerequisites as zero rows unless the source said there are none.
+and `normaliseSchedule` both write an unknown as a `prerequisite_group` carrying no options, no
+credit threshold and no level threshold, with `needs_review = true`. Nothing about it can be
+satisfied, which is the point: the course stays out of every eligible list and sits in the
+queue until a human looks. Never write a course's prerequisites as zero rows unless the source
+said there are none.
 
 **A rule can parse cleanly and still point nowhere.** The transit syllabi require CS 242,
 CS 364 and CS 393, none of which that document describes, and each is one digit from a real
 course. They are reported, on `SyllabusCourse.danglingPrerequisites`, and never corrected to
 the course they probably meant. Correcting one would be a guessed prerequisite, which is this
 invariant broken in the way that is hardest to see afterwards.
+
+The same thing happens a level up, to the course a rule hangs off rather than the rule: the
+schedule sheet lists ENG 1040 and the plan lists ENG 1050, same Arabic title, same credits, one
+digit apart. `catalogCourseCodes` is how an importer finds out, and `nahj schedule import`
+names every such course rather than skipping it quietly. A course with no prerequisites
+produces no group at all, so nothing further down the chain can see it go missing.
 
 **P2 - Never invent, always attribute.**
 Every fact on a page carries `source_url` and `fetched_at`, and the UI renders them. If you
@@ -244,8 +251,11 @@ pnpm nahj help                           # the command table, generated from it
 #                                        built: the two-semester schedule sheet,
 #                                        the only prerequisite source for 1447
 #   nahj schedule import <file.xlsx> --program <code> --cohort <year>
+#                       [--sheet <name>] [--dry-run]
 #                                        built: writes that graph into a catalog
-#                                        that already exists
+#                                        that already exists, replacing rather
+#                                        than appending, and says which courses
+#                                        the sheet names that the plan does not
 #   nahj plan import <file.pdf> --cohort 1447 [--program <code>] [--dry-run]
 #                                        built: cohort is given AND checked against
 #                                        the page, and a capture whose blocks do not

@@ -13,6 +13,7 @@ import type { CatalogDraft } from "@nahj/core";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { catalogCourseCodes } from "../src/catalog-queries.js";
 import { importCatalog } from "../src/catalog-import.js";
 import { connect, type Connection } from "../src/client.js";
 import { migrate } from "../src/migrate.js";
@@ -154,6 +155,18 @@ describe.skipIf(!databaseUrl)("importCatalog", () => {
     await expect(
       importCatalog(connection.db, draft({ admissionYear: null }), OPTIONS),
     ).rejects.toThrow(/admission year/);
+  });
+
+  it("counts a pool member among the courses the catalog holds", async () => {
+    const result = await importCatalog(connection.db, draft(), OPTIONS);
+    // A helper reading only catalog_requirement would call the two electives
+    // foreign, and schedule-import would then report courses as missing from
+    // a plan that lists them.
+    expect([...(await catalogCourseCodes(connection.db, result.catalogId))].sort()).toEqual([
+      "TST1001",
+      "TST1002",
+      "TST1003",
+    ]);
   });
 
   it("keeps two cohorts of one programme apart", async () => {

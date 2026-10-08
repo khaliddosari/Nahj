@@ -13,9 +13,9 @@
  * a second run of the same sheet a no-op and a corrected sheet actually
  * correct rather than additive.
  *
- * A requirement naming a course the catalog does not contain is not written
- * as an option, because `prerequisite_option.requires_course_id` is a foreign
- * key and there is nothing to point at. The group is still written, carrying
+ * A requirement naming a course nahj holds no row for is not written as an
+ * option, because `prerequisite_option.requires_course_id` is a foreign key
+ * and there is nothing to point at. The group is still written, carrying
  * `needs_review` and a note naming the missing code, so the requirement is
  * visible rather than silently absent. Dropping it would turn "you need
  * CS 1110 and we cannot find it" into "you need nothing".
@@ -31,9 +31,9 @@ export interface PrerequisiteImportResult {
   readonly groups: number;
   readonly options: number;
   readonly needsReview: number;
-  /** Requirements naming a course this catalog does not hold. */
+  /** Requirements naming a course nahj holds no row for. */
   readonly unresolved: readonly string[];
-  /** Courses in the draft that this catalog does not hold. */
+  /** Courses in the draft nahj holds no row for. */
   readonly skipped: readonly string[];
 }
 
