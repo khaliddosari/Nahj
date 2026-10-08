@@ -256,7 +256,9 @@ pnpm nahj help                           # the command table, generated from it
 #                                        Banner, and imported as a dated file.
 #                                        Nothing here logs in
 #   nahj normalize plans --cohort 1447
-#   nahj review prereqs|instructors      the human queues
+#   nahj review instructors|prereqs      built: prints a queue with the
+#                                        context to decide, read-only.
+#                                        Applying a decision is not built
 #   nahj banner import sections.tsv --term 202610
 #   nahj profile edit CS3320             versioned in course_profile_revision
 ```

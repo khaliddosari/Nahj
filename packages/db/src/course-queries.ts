@@ -154,3 +154,112 @@ export async function courseByCode(db: Database, code: string): Promise<CourseDe
     })),
   };
 }
+
+export interface PrerequisiteOptionRow {
+  readonly code: string;
+  readonly titleAr: string | null;
+  readonly minGrade: string | null;
+}
+
+export interface PrerequisiteGroupRow {
+  readonly groupId: number;
+  readonly kind: string;
+  readonly minCompletedCredits: string | null;
+  readonly minLevel: number | null;
+  readonly noteAr: string | null;
+  readonly needsReview: boolean;
+  readonly derivedFrom: string;
+  /** Alternatives within this group: any one of them satisfies it. */
+  readonly options: readonly PrerequisiteOptionRow[];
+}
+
+export interface CataloguePrerequisites {
+  readonly catalogId: number;
+  readonly programCode: string;
+  readonly programNameAr: string;
+  readonly admissionYear: number;
+  /** ANDed: every group must be satisfied. */
+  readonly groups: readonly PrerequisiteGroupRow[];
+}
+
+/**
+ * What a course requires, per catalog, because that is the only way the
+ * question has an answer: a 1444 student and a 1447 student take the same
+ * course under different rules.
+ *
+ * A catalog with no groups is absent from the result rather than present and
+ * empty. The page must not render "no prerequisites" for a cohort nobody has
+ * recorded any for, which is why the caller is told which catalogs hold the
+ * course as well.
+ */
+export async function coursePrerequisites(
+  db: Database,
+  code: string,
+): Promise<CataloguePrerequisites[]> {
+  const rows = await db.execute<Record<string, unknown>>(sql`
+    SELECT
+      cat.id AS catalog_id, p.code AS program_code, p.name_ar AS program_name_ar,
+      cat.admission_year,
+      g.id AS group_id, g.kind::text AS kind, g.min_completed_credits, g.min_level,
+      g.note_ar, g.needs_review, g.derived_from::text AS derived_from,
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object('code', rc.code, 'titleAr', rc.title_ar,
+                                            'minGrade', o.min_grade) ORDER BY rc.code)
+        FROM prerequisite_option o JOIN course rc ON rc.id = o.requires_course_id
+        WHERE o.group_id = g.id
+      ), '[]'::jsonb) AS options
+    FROM prerequisite_group g
+    JOIN course c ON c.id = g.course_id AND c.code = ${code}
+    JOIN catalog cat ON cat.id = g.catalog_id
+    JOIN program p ON p.id = cat.program_id
+    ORDER BY cat.admission_year DESC, p.code, g.id`);
+
+  const byCatalog = new Map<number, CataloguePrerequisites>();
+  for (const row of rows) {
+    const catalogId = Number(row["catalog_id"]);
+    const group: PrerequisiteGroupRow = {
+      groupId: Number(row["group_id"]),
+      kind: String(row["kind"]),
+      minCompletedCredits:
+        row["min_completed_credits"] === null ? null : String(row["min_completed_credits"]),
+      minLevel: row["min_level"] === null ? null : Number(row["min_level"]),
+      noteAr: row["note_ar"] === null ? null : String(row["note_ar"]),
+      needsReview: Boolean(row["needs_review"]),
+      derivedFrom: String(row["derived_from"]),
+      options: (row["options"] as PrerequisiteGroupRow["options"]) ?? [],
+    };
+    const existing = byCatalog.get(catalogId);
+    if (existing) {
+      byCatalog.set(catalogId, { ...existing, groups: [...existing.groups, group] });
+    } else {
+      byCatalog.set(catalogId, {
+        catalogId,
+        programCode: String(row["program_code"]),
+        programNameAr: String(row["program_name_ar"]),
+        admissionYear: Number(row["admission_year"]),
+        groups: [group],
+      });
+    }
+  }
+  return [...byCatalog.values()];
+}
+
+/** Courses that name this one as a prerequisite: what taking it opens up. */
+export async function unlockedBy(
+  db: Database,
+  code: string,
+): Promise<{ code: string; titleAr: string | null; admissionYear: number }[]> {
+  const rows = await db.execute<Record<string, unknown>>(sql`
+    SELECT DISTINCT c.code, c.title_ar, cat.admission_year
+    FROM prerequisite_option o
+    JOIN course rc ON rc.id = o.requires_course_id AND rc.code = ${code}
+    JOIN prerequisite_group g ON g.id = o.group_id
+    JOIN catalog cat ON cat.id = g.catalog_id
+    JOIN course c ON c.id = g.course_id
+    ORDER BY c.code`);
+  return rows.map((row) => ({
+    code: String(row["code"]),
+    titleAr: row["title_ar"] === null ? null : String(row["title_ar"]),
+    admissionYear: Number(row["admission_year"]),
+  }));
+}

@@ -411,7 +411,7 @@ graph, and N instructors matched across two rating sites.
 | Arabic-first RTL layout, mobile-first, Tailwind v4 | Renders correctly at 360px. Navy glass theme, logical properties throughout, numbers kept LTR and tabular. |
 | `/` - what this is, who made it, the "unofficial" disclaimer | |
 | `/courses` - all electives per programme, filterable | Done. Filters by plan and by whether the course is an elective, which is the default because that is what a student is choosing. |
-| `/courses/[code]` - the course page | Partly. Shows where the course sits in every plan that lists it, with the choose-count of the pool it belongs to, plus a provenance footer. Description, prerequisites, instructor history and reviews are honest empty states until their sources exist. |
+| `/courses/[code]` - the course page | Shows where the course sits in every plan that lists it with the pool's choose-count, its prerequisites per cohort, what taking it unlocks, and a provenance footer. Description, instructor history and reviews stay honest empty states until their sources exist. |
 | `/instructors/[id]` - per-source ratings side by side, courses taught | Done, apart from courses taught, which waits on a Banner section import. Never shows a blended number, says so on the page, and renders an unrated instructor as unrated rather than as zero. |
 | `/prerequisites` - cohort selector + prerequisite graph explorer | A 1444 student and a 1447 student see different rules |
 | `/programmes` and `/programmes/[code]/[cohort]` | Done. Six catalogs, their pools with choose-counts, their required courses by level, a provenance footer and a freshness banner. The prerequisite panel says outright that nothing is recorded rather than showing an empty list. |

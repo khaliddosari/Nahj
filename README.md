@@ -10,8 +10,9 @@ capture are parsed, checked and imported: six catalogs, 165 courses, 31 elective
 714 instructors, and the 1447 CS prerequisite graph: 69 rules, none needing review. A level-7
 CS student evaluates to 15 of the 19 departmental electives eligible, with the other four
 naming the course that blocks them. `/programmes`, `/courses` and `/instructors` render the
-catalog. Nothing is deployed, the scrapers that need live endpoints are not written, and the
-per-course prerequisite view is not built, so this is not yet a thing to send a student.
+catalog, and a course page shows its prerequisites per cohort and what taking it unlocks.
+Nothing is deployed and the scrapers that need live endpoints are not written, so this is not
+yet a thing to send a student.
 
 ---
 

@@ -11,6 +11,7 @@
 
 import { planImport } from "./plan-import.js";
 import { planRead } from "./plan-read.js";
+import { review } from "./review.js";
 import { scheduleImport } from "./schedule-import.js";
 import { scheduleRead } from "./schedule-read.js";
 import { syllabusRead } from "./syllabus-read.js";
@@ -90,10 +91,10 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     name: "review",
-    args: "prereqs|instructors",
-    summary: "Work a human review queue.",
+    args: "instructors|prereqs",
+    summary: "Print a human review queue with the context needed to decide. Read-only.",
     stage: "S1",
-    run: null,
+    run: review,
   },
   {
     name: "profile edit",

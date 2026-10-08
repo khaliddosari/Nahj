@@ -1,8 +1,9 @@
-import { courseByCode, sourceFreshness } from "@nahj/db";
+import { courseByCode, coursePrerequisites, sourceFreshness, unlockedBy } from "@nahj/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Empty, Panel, Pill } from "@/components/panel";
+import { PrerequisiteRules } from "@/components/prerequisites";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
 import { db } from "@/lib/db";
 
@@ -31,7 +32,21 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
   const handle = db();
   const course = await courseByCode(handle, decodeURIComponent(code));
   if (!course) notFound();
-  const sources = await sourceFreshness(handle);
+  const [sources, rules, unlocks] = await Promise.all([
+    sourceFreshness(handle),
+    coursePrerequisites(handle, course.code),
+    unlockedBy(handle, course.code),
+  ]);
+  // A catalog holding the course but carrying no rules is the honest gap: it
+  // is not "no prerequisites", it is nobody having recorded any for that
+  // cohort, and the two must not render the same.
+  const withRules = new Set(rules.map((entry) => entry.catalogId));
+  const withoutRules = course.placements
+    .filter((placement) => !withRules.has(placement.catalogId))
+    .filter(
+      (placement, index, all) =>
+        all.findIndex((other) => other.catalogId === placement.catalogId) === index,
+    );
 
   const required = course.placements.filter((placement) => placement.poolNameAr === null);
   const optional = course.placements.filter((placement) => placement.poolNameAr !== null);
@@ -150,25 +165,60 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
           )}
         </Panel>
 
-        <Panel title="المتطلبات السابقة" caption="ما الذي يجب اجتيازه قبل هذا المقرر">
-          {/* P1. Zero recorded groups means nobody has told us, which is not
-              the same claim as "this course has no prerequisites". Rendering
-              an empty list would make the second claim. */}
-          {course.prerequisiteGroupCount === 0 ? (
+        <Panel
+          title="المتطلبات السابقة"
+          caption="تختلف باختلاف الدفعة، فاقرأ سطر دفعتك أنت"
+        >
+          {/* P1. A catalog with no recorded rules is listed separately rather
+              than rendered as an empty requirement list: "nobody told us" and
+              "there are none" are different claims, and only one of them is
+              safe in front of someone about to register. */}
+          {rules.length === 0 ? (
             <Empty>
-              لم تُسجَّل متطلبات سابقة لهذا المقرر. هذا لا يعني أنه بلا متطلبات، بل أن نهج لا
-              يعرفها بعد. راجع القسم قبل التسجيل.
+              لم تُسجَّل متطلبات سابقة لهذا المقرر في أي خطة. هذا لا يعني أنه بلا متطلبات، بل أن
+              نهج لا يعرفها. راجع القسم قبل التسجيل.
             </Empty>
           ) : (
-            <Empty>
-              توجد{" "}
-              <span dir="ltr" className="font-mono tabular-nums">
-                {course.prerequisiteGroupCount}
-              </span>{" "}
-              قاعدة مسجّلة، وعرضها لدفعة محددة لم يُبنَ بعد.
-            </Empty>
+            <div className="flex flex-col gap-3">
+              {rules.map((catalogue) => (
+                <PrerequisiteRules key={catalogue.catalogId} catalogue={catalogue} />
+              ))}
+            </div>
           )}
+
+          {withoutRules.length > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              لم تُسجَّل متطلبات هذا المقرر بعد في:{" "}
+              {withoutRules
+                .map((placement) => `${placement.programNameAr} (${placement.programCode})`)
+                .join("، ")}
+              . لا يعني ذلك أنه بلا متطلبات فيها.
+            </p>
+          ) : null}
         </Panel>
+
+        {unlocks.length > 0 ? (
+          <Panel
+            title="ماذا يفتح لك هذا المقرر"
+            caption="مقررات تشترط اجتيازه"
+          >
+            <ul className="flex flex-wrap gap-2">
+              {unlocks.map((entry) => (
+                <li key={`${entry.code}-${entry.admissionYear}`}>
+                  <a
+                    href={`/courses/${encodeURIComponent(entry.code)}`}
+                    className="inline-flex items-baseline gap-1.5 rounded-lg bg-muted/60 px-2 py-1 text-sm"
+                  >
+                    <span dir="ltr" className="font-mono text-xs tabular-nums text-primary">
+                      {entry.code}
+                    </span>
+                    {entry.titleAr ?? ""}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        ) : null}
 
         <Panel title="كيف هو المقرر فعلاً" caption="من وصف الطلاب الذين أخذوه">
           {/* S3. This is the part of the product that does not exist yet, and

@@ -42,11 +42,15 @@ export {
 } from "./instructor-queries.js";
 export {
   courseByCode,
+  coursePrerequisites,
   searchCourses,
+  unlockedBy,
   type CourseDetail,
   type CoursePlacement,
   type CourseRow,
   type CourseSearchOptions,
+  type CataloguePrerequisites,
+  type PrerequisiteGroupRow,
 } from "./course-queries.js";
 export {
   findCatalog,
