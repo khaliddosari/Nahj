@@ -43,11 +43,19 @@ function report(capture: UnirateCapture): void {
     }
   }
   if (capture.collisions.length > 0) {
+    const merged = capture.collisions.reduce((total, c) => total + c.merged.length, 0);
     const queued = capture.collisions.reduce((total, c) => total + c.queued.length, 0);
-    console.log(`  ${queued} profiles share a folded name with another and are queued, not merged:`);
+    console.log(
+      `  ${capture.collisions.length} names are held by more than one profile: ` +
+        `${merged} merged as the same person, ${queued} left for review`,
+    );
     for (const collision of capture.collisions) {
-      const names = collision.queued.map((p) => `${p.nameAr} (${p.department ?? "no department"})`);
-      console.log(`    ${collision.normalizedKey}: ${names.join(", ")}`);
+      for (const profile of collision.merged) {
+        console.log(`    merged  ${profile.nameAr} (${profile.department ?? "no department"})`);
+      }
+      for (const profile of collision.queued) {
+        console.log(`    review  ${profile.nameAr} (${profile.department ?? "no department"})`);
+      }
     }
   }
 }
@@ -85,6 +93,7 @@ export async function unirateImport(argv: readonly string[]): Promise<void> {
       ratings: result.ratings,
       unrated: result.unrated,
       queued_for_review: result.queued,
+      merged_duplicates: result.merged,
       rejected: capture.rejected.length,
       snapshot_written: snapshot.inserted,
     });
@@ -93,7 +102,10 @@ export async function unirateImport(argv: readonly string[]): Promise<void> {
       `\nwrote ${result.instructors} instructors, ${result.aliases} aliases, ` +
         `${result.ratings + result.unrated} rating rows (${result.unrated} of them unrated)`,
     );
-    console.log(`  ${result.queued} aliases are unconfirmed and waiting on a human`);
+    console.log(
+      `  ${result.merged} duplicate profiles merged with their ratings, ` +
+        `${result.queued} aliases unconfirmed and waiting on a human`,
+    );
     console.log(`  snapshot ${snapshot.inserted ? "written" : "unchanged"}`);
     console.log("\n  no college was written: the capture carries a department and no college.");
   } catch (error) {

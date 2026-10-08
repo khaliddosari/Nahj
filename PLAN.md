@@ -567,12 +567,15 @@ something else again in Banner. A wrong professor on a course page is worse than
 sticky: a human decision must survive the next scrape.
 
 The cross-source half is not built yet, because only one source writes instructors so far. The
-within-source half is: the unirate capture holds eight names that fold to a key another profile
-already has, and `importUnirate` queues the second as an unconfirmed alias rather than merging
-it, and deliberately drops its rating. Some are obviously one person with a duplicate profile
-(أحمد عبدالله أحمد الجميد, twice, same department) and some are obviously not
-(محمد أحمد ولد سيداتي in نظم المعلومات and in الرياضيات). Telling those apart is Khalid's call,
-which is what `instructor_alias.confirmed` is for.
+within-source half is, and Khalid has ruled on it: **two profiles whose folded names and stated
+departments both match are one person**, merged automatically, each keeping its own rating.
+Anything less than that stays queued with no rating.
+
+A rule rather than a judgement per row, so the next capture does not have to be read by eye
+again. Over the current one it merges 4 and leaves 5, and the five it leaves are the ones that
+look like two people: محمد أحمد ولد سيداتي in نظم المعلومات and in الرياضيات, and مريم النملة
+whose two English-department profiles differ from a third in إدارة الأعمال. A department neither
+profile states is not evidence and does not merge.
 
 ---
 

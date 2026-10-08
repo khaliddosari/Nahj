@@ -135,9 +135,14 @@ column in the schema - do not add one.
 unirate's figure is a percentage, read off the live site. qeeem's scale has not been confirmed
 against anything yet, so the second number is a placeholder until a scraper reads a real one.
 
-The UI enforces this as much as the schema does: `RatingList` renders one card per source, each
-with its own figure, scale, review count, link and read date, and there is no component and no
-query field that could hold a combined number. Add one and something will populate it.
+The UI enforces this as much as the schema does: `RatingList` renders one card per **profile**,
+each with its own figure, scale, review count, link and read date, and there is no component and
+no query field that could hold a combined number. Add one and something will populate it.
+
+Per profile rather than per source, because a source can hold two pages for one person. unirate
+does for four of them. Migration 014 keys `instructor_rating_current` on `external_id` as well,
+so both show; before it, one vanished and which one was arbitrary. Two cards is the honest
+render, and averaging them would invent a figure neither page publishes.
 
 Everything is stored in percent: `instructor_rating.score_percent` and the four
 `course_review.*_percent` columns are all 0..100 with a CHECK, and `raw_score` / `raw_scale`
@@ -355,7 +360,9 @@ all. `nahj schedule read` and `nahj schedule import` are what read it.
 
 - Elective scorer weights - they encode a judgement about what "good for this student" means
 - Whether a flagged prerequisite rule is correct - read it, do not guess it
-- Whether an instructor alias match is the same person
+- Whether an instructor alias match is the same person, **except** the one case Khalid has
+  already ruled on: two profiles from one source whose folded names and stated departments both
+  match are merged automatically. Anything less than that still waits.
 - Promoting a course profile from `llm_draft` to `human_reviewed`
 - Anything involving contacting the university, a professor, or another site's maintainer
 - Anything that changes what a student is told they are eligible for

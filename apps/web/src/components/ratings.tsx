@@ -32,13 +32,30 @@ function Bar({ percent }: { percent: number }) {
   );
 }
 
-export function RatingCard({ rating }: { rating: InstructorRatingRow }) {
+export function RatingCard({
+  rating,
+  ordinal,
+}: {
+  rating: InstructorRatingRow;
+  /** Set when the source holds more than one profile for this person. */
+  ordinal?: number;
+}) {
   const rated = rating.scorePercent !== null;
 
   return (
     <article className="rounded-xl border border-border/70 bg-muted/40 px-4 py-3">
       <div className="flex items-baseline gap-2">
-        <h3 className="text-sm font-semibold">{sourceName(rating.source)}</h3>
+        <h3 className="text-sm font-semibold">
+          {sourceName(rating.source)}
+          {ordinal ? (
+            <span className="ms-1 font-normal text-muted-foreground">
+              · صفحة{" "}
+              <span dir="ltr" className="font-mono tabular-nums">
+                {ordinal}
+              </span>
+            </span>
+          ) : null}
+        </h3>
         {rating.url ? (
           <a
             className="text-xs text-muted-foreground underline underline-offset-2"
@@ -112,11 +129,36 @@ export function RatingList({ ratings }: { ratings: readonly InstructorRatingRow[
       </p>
     );
   }
+  // A source can hold more than one profile for one person, so the key is
+  // the profile and the cards are numbered. Two cards is the honest render:
+  // two pages exist, each with its own score and its own review count, and
+  // averaging them would invent a figure neither page publishes.
+  const perSource = new Map<string, number>();
+  for (const rating of ratings) {
+    perSource.set(rating.source, (perSource.get(rating.source) ?? 0) + 1);
+  }
+  const seen = new Map<string, number>();
+
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {ratings.map((rating) => (
-        <RatingCard key={rating.source} rating={rating} />
-      ))}
+    <div className="flex flex-col gap-3">
+      {[...perSource].some(([, count]) => count > 1) ? (
+        <p className="text-xs text-muted-foreground">
+          لهذا المدرّس أكثر من صفحة على المصدر نفسه. كل صفحة معروضة بأرقامها، دون جمعها.
+        </p>
+      ) : null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {ratings.map((rating) => {
+          const index = (seen.get(rating.source) ?? 0) + 1;
+          seen.set(rating.source, index);
+          return (
+            <RatingCard
+              key={`${rating.source}:${rating.externalId ?? index}`}
+              rating={rating}
+              ordinal={(perSource.get(rating.source) ?? 1) > 1 ? index : undefined}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }

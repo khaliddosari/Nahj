@@ -20,6 +20,11 @@ import type { Database } from "./client.js";
 
 export interface InstructorRatingRow {
   readonly source: string;
+  /**
+   * Which profile on that source. A person can have more than one: unirate
+   * holds two pages for four of them, and each page has its own score.
+   */
+  readonly externalId: string | null;
   /** Null means nobody has rated them. Never render this as zero. */
   readonly scorePercent: number | null;
   /** What the source itself published, kept verbatim. */
@@ -48,6 +53,7 @@ const RATINGS_JSON = sql`
   COALESCE((
     SELECT jsonb_agg(jsonb_build_object(
       'source',       r.source,
+      'externalId',   r.external_id,
       'scorePercent', r.score_percent,
       'rawScore',     r.raw_score,
       'rawScale',     r.raw_scale,
@@ -61,6 +67,7 @@ const RATINGS_JSON = sql`
 
 interface RawRating {
   source: string;
+  externalId: string | null;
   scorePercent: string | number | null;
   rawScore: string | null;
   rawScale: string | null;
@@ -72,6 +79,7 @@ interface RawRating {
 function toRatings(value: unknown): InstructorRatingRow[] {
   return ((value as RawRating[]) ?? []).map((row) => ({
     source: row.source,
+    externalId: row.externalId,
     scorePercent: row.scorePercent === null ? null : Number(row.scorePercent),
     rawScore: row.rawScore,
     rawScale: row.rawScale,

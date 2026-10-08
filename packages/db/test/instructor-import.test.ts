@@ -151,3 +151,99 @@ describe.skipIf(!databaseUrl)("importUnirate", () => {
     expect(row!["department"]).toBe("قسم الاختبار");
   });
 });
+
+describe.skipIf(!databaseUrl)("importUnirate merging duplicates", () => {
+  let connection: Connection;
+  const sql = postgres(databaseUrl!, { max: 1, onnotice: () => {} });
+
+  beforeAll(async () => {
+    await migrate(databaseUrl!);
+    connection = connect(databaseUrl!);
+  });
+  afterAll(async () => {
+    await sql`DELETE FROM instructor WHERE department LIKE 'قسم الاختبار%'`;
+    await connection.close();
+    await sql.end();
+  });
+  beforeEach(async () => {
+    await sql`DELETE FROM instructor WHERE department LIKE 'قسم الاختبار%'`;
+  });
+
+  function twin(key: string, name: string, department: string, score: string, reviews: number) {
+    return {
+      doctor_key: key,
+      name,
+      department,
+      college: "",
+      overall_rating: score,
+      reviews_count: reviews,
+      profile_url: `https://unirate.xyz/doctor/${key}`,
+    };
+  }
+
+  function capture(doctors: Record<string, unknown>[]) {
+    return parseUnirateCapture({
+      university: "جامعة الاختبار",
+      scraped_at: "2026-10-09 00:00:00",
+      doctors,
+      reviews: [],
+    });
+  }
+
+  it("keeps one instructor and both of that person's ratings", async () => {
+    const result = await importUnirate(
+      connection.db,
+      capture([
+        twin("tst-a", "أحمد التجريبي", "قسم الاختبار", "80%", 4),
+        twin("tst-b", "احمد التجريبي", "قسم الاختبار", "60%", 6),
+      ]),
+    );
+    expect(result.instructors).toBe(1);
+    expect(result.merged).toBe(1);
+    expect(result.queued).toBe(0);
+
+    const rows = await sql`
+      SELECT external_id, score_percent FROM instructor_rating
+      WHERE external_id IN ('tst-a', 'tst-b') ORDER BY external_id`;
+    expect(rows).toHaveLength(2);
+  });
+
+  it("shows both profiles as current, which the old view hid", async () => {
+    // Migration 014. Keyed only on (instructor, source), one of these two
+    // disappeared, and which one was whichever the scan reached first.
+    await importUnirate(
+      connection.db,
+      capture([
+        twin("tst-a", "أحمد التجريبي", "قسم الاختبار", "80%", 4),
+        twin("tst-b", "احمد التجريبي", "قسم الاختبار", "60%", 6),
+      ]),
+    );
+    const current = await sql`
+      SELECT r.external_id FROM instructor_rating_current r
+      JOIN instructor i ON i.id = r.instructor_id
+      WHERE i.department = 'قسم الاختبار' ORDER BY r.external_id`;
+    expect(current.map((row) => row["external_id"])).toEqual(["tst-a", "tst-b"]);
+  });
+
+  it("confirms the merged alias and leaves a different department unconfirmed", async () => {
+    await importUnirate(
+      connection.db,
+      capture([
+        twin("tst-a", "سارة التجريبي", "قسم الاختبار", "80%", 4),
+        twin("tst-b", "ساره التجريبي", "قسم الاختبار", "60%", 6),
+        twin("tst-c", "سارة التجريبي", "قسم الاختبار الثاني", "90%", 2),
+      ]),
+    );
+    const aliases = await sql`
+      SELECT external_id, confirmed FROM instructor_alias
+      WHERE external_id LIKE 'tst-%' ORDER BY external_id`;
+    expect(aliases.map((row) => [row["external_id"], row["confirmed"]])).toEqual([
+      ["tst-a", true],
+      ["tst-b", true],
+      ["tst-c", false],
+    ]);
+    // The unmerged one brings no rating, since it may be someone else.
+    const orphan = await sql`SELECT 1 FROM instructor_rating WHERE external_id = 'tst-c'`;
+    expect(orphan).toHaveLength(0);
+  });
+});

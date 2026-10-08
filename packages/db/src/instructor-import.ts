@@ -36,6 +36,8 @@ export interface InstructorImportResult {
   readonly unrated: number;
   /** Profiles queued for a human instead of being merged onto an instructor. */
   readonly queued: number;
+  /** Duplicate profiles merged onto an existing instructor, with their ratings. */
+  readonly merged: number;
 }
 
 export async function importUnirate(
@@ -112,9 +114,59 @@ export async function importUnirate(
   }
 
   let queued = 0;
+  let mergedProfiles = 0;
   for (const collision of capture.collisions) {
     const instructorId = idsByKey.get(collision.normalizedKey);
     if (instructorId === undefined) continue;
+
+    // Same folded name, same stated department: one person the site holds
+    // twice. The alias is confirmed and the profile keeps its own rating,
+    // because that rating is this person's. Both show, side by side, each
+    // with its own count and link; combining them would be the thing P3
+    // forbids.
+    for (const profile of collision.merged) {
+      await db
+        .insert(instructorAlias)
+        .values({
+          instructorId,
+          source,
+          externalId: profile.externalId,
+          rawName: profile.nameAr,
+          normalizedKey: profile.normalizedKey,
+          confidence: "1.0",
+          confirmed: true,
+        })
+        .onConflictDoUpdate({
+          target: [instructorAlias.source, instructorAlias.externalId],
+          set: { instructorId, rawName: profile.nameAr, confirmed: true },
+        });
+      await db
+        .delete(instructorRating)
+        .where(
+          and(
+            eq(instructorRating.instructorId, instructorId),
+            eq(instructorRating.source, source),
+            eq(instructorRating.externalId, profile.externalId),
+            eq(instructorRating.observedAt, observedAt),
+          ),
+        );
+      await db.insert(instructorRating).values({
+        instructorId,
+        source,
+        externalId: profile.externalId,
+        scorePercent: profile.scorePercent === null ? null : String(profile.scorePercent),
+        rawScore: profile.rawScore,
+        rawScale: "percent",
+        reviewCount: profile.reviewCount,
+        url: profile.profileUrl,
+        observedAt,
+      });
+      if (profile.scorePercent === null) unrated++;
+      else ratings++;
+      mergedProfiles++;
+      aliases++;
+    }
+
     for (const profile of collision.queued) {
       await db
         .insert(instructorAlias)
@@ -138,7 +190,7 @@ export async function importUnirate(
     }
   }
 
-  return { instructors: idsByKey.size, aliases, ratings, unrated, queued };
+  return { instructors: idsByKey.size, aliases, ratings, unrated, queued, merged: mergedProfiles };
 }
 
 /** The review queue: aliases a human has not confirmed. */

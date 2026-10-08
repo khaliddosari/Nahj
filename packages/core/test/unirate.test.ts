@@ -127,16 +127,25 @@ describe("two profiles that fold to one name", () => {
     expect(result.instructors[0]!.externalId).toBe("one");
   });
 
-  it("queues the second rather than merging it", () => {
+  it("records the collision whichever way it is decided", () => {
     expect(result.collisions).toHaveLength(1);
     expect(result.collisions[0]!.normalizedKey).toBe("احمد عبدالله الجميد");
-    expect(result.collisions[0]!.queued.map((d) => d.externalId)).toEqual(["two"]);
   });
 
-  it("does not carry the queued profile's rating, which may belong to someone else", () => {
-    // The whole risk: two different professors sharing a folded name would
-    // otherwise have one of their scores shown on the other's page.
-    expect(result.collisions[0]!.queued[0]).not.toHaveProperty("scorePercent");
+  it("merges it here, because both profiles state the same department", () => {
+    expect(result.collisions[0]!.merged.map((d) => d.externalId)).toEqual(["two"]);
+    expect(result.collisions[0]!.queued).toEqual([]);
+  });
+
+  it("queues it instead when the departments differ", () => {
+    // The risk the rule exists for: two different professors sharing a folded
+    // name would otherwise have one of their scores on the other's page.
+    const apart = capture([
+      doctor({ doctor_key: "one", name: "أحمد عبدالله الجميد", department: "النحو" }),
+      doctor({ doctor_key: "two", name: "احمد عبدالله الجميد", department: "الرياضيات" }),
+    ]);
+    expect(apart.collisions[0]!.merged).toEqual([]);
+    expect(apart.collisions[0]!.queued[0]).not.toHaveProperty("scorePercent");
   });
 });
 
@@ -155,5 +164,76 @@ describe("parseUnirateCapture refuses bad input", () => {
     const result = capture([]);
     expect(result.instructors).toEqual([]);
     expect(result.rejected).toEqual([]);
+  });
+});
+
+// Khalid asked for the duplicates that look like the same person to be
+// merged. "Look like" needs a rule rather than a judgement per row, or the
+// next capture has to be eyeballed again, so: two profiles whose names fold
+// to one key AND whose departments are identical are one person with a
+// duplicate profile. Anything else stays in the queue.
+//
+// Over the real capture that splits 8 collisions into 4 merged and 4 left,
+// and the ones it leaves are the ones that genuinely look like two people:
+// محمد أحمد ولد سيداتي appears in نظم المعلومات and in الرياضيات.
+describe("deciding which duplicates are one person", () => {
+  function twin(key: string, name: string, department: string) {
+    return { doctor_key: key, name, department, overall_rating: "70%", reviews_count: 5 };
+  }
+
+  it("merges two profiles in the same department", () => {
+    const result = capture([
+      twin("one", "أحمد عبدالله أحمد الجميد", "قسم النحو"),
+      twin("two", "احمد عبدالله احمد الجميد", "قسم النحو"),
+    ]);
+    expect(result.collisions[0]!.queued).toEqual([]);
+    expect(result.collisions[0]!.merged.map((p) => p.externalId)).toEqual(["two"]);
+  });
+
+  it("keeps the merged profile's own rating, because it is the same person's", () => {
+    const result = capture([
+      twin("one", "بدرية الحمود", "قسم القرآن"),
+      { ...twin("two", "بدريه الحمود", "قسم القرآن"), overall_rating: "63.5%", reviews_count: 10 },
+    ]);
+    const merged = result.collisions[0]!.merged[0]!;
+    expect(merged.scorePercent).toBe(63.5);
+    expect(merged.reviewCount).toBe(10);
+  });
+
+  it("does not merge two profiles in different departments", () => {
+    const result = capture([
+      twin("one", "محمد أحمد ولد سيداتي", "قسم نظم المعلومات"),
+      twin("two", "محمد احمد ولد سيداتي", "قسم الرياضيات"),
+    ]);
+    expect(result.collisions[0]!.merged).toEqual([]);
+    expect(result.collisions[0]!.queued.map((p) => p.externalId)).toEqual(["two"]);
+  });
+
+  it("carries no rating on a profile it did not merge", () => {
+    const result = capture([
+      twin("one", "حازم مدخلي", "الفقه المقارن"),
+      twin("two", "حازم مدخلي", "السياسة الشرعية"),
+    ]);
+    expect(result.collisions[0]!.queued[0]).not.toHaveProperty("scorePercent");
+  });
+
+  it("splits a three-way collision by department", () => {
+    const result = capture([
+      twin("one", "مريم النملة", "قسم اللغة الانجليزية"),
+      twin("two", "مريم النمله", "قسم اللغة الانجليزية"),
+      twin("three", "مريم النمله", "قسم إدارة الأعمال"),
+    ]);
+    expect(result.collisions[0]!.merged.map((p) => p.externalId)).toEqual(["two"]);
+    expect(result.collisions[0]!.queued.map((p) => p.externalId)).toEqual(["three"]);
+  });
+
+  it("will not merge on a department neither profile states", () => {
+    // Two blank departments are not evidence of anything.
+    const result = capture([
+      twin("one", "سارة العتيبي", ""),
+      twin("two", "ساره العتيبي", ""),
+    ]);
+    expect(result.collisions[0]!.merged).toEqual([]);
+    expect(result.collisions[0]!.queued.map((p) => p.externalId)).toEqual(["two"]);
   });
 });

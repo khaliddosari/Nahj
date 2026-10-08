@@ -550,9 +550,16 @@ export const rawSnapshotCurrent = pgView("raw_snapshot_current").as((qb) =>
   qb.selectDistinctOn([rawSnapshot.source, rawSnapshot.key]).from(rawSnapshot),
 );
 
+// 014. Keyed on external_id too, so "current" means the newest reading of
+// each profile. unirate holds two profiles for four people, and the old key
+// hid one of them arbitrarily.
 export const instructorRatingCurrent = pgView("instructor_rating_current").as((qb) =>
   qb
-    .selectDistinctOn([instructorRating.instructorId, instructorRating.source])
+    .selectDistinctOn([
+      instructorRating.instructorId,
+      instructorRating.source,
+      instructorRating.externalId,
+    ])
     .from(instructorRating),
 );
 

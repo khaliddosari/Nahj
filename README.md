@@ -38,7 +38,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 321 tests, no database, no network
+pnpm test                       # 328 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -130,11 +130,13 @@ Indel ratio in `packages/core`, which stays pure.) Similarity alone happily matc
 professor on a course page is worse than no professor. Below the threshold the alias is
 created but flagged for human review, and a confirmed match survives the next scrape.
 
-Identical keys get the same care. The unirate capture contains eight names that fold to a key
-another profile already holds, and two profiles with one folded name may be one person with a
-duplicate or two people who happen to share a name. The second is queued as an unconfirmed
-alias and brings no rating with it, so neither reading is asserted and no score can land on
-the wrong page.
+Identical keys get the same care, and the department decides. Two profiles whose names fold to
+one key **and** whose stated departments are identical are one person the site holds twice:
+the alias is confirmed and each profile keeps its own rating, shown side by side. Anything else
+is queued with no rating at all, because two people who share a name is the failure this guards
+against. Over the real capture that is four merged and five left for a human, and the ones left
+are the ones that look like two people: محمد أحمد ولد سيداتي appears in نظم المعلومات and in
+الرياضيات.
 
 ### Ratings are never blended
 

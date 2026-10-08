@@ -264,7 +264,9 @@ in the row, not in a log.
 instructor_rating (instructor_id, source, score, raw_score, raw_scale, review_count, url, observed_at)
 ```
 
-Append-only, one row per observation. The "current" view is `DISTINCT ON (instructor_id, source)`.
+Append-only, one row per observation. The "current" view is
+`DISTINCT ON (instructor_id, source, external_id)`: a source can hold more than one profile
+for one person, and keying on the source alone hid one of them arbitrarily. Migration 014.
 There is deliberately no `overall_score` column. P3.
 
 ### 7.4 `course_profile` is the moat

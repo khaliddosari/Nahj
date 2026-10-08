@@ -53,12 +53,33 @@ export interface UnirateRejection {
   readonly reason: string;
 }
 
-/** A profile whose folded name another profile already holds. */
+export interface UnirateDuplicate {
+  readonly externalId: string;
+  readonly nameAr: string;
+  readonly department: string | null;
+}
+
+/**
+ * Profiles whose folded name another profile already holds, split by whether
+ * they are the same person.
+ *
+ * The rule is the department, and it is a rule rather than a judgement per
+ * row so the next capture does not have to be read by eye again. Two
+ * profiles with one folded name in the same stated department are one person
+ * the site holds twice, and `merged` carries each with its own rating,
+ * because that rating is that person's. Everything else stays in `queued`
+ * with no rating at all: two people who share a name is the failure PLAN 4.11
+ * is about, and a score on the wrong professor's page is worse than a missing
+ * one. A department neither profile states is not evidence and does not
+ * merge.
+ */
 export interface UnirateCollision {
   readonly normalizedKey: string;
   readonly keptExternalId: string;
-  /** Deliberately without a score: it may belong to the other person. */
-  readonly queued: readonly { externalId: string; nameAr: string; department: string | null }[];
+  /** The same person, with the rating that profile published. */
+  readonly merged: readonly UnirateInstructor[];
+  /** Possibly a different person. Deliberately without a score. */
+  readonly queued: readonly UnirateDuplicate[];
 }
 
 export interface UnirateCapture {
@@ -127,7 +148,8 @@ export function parseUnirateCapture(payload: unknown): UnirateCapture {
   const instructors: UnirateInstructor[] = [];
   const rejected: UnirateRejection[] = [];
   const byKey = new Map<string, UnirateInstructor>();
-  const collisions = new Map<string, UnirateCollision["queued"][number][]>();
+  const merged = new Map<string, UnirateInstructor[]>();
+  const queued = new Map<string, UnirateDuplicate[]>();
 
   for (const entry of doctors as RawDoctor[]) {
     const externalId = text(entry.doctor_key);
@@ -151,15 +173,6 @@ export function parseUnirateCapture(payload: unknown): UnirateCapture {
       continue;
     }
 
-    const existing = byKey.get(normalizedKey);
-    if (existing) {
-      collisions.set(normalizedKey, [
-        ...(collisions.get(normalizedKey) ?? []),
-        { externalId, nameAr: name, department: department || null },
-      ]);
-      continue;
-    }
-
     const rawScore = text(entry.overall_rating);
     const reviewCount = count(entry.reviews_count);
     const instructor: UnirateInstructor = {
@@ -173,6 +186,21 @@ export function parseUnirateCapture(payload: unknown): UnirateCapture {
       rawScore,
       reviewCount,
     };
+    const existing = byKey.get(normalizedKey);
+    if (existing) {
+      const sameDepartment =
+        existing.department !== null && existing.department === instructor.department;
+      if (sameDepartment) {
+        merged.set(normalizedKey, [...(merged.get(normalizedKey) ?? []), instructor]);
+      } else {
+        queued.set(normalizedKey, [
+          ...(queued.get(normalizedKey) ?? []),
+          { externalId, nameAr: name, department: department || null },
+        ]);
+      }
+      continue;
+    }
+
     instructors.push(instructor);
     byKey.set(normalizedKey, instructor);
   }
@@ -184,10 +212,11 @@ export function parseUnirateCapture(payload: unknown): UnirateCapture {
       : null,
     instructors,
     rejected,
-    collisions: [...collisions.entries()].map(([normalizedKey, queued]) => ({
+    collisions: [...new Set([...merged.keys(), ...queued.keys()])].map((normalizedKey) => ({
       normalizedKey,
       keptExternalId: byKey.get(normalizedKey)!.externalId,
-      queued,
+      merged: merged.get(normalizedKey) ?? [],
+      queued: queued.get(normalizedKey) ?? [],
     })),
   };
 }
