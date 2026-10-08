@@ -1,0 +1,169 @@
+/**
+ * Writing a prerequisite graph into a catalog.
+ *
+ * Prerequisites hang off a catalog, not off a course, because that is the
+ * whole premise: a 1444 student and a 1447 student take the same course under
+ * different rules. So this replaces the rules for one catalog and touches no
+ * other.
+ *
+ * Replace rather than append. There is no unique index on
+ * `prerequisite_group` and there should not be: a course can legitimately
+ * have several groups. Re-importing therefore deletes the catalog's existing
+ * groups for the courses being written and inserts the new ones, which makes
+ * a second run of the same sheet a no-op and a corrected sheet actually
+ * correct rather than additive.
+ *
+ * A requirement naming a course the catalog does not contain is not written
+ * as an option, because `prerequisite_option.requires_course_id` is a foreign
+ * key and there is nothing to point at. The group is still written, carrying
+ * `needs_review` and a note naming the missing code, so the requirement is
+ * visible rather than silently absent. Dropping it would turn "you need
+ * CS 1110 and we cannot find it" into "you need nothing".
+ */
+import type { PrerequisiteGroupDraft } from "@nahj/core";
+import { and, eq, inArray, sql } from "drizzle-orm";
+
+import type { Database } from "./client.js";
+import type { SourceKindValue } from "./raw-layer.js";
+import { catalog, course, prerequisiteGroup, prerequisiteOption, program } from "./schema.js";
+
+export interface PrerequisiteImportResult {
+  readonly groups: number;
+  readonly options: number;
+  readonly needsReview: number;
+  /** Requirements naming a course this catalog does not hold. */
+  readonly unresolved: readonly string[];
+  /** Courses in the draft that this catalog does not hold. */
+  readonly skipped: readonly string[];
+}
+
+export async function importPrerequisites(
+  db: Database,
+  catalogId: number,
+  groups: readonly PrerequisiteGroupDraft[],
+  derivedFrom: SourceKindValue,
+): Promise<PrerequisiteImportResult> {
+  const codes = new Set<string>();
+  for (const group of groups) {
+    codes.add(group.courseCode);
+    for (const option of group.options) codes.add(option.requiresCourseCode);
+  }
+  if (codes.size === 0) {
+    return { groups: 0, options: 0, needsReview: 0, unresolved: [], skipped: [] };
+  }
+
+  const rows = await db
+    .select({ id: course.id, code: course.code })
+    .from(course)
+    .where(inArray(course.code, [...codes]));
+  const idByCode = new Map(rows.map((row) => [row.code, row.id]));
+
+  const skipped = new Set<string>();
+  const unresolved = new Set<string>();
+  const writable = groups.filter((group) => {
+    if (idByCode.has(group.courseCode)) return true;
+    skipped.add(group.courseCode);
+    return false;
+  });
+
+  // Clear what this catalog already holds for these courses, so a re-import
+  // replaces rather than accumulates. Options cascade with their group.
+  const courseIds = [...new Set(writable.map((group) => idByCode.get(group.courseCode)!))];
+  if (courseIds.length > 0) {
+    await db
+      .delete(prerequisiteGroup)
+      .where(
+        and(
+          eq(prerequisiteGroup.catalogId, catalogId),
+          inArray(prerequisiteGroup.courseId, courseIds),
+        ),
+      );
+  }
+
+  let optionCount = 0;
+  let reviewCount = 0;
+  for (const group of writable) {
+    const missing = group.options
+      .map((option) => option.requiresCourseCode)
+      .filter((code) => !idByCode.has(code));
+    for (const code of missing) unresolved.add(code);
+
+    const note = missing.length
+      ? [group.noteAr, `${missing.join(", ")} is not a course in this catalog`]
+          .filter(Boolean)
+          .join("; ")
+      : group.noteAr;
+    const needsReview = group.needsReview || missing.length > 0;
+    if (needsReview) reviewCount++;
+
+    const [inserted] = await db
+      .insert(prerequisiteGroup)
+      .values({
+        catalogId,
+        courseId: idByCode.get(group.courseCode)!,
+        kind: group.kind,
+        minCompletedCredits:
+          group.minCompletedCredits === null ? null : String(group.minCompletedCredits),
+        minLevel: group.minLevel,
+        noteAr: note,
+        derivedFrom,
+        // The parser read this outright rather than inferring it, and a
+        // group carrying an unresolvable code is flagged rather than
+        // discounted: confidence is about the reading, not the data.
+        confidence: "1.0",
+        needsReview,
+      })
+      .returning({ id: prerequisiteGroup.id });
+
+    const options = group.options
+      .map((option) => idByCode.get(option.requiresCourseCode))
+      .filter((id): id is number => id !== undefined);
+    if (options.length > 0) {
+      await db.insert(prerequisiteOption).values(
+        options.map((requiresCourseId, index) => ({
+          groupId: inserted!.id,
+          requiresCourseId,
+          minGrade: group.options[index]?.minGrade ?? null,
+        })),
+      );
+      optionCount += options.length;
+    }
+  }
+
+  return {
+    groups: writable.length,
+    options: optionCount,
+    needsReview: reviewCount,
+    unresolved: [...unresolved],
+    skipped: [...skipped],
+  };
+}
+
+/** How many groups a catalog holds, and how many of them want a human. */
+export async function prerequisiteCounts(
+  db: Database,
+  catalogId: number,
+): Promise<{ groups: number; needsReview: number }> {
+  const rows = await db
+    .select({
+      groups: sql<number>`count(*)::int`,
+      needsReview: sql<number>`count(*) FILTER (WHERE ${prerequisiteGroup.needsReview})::int`,
+    })
+    .from(prerequisiteGroup)
+    .where(eq(prerequisiteGroup.catalogId, catalogId));
+  return { groups: rows[0]?.groups ?? 0, needsReview: rows[0]?.needsReview ?? 0 };
+}
+
+/** The catalog a programme and cohort name, or null if it has not been imported. */
+export async function findCatalog(
+  db: Database,
+  programCode: string,
+  admissionYear: number,
+): Promise<number | null> {
+  const rows = await db
+    .select({ id: catalog.id })
+    .from(catalog)
+    .innerJoin(program, eq(program.id, catalog.programId))
+    .where(and(eq(program.code, programCode), eq(catalog.admissionYear, admissionYear)));
+  return rows[0]?.id ?? null;
+}

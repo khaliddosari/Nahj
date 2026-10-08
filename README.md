@@ -7,9 +7,9 @@ Unofficial, non-commercial, volunteer. Not affiliated with the university.
 
 **Stage: S1, partly, and the first of S2.** The official plan report and the unirate
 capture are parsed, checked and imported: six catalogs, 165 courses, 31 elective pools,
-714 instructors. `/programmes`, `/courses` and `/instructors` render them. Nothing is deployed, the scrapers that need
-live endpoints are not written, and **no cohort has prerequisites yet**, so the site can be
-opened but cannot yet answer the question it exists for. It says so on the page.
+714 instructors, and the 1447 CS prerequisite graph. `/programmes`, `/courses` and
+`/instructors` render them. Nothing is deployed and the scrapers that need live endpoints are
+not written, so this is not yet a thing to send a student.
 
 ---
 
@@ -38,7 +38,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 298 tests, no database, no network
+pnpm test                       # 321 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 

@@ -63,6 +63,11 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
   the university pools may be out of scope. The equivalent sets for IS and IT are in the same
   document and parse the same way.
 - [ ] **Confirm which admission cohorts are live.** As of Aug 2026 (≈ Safar 1448) that is likely 1444–1447 enrolled with 1448 incoming - **verify, do not assume.** The cohort list determines how many catalogs you build.
+
+  **Answered for 1448:** there is no separate 1448 plan. Khalid confirms the department applies
+  the newest published plan to the incoming cohort, which today is 1447. So a 1448 student reads
+  the 1447 catalog, and Nahj must not create an empty 1448 catalog and show them nothing. The
+  older cohorts are still unconfirmed.
 - [ ] **Confirm the four CCIS department SharePoint page URLs still resolve.** v1 hardcoded paths like `/AcademicDepts/Pages/kesm Olom alhaseb.aspx`. SharePoint page paths are edited by hand and move.
 - [ ] **Collect 3–5 real transcripts** (yours + friends', with permission) as parser fixtures. Redact names and IDs before they touch the repo. Needed for S6, useful earlier for understanding grade formats.
 - [ ] **Recruit the curators.** You need ≥ 3 students per elective who have taken it. Start asking *now*, in parallel with S0. This is the long-lead item and §6 argues it is the real project.
@@ -468,8 +473,13 @@ messy PDFs and Word documents.
 `confidence`, land in the human review queue, and any conflict is *shown to the student* rather
 than resolved silently. `prerequisite_group.derived_from` exists precisely for this.
 
-**Open, and it undercuts the base.** The Banner plan report for 1447 carries no prerequisite
-column anywhere in its 12 pages, checked across all six programmes. So "the plan" in option A
+**Resolved for 1447 CS, and it was a third document.** The Banner plan report carries no
+prerequisite column anywhere in its 12 pages, checked across all six programmes, but the
+**two-semester schedule sheet** does, and it is clean: 53 courses, 69 requirements, every one
+naming a course the sheet itself lists, nothing needing review. `nahj schedule read` parses it.
+It covers بكا-عال حاسب only, so the other five programmes are still without.
+
+The original problem, restated. So "the plan" in option A
 has to mean the SharePoint page rather than the official Banner export, and nobody has
 verified that the SharePoint page carries prerequisites either. The only prerequisite source
 in hand is the ABET course syllabi, which describe the 1445 and transit plans, not 1447.

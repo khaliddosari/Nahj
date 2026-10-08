@@ -48,3 +48,9 @@ export {
   type CourseRow,
   type CourseSearchOptions,
 } from "./course-queries.js";
+export {
+  findCatalog,
+  importPrerequisites,
+  prerequisiteCounts,
+  type PrerequisiteImportResult,
+} from "./prerequisite-import.js";

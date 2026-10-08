@@ -51,8 +51,12 @@ export default function PolicyPage() {
         </Panel>
 
         <Panel title="طلب إزالة صفحة" caption="لمن يخصّه الأمر">
+          {/* No contact address is published here. Khalid's decision, and the
+              page states the policy without it rather than promising a channel
+              that does not exist. PLAN 4.19. */}
           <p className="text-sm">
-            إن كنت مدرّساً وتريد إزالة صفحتك من نهج، تُزال دون نقاش ودون طلب سبب.
+            إن كنت مدرّساً وتريد إزالة صفحتك من نهج، تُزال دون نقاش ودون طلب سبب. هذه سياسة
+            معلنة مسبقاً لا قراراً يُتخذ عند كل طلب.
           </p>
           <ul className="flex list-disc flex-col gap-2 ps-5 text-sm">
             <li>
@@ -67,11 +71,6 @@ export default function PolicyPage() {
               الطلب لا يحتاج إثباتاً معقّداً ولا يُحال إلى الجامعة.
             </li>
           </ul>
-          {/* Deliberately not filled in here. Inventing a contact address for
-              Khalid would publish a channel he has not agreed to. PLAN 4.19. */}
-          <p className="rounded-xl bg-muted/60 px-4 py-3 text-sm text-muted-foreground">
-            وسيلة التواصل لم تُضَف بعد. تُكتب هنا قبل نشر الموقع للطلاب.
-          </p>
         </Panel>
       </div>
     </main>

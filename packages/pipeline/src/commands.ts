@@ -11,6 +11,8 @@
 
 import { planImport } from "./plan-import.js";
 import { planRead } from "./plan-read.js";
+import { scheduleImport } from "./schedule-import.js";
+import { scheduleRead } from "./schedule-read.js";
 import { syllabusRead } from "./syllabus-read.js";
 import { unirateImport } from "./unirate-import.js";
 
@@ -36,6 +38,20 @@ export const COMMANDS: readonly Command[] = [
     summary: "Import a plan capture that reconciles. Cohort is given and checked against the page.",
     stage: "S1",
     run: planImport,
+  },
+  {
+    name: "schedule read",
+    args: "<file.xlsx> [--sheet <name>] [--verbose]",
+    summary: "Parse a two-semester schedule sheet. The only prerequisite source for 1447.",
+    stage: "S1",
+    run: scheduleRead,
+  },
+  {
+    name: "schedule import",
+    args: "<file.xlsx> --program <code> --cohort <year> [--sheet <name>] [--dry-run]",
+    summary: "Import a schedule sheet's prerequisites into a catalog that already exists.",
+    stage: "S1",
+    run: scheduleImport,
   },
   {
     name: "syllabus read",

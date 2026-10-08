@@ -405,3 +405,39 @@ describe("the non-CCIS subjects the 1447 plan lists", () => {
     expect(canonicalSubject("احص")).toBe("STAT");
   });
 });
+
+// The 1447 two-semester sheet writes every subject in Latin and prints the
+// Arabic course name beside it, which is what lets each pairing be checked
+// rather than guessed: match the two documents on the Arabic title, and the
+// course numbers either agree or they do not. Over the 53 courses in that
+// sheet they agree every time, 41 of them matching on title as well.
+describe("the Latin subjects the 1447 schedule sheet uses", () => {
+  it("maps MAT to the same subject as ريض", () => {
+    // MAT 1112, 1113 and 1227 line up with ريض١١١٢, ريض١١١٣ and ريض١٢٢٧.
+    // The ABET syllabi spell the same subject MATH, which already mapped.
+    expect(canonicalSubject("MAT")).toBe(canonicalSubject("ريض"));
+    expect(courseCode("MAT", "1227")).toBe("MATH1227");
+  });
+
+  it("maps the university-requirement subjects it prints in Latin", () => {
+    // Each matched on an identical Arabic title and an identical number:
+    // QUR 1001 القرآن الكريم, COM 1001 مهارات الاتصال, ARB 1001 المهارات اللغوية.
+    expect(canonicalSubject("QUR")).toBe(canonicalSubject("قرا"));
+    expect(canonicalSubject("COM")).toBe(canonicalSubject("ذاع"));
+    expect(canonicalSubject("ARB")).toBe(canonicalSubject("نحو"));
+    expect(courseCode("QUR", "1001")).toBe("قرا1001");
+  });
+
+  it("keeps ENG where it already was, since نجل already maps there", () => {
+    expect(courseCode("ENG", "1001")).toBe("ENG1001");
+    expect(canonicalSubject("نجل")).toBe("ENG");
+  });
+
+  it("still refuses a Latin prefix that means nothing here", () => {
+    // Three letters and unknown is passed through as itself, which is the
+    // documented behaviour for Latin; it is an Arabic prefix that gets
+    // rejected. This guards the distinction rather than the value.
+    expect(canonicalSubject("ZZZ")).toBe("ZZZ");
+    expect(canonicalSubject("سلا")).toBe(null);
+  });
+});

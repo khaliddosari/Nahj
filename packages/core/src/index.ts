@@ -2,6 +2,7 @@ export * from "./eligibility.js";
 export * from "./arabic.js";
 export * from "./prereq.js";
 export * from "./prerequisites.js";
+export * from "./schedule.js";
 export * from "./subjects.js";
 export * from "./catalog.js";
 export * from "./geometry.js";

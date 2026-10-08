@@ -46,6 +46,21 @@ const SUBJECT_ALIASES: Record<string, string> = {
   // for those same two courses. Two independent documents, same numbers.
   sta: "STAT",
   phy: "PHYS",
+
+  // The 1447 two-semester schedule sheet writes every subject in Latin and
+  // prints the Arabic course name beside it, so each of these was checked
+  // rather than guessed: match that sheet to the plan report on the Arabic
+  // title, and the course numbers either agree or they do not. Across its 53
+  // courses they agree every time.
+  //
+  // MAT is the same subject the ABET syllabi spell MATH, confirmed on three
+  // numbers (1112, 1113, 1227) against ريض. The three university-requirement
+  // subjects matched on an identical Arabic title and an identical number:
+  // QUR 1001 القرآن الكريم, COM 1001 مهارات الاتصال, ARB 1001 المهارات اللغوية.
+  mat: "MATH",
+  qur: "قرا",
+  com: "ذاع",
+  arb: "نحو",
 };
 
 // Every non-CCIS subject the 1447 report prints, with the number of codes

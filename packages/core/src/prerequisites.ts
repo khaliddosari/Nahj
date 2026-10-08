@@ -20,6 +20,7 @@
  */
 
 import { type PrereqGroup, parsePrerequisites } from "./prereq.js";
+import { type ScheduleCourse } from "./schedule.js";
 import { type SyllabusCourse } from "./syllabus.js";
 
 /** Mirrors the `prereq_kind` enum in migration 003. */
@@ -55,7 +56,7 @@ function toOptions(group: PrereqGroup): PrerequisiteOptionDraft[] {
 }
 
 function groupsFor(
-  course: SyllabusCourse,
+  course: { code: string | null; rawCode: string },
   kind: PrerequisiteKind,
   parsed: ReturnType<typeof parsePrerequisites>,
   dangling: readonly string[],
@@ -129,6 +130,50 @@ export function normaliseSyllabus(courses: readonly SyllabusCourse[]): Prerequis
         ),
       );
     }
+  }
+
+  return { groups, warnings };
+}
+
+/**
+ * The schedule sheet reaching the same tables.
+ *
+ * Its dangling list is per sheet rather than per course, because the sheet is
+ * one document and a requirement either names a row in it or does not. The
+ * 1447 sheet has none: 69 requirements, every one resolving.
+ */
+export function normaliseSchedule(
+  courses: readonly ScheduleCourse[],
+  dangling: readonly string[] = [],
+): PrerequisiteDraft {
+  const groups: PrerequisiteGroupDraft[] = [];
+  const warnings: string[] = [];
+
+  for (const course of courses) {
+    if (!course.code) {
+      warnings.push(`skipped '${course.rawCode}', which is not a resolvable course code`);
+      continue;
+    }
+    if (course.prerequisites === null) {
+      groups.push({
+        courseCode: course.code,
+        kind: "prerequisite",
+        minCompletedCredits: null,
+        minLevel: null,
+        noteAr: UNRECORDED_NOTE,
+        needsReview: true,
+        options: [],
+      });
+      continue;
+    }
+    groups.push(
+      ...groupsFor(
+        { code: course.code, rawCode: course.rawCode },
+        "prerequisite",
+        course.prerequisites,
+        dangling,
+      ),
+    );
   }
 
   return { groups, warnings };

@@ -16,6 +16,11 @@ coverage/
 imamu_doctors_full.json
 scrape_imamu.py
 unirate_data/
+# The schedule sheet, same reasoning: a dated capture the next one supersedes,
+# and the database is where it belongs via `nahj schedule import`. Every other
+# source document already lives outside the repo too.
+1447.xlsx
+*.xlsx
 
 # Banner session state. Contains an authenticated cookie jar.
 # This must never reach the repository.

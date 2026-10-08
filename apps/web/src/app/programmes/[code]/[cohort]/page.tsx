@@ -1,4 +1,10 @@
-import { catalogByProgramme, electivePools, requiredCourses, sourceFreshness } from "@nahj/db";
+import {
+  catalogByProgramme,
+  electivePools,
+  prerequisiteCounts,
+  requiredCourses,
+  sourceFreshness,
+} from "@nahj/db";
 import { notFound } from "next/navigation";
 
 import { Empty, Panel, Pill } from "@/components/panel";
@@ -51,10 +57,11 @@ export default async function CatalogPage({
   const programme = await catalogByProgramme(handle, programCode, admissionYear);
   if (!programme) notFound();
 
-  const [courses, pools, sources] = await Promise.all([
+  const [courses, pools, sources, prerequisites] = await Promise.all([
     requiredCourses(handle, programme.catalogId),
     electivePools(handle, programme.catalogId),
     sourceFreshness(handle),
+    prerequisiteCounts(handle, programme.catalogId),
   ]);
 
   const byLevel = new Map<number | null, typeof courses>();
@@ -139,15 +146,28 @@ export default async function CatalogPage({
         </Panel>
 
         <Panel title="المتطلبات السابقة" caption="ما الذي يجب اجتيازه قبل كل مقرر">
-          {/* P1 and P6 together. The 1447 plan report carries no prerequisite
-              column at all, so there is nothing to show, and showing nothing is
-              the only honest option: an empty prerequisite list would read as
-              "no prerequisites", which is what sends a student to a
-              registration that rejects them. */}
-          <Empty>
-            لم تُسجَّل المتطلبات السابقة لهذه الدفعة بعد. تقرير الخطة لا يتضمّنها، فلا يعرض نهج
-            هنا شيئاً حتى يصل مصدر موثوق. راجع القسم قبل التسجيل.
-          </Empty>
+          {/* P1 and P6 together, and driven by the data rather than asserted.
+              Zero groups means nobody has recorded any, which is not the claim
+              "these courses have no prerequisites": only one of those is safe
+              in front of someone about to register. */}
+          {prerequisites.groups === 0 ? (
+            <Empty>
+              لم تُسجَّل المتطلبات السابقة لهذه الدفعة بعد. هذا لا يعني أن المقررات بلا متطلبات،
+              بل أن نهج لا يعرفها. راجع القسم قبل التسجيل.
+            </Empty>
+          ) : (
+            <Empty>
+              مسجّلة:{" "}
+              <span dir="ltr" className="font-mono tabular-nums">
+                {prerequisites.groups}
+              </span>{" "}
+              قاعدة، منها{" "}
+              <span dir="ltr" className="font-mono tabular-nums">
+                {prerequisites.needsReview}
+              </span>{" "}
+              بحاجة إلى مراجعة. عرضها مقرراً مقرراً لم يُبنَ بعد.
+            </Empty>
+          )}
         </Panel>
       </div>
 

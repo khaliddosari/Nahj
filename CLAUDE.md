@@ -108,7 +108,8 @@ course has no prerequisites, and renders as a confident "eligible". `evaluate(nu
 nobody has loaded prerequisites for this catalog, and renders as "uncertain" however much the
 student has completed. They are separate values rather than a flag so the type system makes a
 caller choose. This is live rather than theoretical: the 1447 plan carries no prerequisite
-column at all, so every course imported from it is `null` until a real source turns up.
+column at all. The two-semester schedule sheet does, and `nahj schedule import` is how it gets
+in; anything that sheet does not cover stays `null`.
 
 The database cannot hold that distinction, because both are no rows. So `normaliseSyllabus`
 writes an unknown as a `prerequisite_group` carrying no options, no credit threshold and no
@@ -187,9 +188,10 @@ apps/web/              Next.js 15 App Router. RTL, Arabic-first, mobile-first.
                        Tailwind v4 with the navy glass theme. Provenance and
                        freshness are shared components used on every page.
 packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
-                       PDF geometry, plan-table and syllabus reconstruction,
-                       catalog and prerequisite normalisation, prerequisite
-                       parsing, eligibility, Arabic name folding, scoring.
+                       PDF geometry, plan-table, syllabus and schedule-sheet
+                       reconstruction, catalog and prerequisite normalisation,
+                       prerequisite parsing, eligibility, Arabic name folding,
+                       scoring.
                        This is where correctness lives, and it carries the
                        tests to match.
 packages/db/           Drizzle schema, migrations, typed queries, the catalog
@@ -232,8 +234,13 @@ pnpm nahj help                           # the command table, generated from it
 #                                        it against the totals the report states
 #                                        about itself. Touches no database.
 #   nahj syllabus read <file.pdf> [--verbose]   built: parses an ABET syllabus
-#                                        capture, the only prerequisite source
-#                                        we hold
+#                                        capture, which covers 1445 and transit
+#   nahj schedule read <file.xlsx> [--sheet <name>] [--verbose]
+#                                        built: the two-semester schedule sheet,
+#                                        the only prerequisite source for 1447
+#   nahj schedule import <file.xlsx> --program <code> --cohort <year>
+#                                        built: writes that graph into a catalog
+#                                        that already exists
 #   nahj plan import <file.pdf> --cohort 1447 [--program <code>] [--dry-run]
 #                                        built: cohort is given AND checked against
 #                                        the page, and a capture whose blocks do not
@@ -319,6 +326,12 @@ which fails safe and is still useless.
 **Ask before assuming a fact about the university.** Which cohorts are enrolled, whether a
 course is still offered, which page holds the current plan - these change and are not
 guessable. When in doubt, flag it for Khalid rather than picking a plausible value.
+
+Two of those are now answered. **1448 has no plan of its own:** the department applies the
+newest published plan to the incoming cohort, which today is 1447, so a 1448 student reads the
+1447 catalog and nothing should create an empty 1448 one. And **the 1447 prerequisites are in
+the two-semester schedule sheet**, not in the plan report, which has no prerequisite column at
+all. `nahj schedule read` and `nahj schedule import` are what read it.
 
 ---
 

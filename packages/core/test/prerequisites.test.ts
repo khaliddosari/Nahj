@@ -4,7 +4,7 @@
 // absent rule set reads as no prerequisites and a course with no
 // prerequisites is one every student is eligible for.
 import { describe, expect, it } from "vitest";
-import { normaliseSyllabus } from "../src/prerequisites.js";
+import { normaliseSchedule, normaliseSyllabus } from "../src/prerequisites.js";
 import { type SyllabusCourse } from "../src/syllabus.js";
 import { parsePrerequisites } from "../src/prereq.js";
 
@@ -156,5 +156,66 @@ describe("normaliseSyllabus", () => {
 
   it("tolerates an empty document", () => {
     expect(normaliseSyllabus([])).toEqual({ groups: [], warnings: [] });
+  });
+});
+
+// The schedule sheet is the 1447 prerequisite source, and it reaches the
+// database through the same groups-and-options shape the syllabi do. What it
+// must not lose on the way is the distinction P1 turns on: a blank cell under
+// a Prerequisites column is the source saying "none", and a course with no
+// such column at all is "nobody told us".
+describe("normaliseSchedule", () => {
+  function scheduleCourse(code: string, prereq: string | null) {
+    return {
+      section: "Semester One",
+      rawCode: code,
+      code,
+      titleEn: "",
+      titleAr: "",
+      credits: 3,
+      prerequisites: prereq === null ? null : parsePrerequisites(prereq),
+    };
+  }
+
+  it("makes one group per ANDed requirement", () => {
+    const draft = normaliseSchedule([scheduleCourse("CS1360", "CS 1312, STA 1011, MAT 1227")]);
+    expect(draft.groups.map((g) => g.options.map((o) => o.requiresCourseCode))).toEqual([
+      ["CS1312"],
+      ["STAT1011"],
+      ["MATH1227"],
+    ]);
+    expect(draft.groups.every((g) => g.courseCode === "CS1360")).toBe(true);
+  });
+
+  it("writes nothing for a course the sheet says has no prerequisites", () => {
+    expect(normaliseSchedule([scheduleCourse("CS1111", "")]).groups).toEqual([]);
+  });
+
+  it("writes an unsatisfiable review group when the column was absent", () => {
+    const [group] = normaliseSchedule([scheduleCourse("CS1111", null)]).groups;
+    expect(group!.needsReview).toBe(true);
+    expect(group!.options).toEqual([]);
+    expect(group!.minCompletedCredits).toBe(null);
+  });
+
+  it("flags a group whose requirement names a course the sheet never listed", () => {
+    const draft = normaliseSchedule([scheduleCourse("CS1140", "CS 1110")], ["CS1110"]);
+    expect(draft.groups[0]!.needsReview).toBe(true);
+    expect(draft.groups[0]!.noteAr).toMatch(/CS1110/);
+    // Recorded as stated, never corrected to the course it probably meant.
+    expect(draft.groups[0]!.options.map((o) => o.requiresCourseCode)).toEqual(["CS1110"]);
+  });
+
+  it("does not flag a group whose requirements all resolve", () => {
+    const draft = normaliseSchedule([scheduleCourse("CS1140", "CS 1111")], []);
+    expect(draft.groups[0]!.needsReview).toBe(false);
+  });
+
+  it("skips a course with no resolvable code and says so", () => {
+    const draft = normaliseSchedule([
+      { ...scheduleCourse("x", ""), code: null, rawCode: "CS 14xx" },
+    ]);
+    expect(draft.groups).toEqual([]);
+    expect(draft.warnings.join(" ")).toContain("CS 14xx");
   });
 });
