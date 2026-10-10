@@ -83,7 +83,7 @@ export function RatingCard({
                   </span>{" "}
                 </>
               ) : null}
-              {countedNoun(rating.reviewCount ?? 0, REVIEW)}
+              {countedNoun(rating.reviewCount ?? 0, REVIEW, "oblique")}
             </span>
           </p>
           <Bar percent={rating.scorePercent!} />

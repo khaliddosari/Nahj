@@ -22,7 +22,7 @@ export interface InstructorRatingRow {
   readonly source: string;
   /**
    * Which profile on that source. A person can have more than one: unirate
-   * holds two pages for four of them, and each page has its own score.
+   * holds several pages for eight of them, and each page has its own score.
    */
   readonly externalId: string | null;
   /** Null means nobody has rated them. Never render this as zero. */

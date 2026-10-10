@@ -578,10 +578,17 @@ departments both match are one person**, merged automatically, each keeping its 
 Anything less than that stays queued with no rating.
 
 A rule rather than a judgement per row, so the next capture does not have to be read by eye
-again. Over the current one it merges 4 and leaves 5, and the five it leaves are the ones that
-look like two people: محمد أحمد ولد سيداتي in نظم المعلومات and in الرياضيات, and مريم النملة
-whose two English-department profiles differ from a third in إدارة الأعمال. A department neither
-profile states is not evidence and does not merge.
+again. Over the current one it merges 4 and leaves 5, the ones it cannot settle: محمد أحمد ولد
+سيداتي in نظم المعلومات and in الرياضيات, and مريم النملة whose two English-department profiles
+differ from a third in إدارة الأعمال, among them. A department neither profile states is not
+evidence and does not merge.
+
+**Ruled 2026-10-11: all five are one person.** Each ruling is a line in `UNIRATE_SAME_PERSON`,
+keyed on unirate's doctor keys and applied by the parser on every import. That is how "a human
+decision must survive the next scrape" is met: a flag in one database would not reach a fresh
+import into Neon, and a ruling tied to capture order would break the first time unirate listed
+profiles differently. Rulings and the department rule join profiles transitively, so one ruling
+on مريم النملة's English profile carries the other English profile with it.
 
 ---
 

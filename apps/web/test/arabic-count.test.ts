@@ -1,7 +1,7 @@
 // Arabic counted nouns change form at 3, at 11 and at 100, which no template
 // string does on its own. "10 تقييماً" is wrong; "10 تقييمات" is right.
 import { describe, expect, it } from "vitest";
-import { countedNoun, REVIEW, RULE, showsNumeral } from "../src/lib/arabic-count.js";
+import { COURSE, countedNoun, REVIEW, RULE, showsNumeral } from "../src/lib/arabic-count.js";
 
 describe("countedNoun", () => {
   const cases: [number, string][] = [
@@ -31,6 +31,28 @@ describe("a feminine noun with a broken plural", () => {
     expect(countedNoun(5, RULE)).toBe("قواعد");
     expect(countedNoun(69, RULE)).toBe("قاعدة");
     expect(RULE.one).toBe("قاعدة واحدة");
+  });
+});
+
+// The dual is the one form whose spelling changes with case, and these
+// sentences use both: "قبله مقرران" is nominative, while "على تقييمين" and
+// "من أصل مقررين" follow a preposition. "على تقييمان" shipped on a card with
+// exactly two reviews before this existed.
+describe("the dual after a preposition", () => {
+  it("takes the oblique form when asked", () => {
+    expect(countedNoun(2, REVIEW, "oblique")).toBe("تقييمين");
+    expect(countedNoun(2, COURSE, "oblique")).toBe("مقررين");
+    expect(countedNoun(2, RULE, "oblique")).toBe("قاعدتين");
+  });
+
+  it("keeps the nominative by default", () => {
+    expect(countedNoun(2, REVIEW)).toBe("تقييمان");
+  });
+
+  it("changes nothing but the dual", () => {
+    for (const n of [0, 1, 3, 10, 11, 99, 100]) {
+      expect(countedNoun(n, REVIEW, "oblique")).toBe(countedNoun(n, REVIEW));
+    }
   });
 });
 

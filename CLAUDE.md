@@ -154,10 +154,11 @@ The UI enforces this as much as the schema does: `RatingList` renders one card p
 each with its own figure, scale, review count, link and read date, and there is no component and
 no query field that could hold a combined number. Add one and something will populate it.
 
-Per profile rather than per source, because a source can hold two pages for one person. unirate
-does for four of them. Migration 014 keys `instructor_rating_current` on `external_id` as well,
-so both show; before it, one vanished and which one was arbitrary. Two cards is the honest
-render, and averaging them would invent a figure neither page publishes.
+Per profile rather than per source, because a source can hold several pages for one person.
+unirate does for eight of them, one of them three times. Migration 014 keys
+`instructor_rating_current` on `external_id` as well, so all of them show; before it, one
+vanished and which one was arbitrary. A card per page is the honest render, and averaging them
+would invent a figure no page publishes.
 
 Everything is stored in percent: `instructor_rating.score_percent` and the four
 `course_review.*_percent` columns are all 0..100 with a CHECK, and `raw_score` / `raw_scale`
@@ -275,8 +276,11 @@ pnpm nahj help                           # the command table, generated from it
 #                                        Nothing here logs in
 #   nahj normalize plans --cohort 1447
 #   nahj review instructors|prereqs      built: prints a queue with the
-#                                        context to decide, read-only.
-#                                        Applying a decision is not built
+#                                        context to decide, read-only. An
+#                                        instructor ruling is applied by adding
+#                                        it to UNIRATE_SAME_PERSON and
+#                                        re-importing; applying a prerequisite
+#                                        decision is not built
 #   nahj banner import sections.tsv --term 202610
 #   nahj profile edit CS3320             versioned in course_profile_revision
 ```
@@ -382,7 +386,9 @@ all. `nahj schedule read` and `nahj schedule import` are what read it.
 - Whether a flagged prerequisite rule is correct - read it, do not guess it
 - Whether an instructor alias match is the same person, **except** the one case Khalid has
   already ruled on: two profiles from one source whose folded names and stated departments both
-  match are merged automatically. Anything less than that still waits.
+  match are merged automatically. Anything less than that still waits. His rulings on the rest
+  live in `UNIRATE_SAME_PERSON` (`packages/core/src/unirate-rulings.ts`), keyed on unirate's
+  doctor keys and applied on every import. A ruling goes in that list only on his word.
 - Promoting a course profile from `llm_draft` to `human_reviewed`
 - Anything involving contacting the university, a professor, or another site's maintainer
 - Anything that changes what a student is told they are eligible for

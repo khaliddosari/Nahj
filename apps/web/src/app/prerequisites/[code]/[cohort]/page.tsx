@@ -233,8 +233,8 @@ export default async function PrerequisiteExplorer({
           <p className="text-sm text-muted-foreground">
             سُجّلت قواعد{" "}
             <span dir="ltr" className="font-mono tabular-nums">{recorded}</span> من أصل{" "}
-            <Counted count={total} noun={COURSE} /> في هذه الخطة. ما لم تُسجَّل قواعده مذكور بذلك، ولا يُفترض
-            أنه بلا متطلبات.
+            <Counted count={total} noun={COURSE} grammaticalCase="oblique" /> في هذه الخطة. ما لم
+            تُسجَّل قواعده مذكور بذلك، ولا يُفترض أنه بلا متطلبات.
           </p>
 
           {cycles.length > 0 ? (

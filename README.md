@@ -43,7 +43,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 350 tests, no database, no network
+pnpm test                       # 361 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -158,9 +158,13 @@ Identical keys get the same care, and the department decides. Two profiles whose
 one key **and** whose stated departments are identical are one person the site holds twice:
 the alias is confirmed and each profile keeps its own rating, shown side by side. Anything else
 is queued with no rating at all, because two people who share a name is the failure this guards
-against. Over the real capture that is four merged and five left for a human, and the ones left
-are the ones that look like two people: محمد أحمد ولد سيداتي appears in نظم المعلومات and in
-الرياضيات.
+against. Over the real capture the rule merged four and left five for a human.
+
+A human's answer is data, not a database flag. Each ruling that two profiles are one person
+goes in `UNIRATE_SAME_PERSON`, keyed on unirate's own doctor keys, and the parser applies it on
+every import, so it survives a re-import and a fresh database alike and does not depend on the
+order the capture lists profiles in. All five were ruled one person, so the queue is empty and
+eight people now carry more than one unirate card, one of them three.
 
 ### Ratings are never blended
 
@@ -172,9 +176,10 @@ unirate publishes a percentage, not a five-point score. Ratings are stored in pe
 `raw_score` and `raw_scale` keeping exactly what the site showed. Restating one source's own
 figure in a common unit is not blending; merging two sources into one number is.
 
-The UI holds the same line. `RatingList` renders one card per source, each with its own
+The UI holds the same line. `RatingList` renders one card per profile, each with its own
 figure, scale, review count, link and read date, and there is no component or query field that
-could carry a combined number. An instructor nobody has rated is rendered as unrated, never as
+could carry a combined number. Per profile rather than per source, because one source can hold
+several pages for one person: unirate does for eight people, and each page is its own card. An instructor nobody has rated is rendered as unrated, never as
 a zero, which is 125 of the 714 in the current capture.
 
 ### Migrations are immutable

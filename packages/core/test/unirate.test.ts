@@ -7,9 +7,11 @@
 //   - 9 entries are courses rather than people. They are excluded by rules
 //     that cannot misfire on a name, not by a list of strings.
 //   - 8 names collide after folding. Merging two professors into one is the
-//     failure 4.11 is about, so a collision is queued, never merged.
+//     failure 4.11 is about, so a collision merges only on the department
+//     rule or on one of Khalid's rulings, and anything else is queued.
 import { describe, expect, it } from "vitest";
-import { parseUnirateCapture } from "../src/unirate.js";
+import { parseUnirateCapture, type SamePersonRuling } from "../src/unirate.js";
+import { UNIRATE_SAME_PERSON } from "../src/unirate-rulings.js";
 
 function doctor(partial: Record<string, unknown> = {}) {
   return {
@@ -173,9 +175,10 @@ describe("parseUnirateCapture refuses bad input", () => {
 // to one key AND whose departments are identical are one person with a
 // duplicate profile. Anything else stays in the queue.
 //
-// Over the real capture that splits 8 collisions into 4 merged and 4 left,
-// and the ones it leaves are the ones that genuinely look like two people:
-// محمد أحمد ولد سيداتي appears in نظم المعلومات and in الرياضيات.
+// Over the real capture that splits 8 collisions into 4 merged and 4 left.
+// The 4 it leaves are the ones the rule cannot settle, محمد أحمد ولد سيداتي in
+// نظم المعلومات and in الرياضيات among them, and Khalid ruled all of them one
+// person: see the rulings below.
 describe("deciding which duplicates are one person", () => {
   function twin(key: string, name: string, department: string) {
     return { doctor_key: key, name, department, overall_rating: "70%", reviews_count: 5 };
@@ -235,5 +238,102 @@ describe("deciding which duplicates are one person", () => {
     ]);
     expect(result.collisions[0]!.merged).toEqual([]);
     expect(result.collisions[0]!.queued.map((p) => p.externalId)).toEqual(["two"]);
+  });
+});
+
+// Khalid ruled on everything the department rule left in the queue: all five
+// profiles are the person they collided with. A ruling is data keyed on
+// unirate's own doctor keys, applied by the parser on every import, so it
+// survives a re-import and a fresh database alike.
+describe("rulings that two profiles are one person", () => {
+  function profile(key: string, name: string, department: string, rating = "70%", reviews = 5) {
+    return { doctor_key: key, name, department, overall_rating: rating, reviews_count: reviews };
+  }
+
+  function ruled(doctors: Record<string, unknown>[], rulings: readonly SamePersonRuling[]) {
+    return parseUnirateCapture({ scraped_at: "2026-08-22 05:52:13", doctors }, rulings);
+  }
+
+  it("merges a profile the department rule queued, with that profile's own rating", () => {
+    const result = ruled(
+      [
+        profile("kept", "محمد أحمد ولد سيداتي", "قسم نظم المعلومات", "35%", 14),
+        profile("other", "محمد احمد ولد سيداتي", "قسم الرياضيات", "24.7%", 85),
+      ],
+      [{ externalId: "other", sameAs: "kept", name: "محمد أحمد ولد سيداتي" }],
+    );
+    expect(result.collisions[0]!.queued).toEqual([]);
+    expect(
+      result.collisions[0]!.merged.map((p) => [p.externalId, p.scorePercent, p.reviewCount]),
+    ).toEqual([["other", 24.7, 85]]);
+    expect(result.unusedRulings).toEqual([]);
+  });
+
+  // unirate does not promise an order, and a ruling must not depend on one.
+  it("holds whichever of the two profiles the capture lists first", () => {
+    const result = ruled(
+      [
+        profile("other", "محمد احمد ولد سيداتي", "قسم الرياضيات"),
+        profile("kept", "محمد أحمد ولد سيداتي", "قسم نظم المعلومات"),
+      ],
+      [{ externalId: "other", sameAs: "kept", name: "محمد أحمد ولد سيداتي" }],
+    );
+    expect(result.instructors.map((p) => p.externalId)).toEqual(["other"]);
+    expect(result.collisions[0]!.merged.map((p) => p.externalId)).toEqual(["kept"]);
+  });
+
+  // The real order: the Business profile comes first, and the two English
+  // ones match each other but not it. Comparing each profile only with the
+  // first left the English pair unjoined, which is the bug this pins.
+  it("joins later profiles that share a department, not only ones matching the first", () => {
+    const doctors = [
+      profile("business", "مريم النمله", "قسم إدارة الأعمال"),
+      profile("english1", "مريم النمله", "قسم اللغة الانجليزية"),
+      profile("english2", "مريم النملة", "قسم اللغة الانجليزية"),
+    ];
+    const result = ruled(doctors, [{ externalId: "english1", sameAs: "business", name: "مريم النمله" }]);
+    expect(result.collisions[0]!.merged.map((p) => p.externalId)).toEqual(["english1", "english2"]);
+    expect(result.collisions[0]!.queued).toEqual([]);
+  });
+
+  it("leaves a profile queued when neither a ruling nor a department joins it", () => {
+    const result = ruled(
+      [
+        profile("business", "مريم النمله", "قسم إدارة الأعمال"),
+        profile("english1", "مريم النمله", "قسم اللغة الانجليزية"),
+        profile("english2", "مريم النملة", "قسم اللغة الانجليزية"),
+      ],
+      [],
+    );
+    expect(result.collisions[0]!.merged).toEqual([]);
+    expect(result.collisions[0]!.queued.map((p) => p.externalId)).toEqual(["english1", "english2"]);
+  });
+
+  it("reports a ruling whose profile is not in the capture, and applies nothing", () => {
+    const result = ruled(
+      [profile("kept", "حازم مدخلي", "الفقه المقارن")],
+      [{ externalId: "gone", sameAs: "kept", name: "حازم مدخلي" }],
+    );
+    expect(result.unusedRulings).toHaveLength(1);
+    expect(result.unusedRulings[0]!.reason).toMatch(/not in this capture/);
+  });
+
+  // A ruling joins profiles that already share a folded name. Joining two
+  // different names is a larger claim, and this is not the mechanism for it.
+  it("refuses a ruling between names that do not fold together", () => {
+    const result = ruled(
+      [profile("a", "فهد الداود", "قسم الفقه"), profile("b", "فهد بن عبدالعزيز الداود", "قسم الفقه")],
+      [{ externalId: "b", sameAs: "a", name: "فهد الداود" }],
+    );
+    expect(result.instructors).toHaveLength(2);
+    expect(result.unusedRulings[0]!.reason).toMatch(/do not fold/);
+  });
+});
+
+describe("the rulings Nahj ships with", () => {
+  it("name two different profiles each, and rule on no profile twice", () => {
+    const ruledOn = UNIRATE_SAME_PERSON.map((ruling) => ruling.externalId);
+    expect(new Set(ruledOn).size).toBe(ruledOn.length);
+    for (const ruling of UNIRATE_SAME_PERSON) expect(ruling.externalId).not.toBe(ruling.sameAs);
   });
 });

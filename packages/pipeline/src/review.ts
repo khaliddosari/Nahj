@@ -3,8 +3,10 @@
  *
  * Read-only on purpose. Both queues exist because something could not be
  * decided from the data, and the deciding is Khalid's; printing them with
- * enough context to decide is the part a command can do. Applying a decision
- * is a separate thing and is not built yet, so this does not pretend to.
+ * enough context to decide is the part a command can do. An instructor
+ * ruling is applied by adding it to UNIRATE_SAME_PERSON and re-importing, so
+ * it lives in the repository rather than in one database. Applying a
+ * prerequisite decision is not built yet.
  */
 import { connect, type Database } from "@nahj/db";
 import { sql } from "drizzle-orm";
@@ -71,7 +73,8 @@ async function instructors(db: Database): Promise<void> {
     console.log("");
   }
   console.log("Merging is automatic only when the folded name AND the stated department match.");
-  console.log("These did not, so they wait. Applying a decision is not built yet.");
+  console.log("These did not, so they wait. To rule one the same person, add it to");
+  console.log("UNIRATE_SAME_PERSON in packages/core/src/unirate-rulings.ts and re-import.");
 }
 
 interface PrereqRow extends Record<string, unknown> {

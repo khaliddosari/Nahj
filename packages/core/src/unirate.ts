@@ -72,6 +72,11 @@ export interface UnirateDuplicate {
  * is about, and a score on the wrong professor's page is worse than a missing
  * one. A department neither profile states is not evidence and does not
  * merge.
+ *
+ * What the rule leaves, Khalid rules on, and a `SamePersonRuling` joins the
+ * two profiles it names. Departments and rulings join profiles in any order
+ * and transitively, so the outcome never depends on which profile the
+ * capture happened to list first.
  */
 export interface UnirateCollision {
   readonly normalizedKey: string;
@@ -82,12 +87,30 @@ export interface UnirateCollision {
   readonly queued: readonly UnirateDuplicate[];
 }
 
+/**
+ * A human ruling that two profiles from one source are one person, where the
+ * department rule could not say so. `name` is for whoever reads the list;
+ * the keys are what is matched.
+ */
+export interface SamePersonRuling {
+  readonly externalId: string;
+  readonly sameAs: string;
+  readonly name: string;
+}
+
+export interface UnusedRuling {
+  readonly ruling: SamePersonRuling;
+  readonly reason: string;
+}
+
 export interface UnirateCapture {
   readonly university: string;
   readonly scrapedAt: Date | null;
   readonly instructors: readonly UnirateInstructor[];
   readonly rejected: readonly UnirateRejection[];
   readonly collisions: readonly UnirateCollision[];
+  /** Rulings this capture gave no way to apply. Reported, and never half-applied. */
+  readonly unusedRulings: readonly UnusedRuling[];
 }
 
 const DIGIT_RE = /[0-9٠-٩]/;
@@ -138,18 +161,18 @@ interface RawDoctor {
   profile_url?: unknown;
 }
 
-export function parseUnirateCapture(payload: unknown): UnirateCapture {
+export function parseUnirateCapture(
+  payload: unknown,
+  rulings: readonly SamePersonRuling[] = [],
+): UnirateCapture {
   const root = (payload ?? {}) as Record<string, unknown>;
   const doctors = root["doctors"];
   if (!Array.isArray(doctors)) {
     throw new Error("unirate capture has no doctors array");
   }
 
-  const instructors: UnirateInstructor[] = [];
   const rejected: UnirateRejection[] = [];
-  const byKey = new Map<string, UnirateInstructor>();
-  const merged = new Map<string, UnirateInstructor[]>();
-  const queued = new Map<string, UnirateDuplicate[]>();
+  const byKey = new Map<string, UnirateInstructor[]>();
 
   for (const entry of doctors as RawDoctor[]) {
     const externalId = text(entry.doctor_key);
@@ -186,23 +209,62 @@ export function parseUnirateCapture(payload: unknown): UnirateCapture {
       rawScore,
       reviewCount,
     };
-    const existing = byKey.get(normalizedKey);
-    if (existing) {
-      const sameDepartment =
-        existing.department !== null && existing.department === instructor.department;
-      if (sameDepartment) {
-        merged.set(normalizedKey, [...(merged.get(normalizedKey) ?? []), instructor]);
-      } else {
-        queued.set(normalizedKey, [
-          ...(queued.get(normalizedKey) ?? []),
-          { externalId, nameAr: name, department: department || null },
-        ]);
-      }
-      continue;
-    }
+    byKey.set(normalizedKey, [...(byKey.get(normalizedKey) ?? []), instructor]);
+  }
 
-    instructors.push(instructor);
-    byKey.set(normalizedKey, instructor);
+  const keyOf = new Map<string, string>();
+  for (const [normalizedKey, profiles] of byKey) {
+    for (const profile of profiles) keyOf.set(profile.externalId, normalizedKey);
+  }
+  const unusedRulings: UnusedRuling[] = [];
+  const ruledJoins = new Map<string, [string, string][]>();
+  for (const ruling of rulings) {
+    const from = keyOf.get(ruling.externalId);
+    const to = keyOf.get(ruling.sameAs);
+    if (from === undefined || to === undefined) {
+      const missing = from === undefined ? ruling.externalId : ruling.sameAs;
+      unusedRulings.push({ ruling, reason: `${missing} is not in this capture` });
+    } else if (from !== to) {
+      unusedRulings.push({ ruling, reason: "the two names do not fold to one key" });
+    } else {
+      ruledJoins.set(from, [...(ruledJoins.get(from) ?? []), [ruling.externalId, ruling.sameAs]]);
+    }
+  }
+
+  const instructors: UnirateInstructor[] = [];
+  const collisions: UnirateCollision[] = [];
+  for (const [normalizedKey, profiles] of byKey) {
+    const kept = profiles[0]!;
+    instructors.push(kept);
+    if (profiles.length === 1) continue;
+
+    const parent = new Map(profiles.map((profile) => [profile.externalId, profile.externalId]));
+    const find = (id: string): string => {
+      let root = id;
+      while (parent.get(root) !== root) root = parent.get(root)!;
+      return root;
+    };
+    const join = (a: string, b: string) => parent.set(find(a), find(b));
+
+    for (const [index, profile] of profiles.entries()) {
+      for (const other of profiles.slice(index + 1)) {
+        if (profile.department !== null && profile.department === other.department) {
+          join(profile.externalId, other.externalId);
+        }
+      }
+    }
+    for (const [a, b] of ruledJoins.get(normalizedKey) ?? []) join(a, b);
+
+    const keptPerson = find(kept.externalId);
+    const rest = profiles.slice(1);
+    collisions.push({
+      normalizedKey,
+      keptExternalId: kept.externalId,
+      merged: rest.filter((profile) => find(profile.externalId) === keptPerson),
+      queued: rest
+        .filter((profile) => find(profile.externalId) !== keptPerson)
+        .map(({ externalId, nameAr, department }) => ({ externalId, nameAr, department })),
+    });
   }
 
   return {
@@ -212,11 +274,7 @@ export function parseUnirateCapture(payload: unknown): UnirateCapture {
       : null,
     instructors,
     rejected,
-    collisions: [...new Set([...merged.keys(), ...queued.keys()])].map((normalizedKey) => ({
-      normalizedKey,
-      keptExternalId: byKey.get(normalizedKey)!.externalId,
-      merged: merged.get(normalizedKey) ?? [],
-      queued: queued.get(normalizedKey) ?? [],
-    })),
+    collisions,
+    unusedRulings,
   };
 }

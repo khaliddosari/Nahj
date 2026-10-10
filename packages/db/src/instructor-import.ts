@@ -10,12 +10,14 @@
  * undo a better one. Conflicts therefore fill what is empty and leave the
  * rest alone.
  *
- * **A collision is queued, never merged.** Two unirate profiles whose names
- * fold to one key may be one person with a duplicate profile or two people
- * who share a name, and only a human can say which. The second profile gets
- * an `instructor_alias` row with `confirmed = false`, which is what the
- * unconfirmed index exists to find, and gets **no rating**: a score shown on
- * the wrong professor's page is the failure PLAN 4.11 is about.
+ * **A collision merges only when something says it is one person.** Two
+ * unirate profiles whose names fold to one key may be one person with a
+ * duplicate profile or two people who share a name. The parser merges them
+ * on the department rule or on one of Khalid's rulings, and a merged profile
+ * keeps its own rating. Anything else gets an `instructor_alias` row with
+ * `confirmed = false`, which is what the unconfirmed index exists to find,
+ * and **no rating**: a score shown on the wrong professor's page is the
+ * failure PLAN 4.11 is about.
  *
  * `college_code` is never written. The capture carries a department and no
  * college, and migration 012 removed the CCIS default from that column for

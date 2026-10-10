@@ -1,7 +1,18 @@
-import { type CountedNoun, countedNoun, showsNumeral } from "@/lib/arabic-count";
+import { type CountedNoun, countedNoun, type GrammaticalCase, showsNumeral } from "@/lib/arabic-count";
 
-/** A count and its noun, with the numeral kept LTR and tabular like every other figure. */
-export function Counted({ count, noun }: { count: number; noun: CountedNoun }) {
+/**
+ * A count and its noun, with the numeral kept LTR and tabular like every other
+ * figure. Pass `oblique` after a preposition: "من أصل مقررين".
+ */
+export function Counted({
+  count,
+  noun,
+  grammaticalCase = "nominative",
+}: {
+  count: number;
+  noun: CountedNoun;
+  grammaticalCase?: GrammaticalCase;
+}) {
   if (count === 1 && noun.one) return <>{noun.one}</>;
   return (
     <>
@@ -12,7 +23,7 @@ export function Counted({ count, noun }: { count: number; noun: CountedNoun }) {
           </span>{" "}
         </>
       ) : null}
-      {countedNoun(count, noun)}
+      {countedNoun(count, noun, grammaticalCase)}
     </>
   );
 }

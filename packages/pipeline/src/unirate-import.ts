@@ -11,7 +11,7 @@
  * history of the site changing rather than a history of me running a
  * command.
  */
-import { parseUnirateCapture, type UnirateCapture } from "@nahj/core";
+import { parseUnirateCapture, UNIRATE_SAME_PERSON, type UnirateCapture } from "@nahj/core";
 import {
   connect,
   finishRun,
@@ -58,12 +58,20 @@ function report(capture: UnirateCapture): void {
       }
     }
   }
+  // A ruling that stops applying is worth knowing about: the profile left
+  // unirate, or its key changed, and the person may need ruling on afresh.
+  for (const unused of capture.unusedRulings) {
+    console.error(
+      `  ! ruling on ${unused.ruling.name} (${unused.ruling.externalId} is ${unused.ruling.sameAs}) ` +
+        `not applied: ${unused.reason}`,
+    );
+  }
 }
 
 export async function unirateImport(argv: readonly string[]): Promise<void> {
   const { file, dryRun } = parseArgs(argv);
   const raw: unknown = JSON.parse(await readFile(file, "utf8"));
-  const capture = parseUnirateCapture(raw);
+  const capture = parseUnirateCapture(raw, UNIRATE_SAME_PERSON);
 
   console.log(`\n${file}`);
   console.log(`  ${capture.university}, captured ${capture.scrapedAt?.toISOString() ?? "at an unstated time"}`);

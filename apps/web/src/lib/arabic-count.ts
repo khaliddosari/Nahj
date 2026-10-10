@@ -17,6 +17,8 @@
 export interface CountedNoun {
   readonly singular: string;
   readonly dual: string;
+  /** The dual after a preposition or as an object: "على تقييمين", never "على تقييمان". */
+  readonly dualOblique: string;
   readonly plural: string;
   /** The accusative singular used after 11 to 99, if it differs. */
   readonly accusative?: string;
@@ -27,6 +29,7 @@ export interface CountedNoun {
 export const REVIEW: CountedNoun = {
   singular: "تقييم",
   dual: "تقييمان",
+  dualOblique: "تقييمين",
   plural: "تقييمات",
   accusative: "تقييماً",
 };
@@ -34,6 +37,7 @@ export const REVIEW: CountedNoun = {
 export const COURSE: CountedNoun = {
   singular: "مقرر",
   dual: "مقرران",
+  dualOblique: "مقررين",
   plural: "مقررات",
   accusative: "مقرراً",
   one: "مقرر واحد",
@@ -44,15 +48,23 @@ export const COURSE: CountedNoun = {
 export const RULE: CountedNoun = {
   singular: "قاعدة",
   dual: "قاعدتان",
+  dualOblique: "قاعدتين",
   plural: "قواعد",
   one: "قاعدة واحدة",
 };
 
+/** Only the dual is spelled differently across the cases these sentences use. */
+export type GrammaticalCase = "nominative" | "oblique";
+
 /** The noun form for a count. The numeral is rendered separately, LTR. */
-export function countedNoun(count: number, noun: CountedNoun): string {
+export function countedNoun(
+  count: number,
+  noun: CountedNoun,
+  grammaticalCase: GrammaticalCase = "nominative",
+): string {
   const n = Math.abs(Math.trunc(count));
   if (n === 1) return noun.singular;
-  if (n === 2) return noun.dual;
+  if (n === 2) return grammaticalCase === "oblique" ? noun.dualOblique : noun.dual;
   const lastTwo = n % 100;
   if (lastTwo >= 3 && lastTwo <= 10) return noun.plural;
   if (lastTwo >= 11 && lastTwo <= 99) return noun.accusative ?? noun.singular;
