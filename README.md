@@ -43,7 +43,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 361 tests, no database, no network
+pnpm test                       # 365 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -165,6 +165,10 @@ goes in `UNIRATE_SAME_PERSON`, keyed on unirate's own doctor keys, and the parse
 every import, so it survives a re-import and a fresh database alike and does not depend on the
 order the capture lists profiles in. All five were ruled one person, so the queue is empty and
 eight people now carry more than one unirate card, one of them three.
+
+Someone with several pages is filed under the department those pages hold the most reviews in,
+which is where students actually rate them. Each page keeps the department it states, and a
+department another source set is never moved by a unirate import.
 
 ### Ratings are never blended
 

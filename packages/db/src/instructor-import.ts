@@ -8,7 +8,9 @@
  * moment qeeem or a Banner section list also writes instructors, an import
  * that clobbers `canonical_name_ar` with its own spelling would quietly
  * undo a better one. Conflicts therefore fill what is empty and leave the
- * rest alone.
+ * rest alone. The one thing unirate may move is its own earlier choice: a
+ * department one of the person's own unirate pages states, which shifts to
+ * whichever their pages hold the most reviews in once a merge changes that.
  *
  * **A collision merges only when something says it is one person.** Two
  * unirate profiles whose names fold to one key may be one person with a
@@ -49,22 +51,36 @@ export async function importUnirate(
 ): Promise<InstructorImportResult> {
   const observedAt = capture.scrapedAt ?? new Date();
   const idsByKey = new Map<string, number>();
+  const collisionByKey = new Map(capture.collisions.map((entry) => [entry.normalizedKey, entry]));
   let ratings = 0;
   let unrated = 0;
   let aliases = 0;
 
   for (const person of capture.instructors) {
+    const collision = collisionByKey.get(person.normalizedKey);
+    const ownDepartments = [person, ...(collision?.merged ?? [])]
+      .map((page) => page.department)
+      .filter((department): department is string => department !== null);
     const [row] = await db
       .insert(instructor)
       .values({
         canonicalNameAr: person.nameAr,
         normalizedKey: person.normalizedKey,
-        department: person.department,
+        department: collision ? collision.department : person.department,
       })
       .onConflictDoUpdate({
         target: instructor.normalizedKey,
-        // Fill a department we do not have; never replace one we do.
-        set: { department: sql`coalesce(${instructor.department}, excluded.department)` },
+        set: {
+          department:
+            ownDepartments.length === 0
+              ? sql`coalesce(${instructor.department}, excluded.department)`
+              : sql`CASE WHEN ${instructor.department} IS NULL
+                      OR ${instructor.department} IN (${sql.join(
+                        ownDepartments.map((department) => sql`${department}`),
+                        sql`, `,
+                      )})
+                    THEN excluded.department ELSE ${instructor.department} END`,
+        },
       })
       .returning({ id: instructor.id });
 

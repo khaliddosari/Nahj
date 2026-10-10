@@ -590,6 +590,12 @@ import into Neon, and a ruling tied to capture order would break the first time 
 profiles differently. Rulings and the department rule join profiles transitively, so one ruling
 on مريم النملة's English profile carries the other English profile with it.
 
+**Also ruled: a person with several pages is filed under the department those pages hold the
+most reviews in**, summed per department, a tie staying on the first page's. That moved two of
+them: محمد أحمد ولد سيداتي to الرياضيات, where 85 of his 99 reviews are, and مريم النملة to اللغة
+الانجليزية, where 67 of her 72 are. Only a department one of the person's own unirate pages
+states may move, so a department another source sets later is never overwritten by this.
+
 ---
 
 ### 4.12 - Courses get renamed, renumbered and discontinued

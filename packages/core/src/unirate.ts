@@ -85,6 +85,12 @@ export interface UnirateCollision {
   readonly merged: readonly UnirateInstructor[];
   /** Possibly a different person. Deliberately without a score. */
   readonly queued: readonly UnirateDuplicate[];
+  /**
+   * The department the person is filed under: whichever their kept and merged
+   * pages hold the most reviews in, summed per department, with a tie staying
+   * on the kept page's. Khalid's rule. Each page keeps stating its own.
+   */
+  readonly department: string | null;
 }
 
 /**
@@ -150,6 +156,20 @@ function nonPersonReason(name: string, department: string): string | null {
     return "name is made only of words from its own department";
   }
   return null;
+}
+
+/** Insertion order puts the kept page's department first, so a tie stays on it. */
+function mostReviewedDepartment(pages: readonly UnirateInstructor[]): string | null {
+  const reviews = new Map<string, number>();
+  for (const page of pages) {
+    if (page.department === null) continue;
+    reviews.set(page.department, (reviews.get(page.department) ?? 0) + page.reviewCount);
+  }
+  let best: string | null = null;
+  for (const [department, count] of reviews) {
+    if (best === null || count > reviews.get(best)!) best = department;
+  }
+  return best;
 }
 
 interface RawDoctor {
@@ -257,13 +277,15 @@ export function parseUnirateCapture(
 
     const keptPerson = find(kept.externalId);
     const rest = profiles.slice(1);
+    const merged = rest.filter((profile) => find(profile.externalId) === keptPerson);
     collisions.push({
       normalizedKey,
       keptExternalId: kept.externalId,
-      merged: rest.filter((profile) => find(profile.externalId) === keptPerson),
+      merged,
       queued: rest
         .filter((profile) => find(profile.externalId) !== keptPerson)
         .map(({ externalId, nameAr, department }) => ({ externalId, nameAr, department })),
+      department: mostReviewedDepartment([kept, ...merged]),
     });
   }
 

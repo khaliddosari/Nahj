@@ -8,7 +8,7 @@
  *
  * Needs DATABASE_URL. Not part of `pnpm test`, which stays DB-free.
  */
-import { parseUnirateCapture } from "@nahj/core";
+import { parseUnirateCapture, type SamePersonRuling } from "@nahj/core";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -187,14 +187,24 @@ describe.skipIf(!databaseUrl)("importUnirate merging duplicates", () => {
     };
   }
 
-  function capture(doctors: Record<string, unknown>[]) {
-    return parseUnirateCapture({
-      university: "جامعة الاختبار",
-      scraped_at: "2026-10-09 00:00:00",
-      doctors,
-      reviews: [],
-    });
+  function capture(doctors: Record<string, unknown>[], rulings: readonly SamePersonRuling[] = []) {
+    return parseUnirateCapture(
+      { university: "جامعة الاختبار", scraped_at: "2026-10-09 00:00:00", doctors, reviews: [] },
+      rulings,
+    );
   }
+
+  const departmentOf = async (key: string) =>
+    (
+      await sql`SELECT i.department FROM instructor i
+        JOIN instructor_alias a ON a.instructor_id = i.id WHERE a.external_id = ${key}`
+    )[0]?.["department"];
+
+  const pages = [
+    twin("tst-a", "نورة التجريبي", "قسم الاختبار", "80%", 4),
+    twin("tst-b", "نوره التجريبي", "قسم الاختبار الثاني", "90%", 30),
+  ];
+  const ruling: SamePersonRuling = { externalId: "tst-b", sameAs: "tst-a", name: "نورة التجريبي" };
 
   it("keeps one instructor and both of that person's ratings", async () => {
     const result = await importUnirate(
@@ -229,6 +239,30 @@ describe.skipIf(!databaseUrl)("importUnirate merging duplicates", () => {
       JOIN instructor i ON i.id = r.instructor_id
       WHERE i.department = 'قسم الاختبار' ORDER BY r.external_id`;
     expect(current.map((row) => row["external_id"])).toEqual(["tst-a", "tst-b"]);
+  });
+
+  it("files a ruled person under the department their pages hold the most reviews in", async () => {
+    await importUnirate(connection.db, capture(pages, [ruling]));
+    expect(await departmentOf("tst-a")).toBe("قسم الاختبار الثاني");
+  });
+
+  // The path the real database took: imported before the ruling, filed under
+  // the first page's department, then re-imported once the ruling existed.
+  it("moves a department an earlier import chose when a ruling changes the answer", async () => {
+    await importUnirate(connection.db, capture(pages));
+    expect(await departmentOf("tst-a")).toBe("قسم الاختبار");
+    await importUnirate(connection.db, capture(pages, [ruling]));
+    expect(await departmentOf("tst-a")).toBe("قسم الاختبار الثاني");
+  });
+
+  // Only a department one of this person's own unirate pages states is
+  // unirate's to move. One that came from anywhere else stays.
+  it("never replaces a department none of the person's pages states", async () => {
+    await importUnirate(connection.db, capture(pages));
+    await sql`UPDATE instructor SET department = 'قسم الاختبار من مصدر آخر'
+      WHERE id = (SELECT instructor_id FROM instructor_alias WHERE external_id = 'tst-a')`;
+    await importUnirate(connection.db, capture(pages, [ruling]));
+    expect(await departmentOf("tst-a")).toBe("قسم الاختبار من مصدر آخر");
   });
 
   it("confirms the merged alias and leaves a different department unconfirmed", async () => {

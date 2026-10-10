@@ -337,3 +337,57 @@ describe("the rulings Nahj ships with", () => {
     for (const ruling of UNIRATE_SAME_PERSON) expect(ruling.externalId).not.toBe(ruling.sameAs);
   });
 });
+
+// Khalid: a person with several pages is listed under the department those
+// pages hold the most reviews in. Each page still states its own department;
+// this decides only which one the person is filed under.
+describe("the department a person with several pages is listed under", () => {
+  function page(key: string, name: string, department: string, reviews: number) {
+    return { doctor_key: key, name, department, overall_rating: "70%", reviews_count: reviews };
+  }
+
+  function listed(doctors: Record<string, unknown>[], rulings: readonly SamePersonRuling[] = []) {
+    return parseUnirateCapture({ scraped_at: "2026-08-22 05:52:13", doctors }, rulings).collisions[0]!
+      .department;
+  }
+
+  const same = (externalId: string, sameAs: string): SamePersonRuling => ({ externalId, sameAs, name: "" });
+
+  it("is the department holding the most reviews, summed across that department's pages", () => {
+    const department = listed(
+      [
+        page("business", "مريم النمله", "قسم إدارة الأعمال", 5),
+        page("english1", "مريم النمله", "قسم اللغة الانجليزية", 65),
+        page("english2", "مريم النملة", "قسم اللغة الانجليزية", 2),
+      ],
+      [same("english1", "business")],
+    );
+    expect(department).toBe("قسم اللغة الانجليزية");
+  });
+
+  it("stays with the first page's department on a tie", () => {
+    const department = listed(
+      [page("first", "حازم مدخلي", "الفقه المقارن", 0), page("second", "حازم مدخلي", "السياسة الشرعية", 0)],
+      [same("second", "first")],
+    );
+    expect(department).toBe("الفقه المقارن");
+  });
+
+  // A queued profile may be somebody else, so its reviews say nothing about
+  // where this person teaches.
+  it("never counts a profile that was not merged", () => {
+    const department = listed([
+      page("kept", "محمد أحمد ولد سيداتي", "قسم نظم المعلومات", 14),
+      page("other", "محمد احمد ولد سيداتي", "قسم الرياضيات", 85),
+    ]);
+    expect(department).toBe("قسم نظم المعلومات");
+  });
+
+  it("does not let a page with no department win", () => {
+    const department = listed(
+      [page("kept", "سارة العتيبي", "قسم الاختبار", 3), page("blank", "ساره العتيبي", "", 50)],
+      [same("blank", "kept")],
+    );
+    expect(department).toBe("قسم الاختبار");
+  });
+});

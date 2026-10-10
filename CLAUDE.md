@@ -388,7 +388,9 @@ all. `nahj schedule read` and `nahj schedule import` are what read it.
   already ruled on: two profiles from one source whose folded names and stated departments both
   match are merged automatically. Anything less than that still waits. His rulings on the rest
   live in `UNIRATE_SAME_PERSON` (`packages/core/src/unirate-rulings.ts`), keyed on unirate's
-  doctor keys and applied on every import. A ruling goes in that list only on his word.
+  doctor keys and applied on every import. A ruling goes in that list only on his word. He has
+  also ruled where such a person is filed: under the department their pages hold the most
+  reviews in, a tie staying on the first page's.
 - Promoting a course profile from `llm_draft` to `human_reviewed`
 - Anything involving contacting the university, a professor, or another site's maintainer
 - Anything that changes what a student is told they are eligible for
