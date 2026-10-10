@@ -1,0 +1,122 @@
+/**
+ * The reads the prerequisite explorer is built on, against a real Postgres.
+ *
+ * Two properties. A course with no rules must come back absent, never as an
+ * empty list, because an empty list is the claim "the source said none" and
+ * nothing in zero rows supports it. And the capture the provenance footer
+ * names must be the one the importer filed, which only holds while both sides
+ * spell its key the same way.
+ *
+ * Needs DATABASE_URL. Not part of `pnpm test`, which stays DB-free.
+ */
+import type { CatalogDraft, PrerequisiteGroupDraft } from "@nahj/core";
+import postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { importCatalog } from "../src/catalog-import.js";
+import { connect, type Connection } from "../src/client.js";
+import { catalogPrerequisites, prerequisiteCapture } from "../src/course-queries.js";
+import { migrate } from "../src/migrate.js";
+import { importPrerequisites, scheduleSnapshotKey } from "../src/prerequisite-import.js";
+import { finishRun, putSnapshot, startRun } from "../src/raw-layer.js";
+
+const databaseUrl = process.env["DATABASE_URL"];
+
+const PROGRAMME = "test-graph";
+// Its own trigger name, so cleanup removes this test's runs and nothing else.
+// A leftover 'manual' run would make that source look freshly refreshed.
+const TRIGGER = "prerequisite-queries-test";
+const OPTIONS = { sourceUrl: null, capturedAt: new Date("2026-10-01T00:00:00Z"), collegeCode: "CCIS" };
+
+const catalogDraft: CatalogDraft = {
+  programCode: PROGRAMME,
+  programNameAr: "برنامج اختبار",
+  collegeNameAr: "علوم الحاسب والمعلومات",
+  admissionYear: 1447,
+  courses: [
+    { code: "TSG1001", subject: "TSG", number: "1001", titleAr: "أول", credits: 3 },
+    { code: "TSG1002", subject: "TSG", number: "1002", titleAr: "ثان", credits: 3 },
+    { code: "TSG1003", subject: "TSG", number: "1003", titleAr: "ثالث", credits: 3 },
+  ],
+  requirements: [
+    { courseCode: "TSG1001", kind: "program_required", level: 1 },
+    { courseCode: "TSG1002", kind: "program_required", level: 2 },
+    { courseCode: "TSG1003", kind: "program_required", level: 3 },
+  ],
+  pools: [],
+  warnings: [],
+};
+
+function needs(courseCode: string, ...codes: string[]): PrerequisiteGroupDraft[] {
+  return codes.map((code) => ({
+    courseCode,
+    kind: "prerequisite",
+    minCompletedCredits: null,
+    minLevel: null,
+    noteAr: null,
+    needsReview: false,
+    options: [{ requiresCourseCode: code, minGrade: null }],
+  }));
+}
+
+describe.skipIf(!databaseUrl)("prerequisite reads", () => {
+  let connection: Connection;
+  const sql = postgres(databaseUrl!, { max: 1, onnotice: () => {} });
+
+  const clean = async () => {
+    await sql`DELETE FROM scrape_run WHERE triggered_by = ${TRIGGER}`;
+    await sql`DELETE FROM program WHERE code = ${PROGRAMME}`;
+    await sql`DELETE FROM course WHERE code LIKE 'TSG%'`;
+  };
+
+  beforeAll(async () => {
+    await migrate(databaseUrl!);
+    connection = connect(databaseUrl!);
+  });
+
+  afterAll(async () => {
+    await clean();
+    await connection.close();
+    await sql.end();
+  });
+
+  beforeEach(clean);
+
+  it("returns a course's rules and leaves a course with none absent, not empty", async () => {
+    const { catalogId } = await importCatalog(connection.db, catalogDraft, OPTIONS);
+    await importPrerequisites(connection.db, catalogId, needs("TSG1002", "TSG1001"), "manual");
+
+    const rules = await catalogPrerequisites(connection.db, catalogId);
+    expect(rules.get("TSG1002")?.map((group) => group.options.map((option) => option.code))).toEqual([
+      ["TSG1001"],
+    ]);
+    expect(rules.has("TSG1001")).toBe(false);
+    expect(rules.has("TSG1003")).toBe(false);
+  });
+
+  it("keeps each group separate, so ANDed rules are not merged into one OR", async () => {
+    const { catalogId } = await importCatalog(connection.db, catalogDraft, OPTIONS);
+    await importPrerequisites(connection.db, catalogId, needs("TSG1003", "TSG1001", "TSG1002"), "manual");
+
+    const groups = (await catalogPrerequisites(connection.db, catalogId)).get("TSG1003")!;
+    expect(groups).toHaveLength(2);
+    expect(groups.every((group) => group.options.length === 1)).toBe(true);
+  });
+
+  it("finds the capture the importer filed for this programme and cohort", async () => {
+    const runId = await startRun(connection.db, "manual", TRIGGER);
+    await putSnapshot(connection.db, {
+      runId,
+      source: "manual",
+      key: scheduleSnapshotKey(PROGRAMME, 1447),
+      url: null,
+      payload: { rows: [["TSG1002", "TSG1001"]] },
+    });
+    await finishRun(connection.db, runId, "ok", {});
+
+    const capture = await prerequisiteCapture(connection.db, PROGRAMME, 1447);
+    expect(capture?.source).toBe("manual");
+    expect(capture?.fetchedAt).toBeInstanceOf(Date);
+    expect(await prerequisiteCapture(connection.db, PROGRAMME, 1445)).toBeNull();
+  });
+});

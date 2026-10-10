@@ -20,6 +20,8 @@ export interface CountedNoun {
   readonly plural: string;
   /** The accusative singular used after 11 to 99, if it differs. */
   readonly accusative?: string;
+  /** Exactly one, said in words: "مقرر واحد" reads as Arabic, "1 مقرر" does not. */
+  readonly one?: string;
 }
 
 export const REVIEW: CountedNoun = {
@@ -34,6 +36,16 @@ export const COURSE: CountedNoun = {
   dual: "مقرران",
   plural: "مقررات",
   accusative: "مقرراً",
+  one: "مقرر واحد",
+};
+
+// Feminine, so its "one" agrees as واحدة, and its plural is broken rather
+// than sound: "5 قواعد", never "5 قاعدات".
+export const RULE: CountedNoun = {
+  singular: "قاعدة",
+  dual: "قاعدتان",
+  plural: "قواعد",
+  one: "قاعدة واحدة",
 };
 
 /** The noun form for a count. The numeral is rendered separately, LTR. */

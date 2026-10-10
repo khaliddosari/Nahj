@@ -118,6 +118,14 @@ satisfied, which is the point: the course stays out of every eligible list and s
 queue until a human looks. Never write a course's prerequisites as zero rows unless the source
 said there are none.
 
+The read side has the same blind spot, so every reader treats zero rows as `null`: the course
+page says nothing is recorded, and `walkPrerequisites` marks any chain that reaches such a
+course as a floor, "at least". That is the safe direction. It understates the seven 1447
+courses the schedule sheet says have none, CS1111 among them, and since every chain runs back
+to one of those, all 45 chains in the explorer say "at least"; with coverage recorded, none
+would. Nothing yet records which courses a source covered. Whether to is a change to what
+students are told, so it is Khalid's call.
+
 **A rule can parse cleanly and still point nowhere.** The transit syllabi require CS 242,
 CS 364 and CS 393, none of which that document describes, and each is one digit from a real
 course. They are reported, on `SyllabusCourse.danglingPrerequisites`, and never corrected to
@@ -202,8 +210,8 @@ apps/web/              Next.js 15 App Router. RTL, Arabic-first, mobile-first.
 packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        PDF geometry, plan-table, syllabus and schedule-sheet
                        reconstruction, catalog and prerequisite normalisation,
-                       prerequisite parsing, eligibility, Arabic name folding,
-                       scoring.
+                       prerequisite parsing, eligibility, walking the
+                       prerequisite graph, Arabic name folding, scoring.
                        This is where correctness lives, and it carries the
                        tests to match.
 packages/db/           Drizzle schema, migrations, typed queries, the catalog
@@ -227,7 +235,7 @@ Pass data in, get a result out.
 ```bash
 pnpm dev                                 # Next.js dev server
 pnpm test                                # all unit tests, no DB, no network
-pnpm test:db                             # schema drift, catalog and instructor importers; needs
+pnpm test:db                             # schema drift, importers, prerequisite reads; needs
                                          # DATABASE_URL and a live Postgres. packages/db/test is
                                          # excluded from pnpm test wholesale, so none leaks in.
 pnpm typecheck                           # tsc --noEmit across the workspace

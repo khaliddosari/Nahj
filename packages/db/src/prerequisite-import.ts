@@ -27,6 +27,15 @@ import type { Database } from "./client.js";
 import type { SourceKindValue } from "./raw-layer.js";
 import { catalog, course, prerequisiteGroup, prerequisiteOption, program } from "./schema.js";
 
+/**
+ * Where a schedule sheet's capture is filed in the raw layer. One function,
+ * because the importer writes under this key and the explorer's provenance
+ * footer reads it back, and two spellings would fail with no error at all.
+ */
+export function scheduleSnapshotKey(programCode: string, admissionYear: number): string {
+  return `schedule:${programCode}:${admissionYear}`;
+}
+
 export interface PrerequisiteImportResult {
   readonly groups: number;
   readonly options: number;

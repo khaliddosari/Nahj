@@ -181,7 +181,11 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
           ) : (
             <div className="flex flex-col gap-3">
               {rules.map((catalogue) => (
-                <PrerequisiteRules key={catalogue.catalogId} catalogue={catalogue} />
+                <PrerequisiteRules
+                  key={catalogue.catalogId}
+                  catalogue={catalogue}
+                  courseCode={course.code}
+                />
               ))}
             </div>
           )}

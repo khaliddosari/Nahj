@@ -5,14 +5,16 @@ courses to take, and whether they can even take them.
 
 Unofficial, non-commercial, volunteer. Not affiliated with the university.
 
-**Stage: S1, partly, and the first of S2.** The official plan report and the unirate
-capture are parsed, checked and imported: six catalogs, 165 courses, 31 elective pools,
-714 instructors, and the 1447 CS prerequisite graph: 69 rules, none needing review. A level-7
-CS student evaluates to 15 of the 19 departmental electives eligible, with the other four
-naming the course that blocks them. `/programmes`, `/courses` and `/instructors` render the
-catalog, and a course page shows its prerequisites per cohort and what taking it unlocks.
-Nothing is deployed and the scrapers that need live endpoints are not written, so this is not
-yet a thing to send a student.
+**Stage: S1, partly, and most of S2.** The official plan report and the unirate capture are
+parsed, checked and imported: six catalogs, 165 courses, 31 elective pools, 714 instructors,
+and the 1447 CS prerequisite graph: 69 rules, none needing review. A level-7 CS student
+evaluates to 15 of the 19 departmental electives eligible, with the other four naming the
+course that blocks them. `/programmes`, `/courses` and `/instructors` render the catalog, a
+course page shows its prerequisites per cohort and what taking it unlocks, and
+`/prerequisites` walks a cohort's whole graph: what each course needs, the longest chain of
+courses behind it, and what waits on it. Every page has been checked at 360px. Nothing is
+deployed and the scrapers that need live endpoints are not written, so this is not yet a thing
+to send a student.
 
 ---
 
@@ -41,7 +43,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 328 tests, no database, no network
+pnpm test                       # 350 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -132,8 +134,14 @@ other, which is why `if (result.eligible)` is never the right read on its own.
 
 The same care applies one level down, to a course nobody has recorded prerequisites for at
 all. "No prerequisites" and "we have not been told" are the same empty table, and only the
-first of them means every student is eligible. So an unrecorded course is stored as a rule
-that carries nothing anyone can satisfy, flagged for review, rather than as no rule.
+first of them means every student is eligible. So when a source lists a course but its rule
+cannot be read, the course is stored as a rule that carries nothing anyone can satisfy,
+flagged for review, rather than as no rule.
+
+A course no source mentions has no rows at all, and every page reads zero rows as "not told",
+never as "none". That is the safe direction, and it understates the courses a source does say
+have none: the schedule sheet says so of CS1111, which the pages still call unrecorded, because
+nothing yet records which courses a source covered.
 
 ### The same professor has three different names
 

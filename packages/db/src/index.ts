@@ -42,8 +42,10 @@ export {
   type InstructorRatingRow,
 } from "./instructor-queries.js";
 export {
+  catalogPrerequisites,
   courseByCode,
   coursePrerequisites,
+  prerequisiteCapture,
   searchCourses,
   unlockedBy,
   type CourseDetail,
@@ -57,5 +59,6 @@ export {
   findCatalog,
   importPrerequisites,
   prerequisiteCounts,
+  scheduleSnapshotKey,
   type PrerequisiteImportResult,
 } from "./prerequisite-import.js";

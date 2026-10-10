@@ -1,7 +1,7 @@
 // Arabic counted nouns change form at 3, at 11 and at 100, which no template
 // string does on its own. "10 تقييماً" is wrong; "10 تقييمات" is right.
 import { describe, expect, it } from "vitest";
-import { countedNoun, REVIEW, showsNumeral } from "../src/lib/arabic-count.js";
+import { countedNoun, REVIEW, RULE, showsNumeral } from "../src/lib/arabic-count.js";
 
 describe("countedNoun", () => {
   const cases: [number, string][] = [
@@ -23,6 +23,15 @@ describe("countedNoun", () => {
       expect(countedNoun(count, REVIEW)).toBe(expected);
     });
   }
+});
+
+describe("a feminine noun with a broken plural", () => {
+  it("counts rules the way the explorer and the plan pages print them", () => {
+    expect(countedNoun(2, RULE)).toBe("قاعدتان");
+    expect(countedNoun(5, RULE)).toBe("قواعد");
+    expect(countedNoun(69, RULE)).toBe("قاعدة");
+    expect(RULE.one).toBe("قاعدة واحدة");
+  });
 });
 
 describe("showsNumeral", () => {

@@ -19,10 +19,12 @@ import { sourceName } from "./provenance";
  * it would make the page say there is one requirement fewer than there is.
  */
 
-function Option({ code, titleAr }: { code: string; titleAr: string | null }) {
+const coursePage = (code: string) => `/courses/${encodeURIComponent(code)}`;
+
+function Option({ code, titleAr, href }: { code: string; titleAr: string | null; href: string }) {
   return (
     <Link
-      href={`/courses/${encodeURIComponent(code)}`}
+      href={href}
       className="inline-flex items-baseline gap-1.5 rounded-lg bg-card px-2 py-0.5 ring-1 ring-(--glass-edge)"
     >
       <span dir="ltr" className="font-mono text-xs tabular-nums text-primary">
@@ -33,7 +35,21 @@ function Option({ code, titleAr }: { code: string; titleAr: string | null }) {
   );
 }
 
-function Group({ group }: { group: PrerequisiteGroupRow }) {
+/**
+ * One ANDed line. `hrefFor` lets a page that holds the whole graph send an
+ * option to its own row rather than away to the course page. `nested` drops
+ * the dividing rule for a list that sits inside a row which already has one,
+ * where a second rule of the same weight reads as the start of the next row.
+ */
+export function RuleLine({
+  group,
+  hrefFor = coursePage,
+  nested = false,
+}: {
+  group: PrerequisiteGroupRow;
+  hrefFor?: (code: string) => string;
+  nested?: boolean;
+}) {
   const thresholds: string[] = [];
   if (group.minCompletedCredits !== null) {
     thresholds.push(`اجتياز ${Number(group.minCompletedCredits)} ساعة`);
@@ -41,11 +57,13 @@ function Group({ group }: { group: PrerequisiteGroupRow }) {
   if (group.minLevel !== null) thresholds.push(`الوصول إلى المستوى ${group.minLevel}`);
 
   return (
-    <li className="flex flex-wrap items-baseline gap-2 border-b border-border/50 py-2 last:border-0">
+    <li
+      className={`flex flex-wrap items-baseline gap-2 ${nested ? "py-1" : "border-b border-border/50 py-2 last:border-0"}`}
+    >
       {group.options.map((option, index) => (
         <span key={option.code} className="flex items-baseline gap-2">
           {index > 0 ? <span className="text-xs text-muted-foreground">أو</span> : null}
-          <Option code={option.code} titleAr={option.titleAr} />
+          <Option code={option.code} titleAr={option.titleAr} href={hrefFor(option.code)} />
         </span>
       ))}
       {thresholds.map((threshold) => (
@@ -65,7 +83,13 @@ function Group({ group }: { group: PrerequisiteGroupRow }) {
   );
 }
 
-export function PrerequisiteRules({ catalogue }: { catalogue: CataloguePrerequisites }) {
+export function PrerequisiteRules({
+  catalogue,
+  courseCode,
+}: {
+  catalogue: CataloguePrerequisites;
+  courseCode: string;
+}) {
   const sources = [...new Set(catalogue.groups.map((group) => group.derivedFrom))];
 
   return (
@@ -93,12 +117,18 @@ export function PrerequisiteRules({ catalogue }: { catalogue: CataloguePrerequis
 
       <ul className="mt-1">
         {catalogue.groups.map((group) => (
-          <Group key={group.groupId} group={group} />
+          <RuleLine key={group.groupId} group={group} />
         ))}
       </ul>
 
-      <p className="mt-2 text-xs text-muted-foreground">
-        المصدر: {sources.map(sourceName).join("، ")}
+      <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <span>المصدر: {sources.map(sourceName).join("، ")}</span>
+        <Link
+          className="underline underline-offset-2"
+          href={`/prerequisites/${encodeURIComponent(catalogue.programCode)}/${catalogue.admissionYear}#${courseCode}`}
+        >
+          سلسلته كاملة في هذه الخطة
+        </Link>
       </p>
     </div>
   );

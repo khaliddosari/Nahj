@@ -5,10 +5,13 @@ import {
   requiredCourses,
   sourceFreshness,
 } from "@nahj/db";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Counted } from "@/components/counted";
 import { Empty, Panel, Pill } from "@/components/panel";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
+import { RULE } from "@/lib/arabic-count";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -156,17 +159,27 @@ export default async function CatalogPage({
               بل أن نهج لا يعرفها. راجع القسم قبل التسجيل.
             </Empty>
           ) : (
-            <Empty>
-              مسجّلة:{" "}
-              <span dir="ltr" className="font-mono tabular-nums">
-                {prerequisites.groups}
-              </span>{" "}
-              قاعدة، منها{" "}
-              <span dir="ltr" className="font-mono tabular-nums">
-                {prerequisites.needsReview}
-              </span>{" "}
-              بحاجة إلى مراجعة. عرضها مقرراً مقرراً لم يُبنَ بعد.
-            </Empty>
+            <div className="flex flex-col items-start gap-2 text-sm">
+              <p>
+                مسجّلة: <Counted count={prerequisites.groups} noun={RULE} />
+                {prerequisites.needsReview > 0 ? (
+                  <>
+                    ، منها{" "}
+                    <span dir="ltr" className="font-mono tabular-nums">
+                      {prerequisites.needsReview}
+                    </span>{" "}
+                    بحاجة إلى مراجعة
+                  </>
+                ) : null}
+                .
+              </p>
+              <Link
+                href={`/prerequisites/${encodeURIComponent(programme.programCode)}/${programme.admissionYear}`}
+                className="inline-flex w-fit rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
+              >
+                استكشف متطلبات كل مقرر
+              </Link>
+            </div>
           )}
         </Panel>
       </div>

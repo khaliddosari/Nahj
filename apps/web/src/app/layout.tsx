@@ -36,16 +36,24 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="ar" dir="rtl">
       <body className="min-h-dvh">
         <header className="sticky top-0 z-10 border-b border-primary/10 bg-card/70 backdrop-blur-xl backdrop-saturate-150">
-          <div className="mx-auto flex w-full max-w-5xl items-center gap-4 px-4 py-3 sm:px-6">
+          <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-6">
             <Link href="/" className="font-brand text-2xl leading-none font-black text-primary">
               نهج
             </Link>
-            <nav className="flex items-center gap-4 text-sm">
+            {/* Never presented as official. A hard constraint, not a preference. */}
+            <span className="ms-auto text-xs text-muted-foreground sm:order-last">غير رسمي</span>
+            {/* Five links and the logo do not fit one line at 360px. Below sm
+                the links take a row of their own and scroll sideways rather
+                than wrap into a third. */}
+            <nav className="-mx-4 flex w-[calc(100%+2rem)] items-center gap-2.5 overflow-x-auto px-4 text-sm whitespace-nowrap sm:mx-0 sm:w-auto sm:gap-4 sm:overflow-visible sm:px-0">
               <Link className="text-muted-foreground hover:text-foreground" href="/programmes">
                 الخطط
               </Link>
               <Link className="text-muted-foreground hover:text-foreground" href="/courses">
                 المقررات
+              </Link>
+              <Link className="text-muted-foreground hover:text-foreground" href="/prerequisites">
+                المتطلبات
               </Link>
               <Link className="text-muted-foreground hover:text-foreground" href="/instructors">
                 المدرّسون
@@ -54,8 +62,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 السياسة
               </Link>
             </nav>
-            {/* Never presented as official. A hard constraint, not a preference. */}
-            <span className="ms-auto text-xs text-muted-foreground">غير رسمي</span>
           </div>
         </header>
         {children}

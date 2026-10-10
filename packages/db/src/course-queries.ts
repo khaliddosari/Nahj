@@ -15,6 +15,7 @@
 import { sql } from "drizzle-orm";
 
 import type { Database } from "./client.js";
+import { scheduleSnapshotKey } from "./prerequisite-import.js";
 
 export interface CoursePlacement {
   readonly catalogId: number;
@@ -182,6 +183,28 @@ export interface CataloguePrerequisites {
   readonly groups: readonly PrerequisiteGroupRow[];
 }
 
+const OPTIONS_OF_GROUP = sql`
+  COALESCE((
+    SELECT jsonb_agg(jsonb_build_object('code', rc.code, 'titleAr', rc.title_ar,
+                                        'minGrade', o.min_grade) ORDER BY rc.code)
+    FROM prerequisite_option o JOIN course rc ON rc.id = o.requires_course_id
+    WHERE o.group_id = g.id
+  ), '[]'::jsonb)`;
+
+function groupRow(row: Record<string, unknown>): PrerequisiteGroupRow {
+  return {
+    groupId: Number(row["group_id"]),
+    kind: String(row["kind"]),
+    minCompletedCredits:
+      row["min_completed_credits"] === null ? null : String(row["min_completed_credits"]),
+    minLevel: row["min_level"] === null ? null : Number(row["min_level"]),
+    noteAr: row["note_ar"] === null ? null : String(row["note_ar"]),
+    needsReview: Boolean(row["needs_review"]),
+    derivedFrom: String(row["derived_from"]),
+    options: (row["options"] as PrerequisiteGroupRow["options"]) ?? [],
+  };
+}
+
 /**
  * What a course requires, per catalog, because that is the only way the
  * question has an answer: a 1444 student and a 1447 student take the same
@@ -202,12 +225,7 @@ export async function coursePrerequisites(
       cat.admission_year,
       g.id AS group_id, g.kind::text AS kind, g.min_completed_credits, g.min_level,
       g.note_ar, g.needs_review, g.derived_from::text AS derived_from,
-      COALESCE((
-        SELECT jsonb_agg(jsonb_build_object('code', rc.code, 'titleAr', rc.title_ar,
-                                            'minGrade', o.min_grade) ORDER BY rc.code)
-        FROM prerequisite_option o JOIN course rc ON rc.id = o.requires_course_id
-        WHERE o.group_id = g.id
-      ), '[]'::jsonb) AS options
+      ${OPTIONS_OF_GROUP} AS options
     FROM prerequisite_group g
     JOIN course c ON c.id = g.course_id AND c.code = ${code}
     JOIN catalog cat ON cat.id = g.catalog_id
@@ -217,17 +235,7 @@ export async function coursePrerequisites(
   const byCatalog = new Map<number, CataloguePrerequisites>();
   for (const row of rows) {
     const catalogId = Number(row["catalog_id"]);
-    const group: PrerequisiteGroupRow = {
-      groupId: Number(row["group_id"]),
-      kind: String(row["kind"]),
-      minCompletedCredits:
-        row["min_completed_credits"] === null ? null : String(row["min_completed_credits"]),
-      minLevel: row["min_level"] === null ? null : Number(row["min_level"]),
-      noteAr: row["note_ar"] === null ? null : String(row["note_ar"]),
-      needsReview: Boolean(row["needs_review"]),
-      derivedFrom: String(row["derived_from"]),
-      options: (row["options"] as PrerequisiteGroupRow["options"]) ?? [],
-    };
+    const group = groupRow(row);
     const existing = byCatalog.get(catalogId);
     if (existing) {
       byCatalog.set(catalogId, { ...existing, groups: [...existing.groups, group] });
@@ -262,4 +270,60 @@ export async function unlockedBy(
     titleAr: row["title_ar"] === null ? null : String(row["title_ar"]),
     admissionYear: Number(row["admission_year"]),
   }));
+}
+
+/**
+ * Every rule one catalog holds, keyed by the course it constrains.
+ *
+ * A course with no rules recorded is absent rather than mapped to an empty
+ * list. Zero rows cannot tell "the source said none" from "no source has
+ * said", so the caller has to treat absence as the second, which is the only
+ * reading that cannot overstate what a student may take.
+ */
+export async function catalogPrerequisites(
+  db: Database,
+  catalogId: number,
+): Promise<Map<string, PrerequisiteGroupRow[]>> {
+  const rows = await db.execute<Record<string, unknown>>(sql`
+    SELECT
+      c.code AS course_code,
+      g.id AS group_id, g.kind::text AS kind, g.min_completed_credits, g.min_level,
+      g.note_ar, g.needs_review, g.derived_from::text AS derived_from,
+      ${OPTIONS_OF_GROUP} AS options
+    FROM prerequisite_group g
+    JOIN course c ON c.id = g.course_id
+    WHERE g.catalog_id = ${catalogId}
+    ORDER BY c.code, g.id`);
+
+  const byCourse = new Map<string, PrerequisiteGroupRow[]>();
+  for (const row of rows) {
+    const code = String(row["course_code"]);
+    byCourse.set(code, [...(byCourse.get(code) ?? []), groupRow(row)]);
+  }
+  return byCourse;
+}
+
+/**
+ * The capture a catalog's rules were read from, for the provenance footer.
+ * Null when the rules came from somewhere that left no snapshot under this
+ * key, in which case the page falls back to naming the source kind alone.
+ */
+export async function prerequisiteCapture(
+  db: Database,
+  programCode: string,
+  admissionYear: number,
+): Promise<{ source: string; url: string | null; fetchedAt: Date } | null> {
+  const rows = await db.execute<Record<string, unknown>>(sql`
+    SELECT source::text AS source, url, fetched_at
+    FROM raw_snapshot
+    WHERE key = ${scheduleSnapshotKey(programCode, admissionYear)}
+    ORDER BY fetched_at DESC
+    LIMIT 1`);
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    source: String(row["source"]),
+    url: row["url"] === null ? null : String(row["url"]),
+    fetchedAt: new Date(String(row["fetched_at"])),
+  };
 }

@@ -19,6 +19,7 @@ import {
   finishRun,
   importPrerequisites,
   putSnapshot,
+  scheduleSnapshotKey,
   startRun,
   type SourceKindValue,
 } from "@nahj/db";
@@ -115,7 +116,7 @@ export async function scheduleImport(argv: readonly string[]): Promise<void> {
     const snapshot = await putSnapshot(db, {
       runId,
       source: SOURCE,
-      key: `schedule:${options.program}:${options.cohort}`,
+      key: scheduleSnapshotKey(options.program, options.cohort),
       url: null,
       payload: { file: options.file, sheet: chosen[0]!.name, rows: chosen[0]!.rows },
     });
