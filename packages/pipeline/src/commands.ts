@@ -14,6 +14,7 @@ import { planRead } from "./plan-read.js";
 import { review } from "./review.js";
 import { scheduleImport } from "./schedule-import.js";
 import { scheduleRead } from "./schedule-read.js";
+import { syllabusImport } from "./syllabus-import.js";
 import { syllabusRead } from "./syllabus-read.js";
 import { unirateImport } from "./unirate-import.js";
 
@@ -60,6 +61,13 @@ export const COMMANDS: readonly Command[] = [
     summary: "Parse an ABET course-syllabus capture. Prerequisites for 1445 and transit.",
     stage: "S1",
     run: syllabusRead,
+  },
+  {
+    name: "syllabus import",
+    args: "<file.pdf> --program <code> --cohort <year> [--dry-run]",
+    summary: "Import ABET syllabus prerequisites into a catalog that already exists.",
+    stage: "S1",
+    run: syllabusImport,
   },
   {
     name: "scrape",

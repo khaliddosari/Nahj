@@ -17,7 +17,11 @@ import { importCatalog } from "../src/catalog-import.js";
 import { connect, type Connection } from "../src/client.js";
 import { catalogPrerequisites, prerequisiteCapture } from "../src/course-queries.js";
 import { migrate } from "../src/migrate.js";
-import { importPrerequisites, scheduleSnapshotKey } from "../src/prerequisite-import.js";
+import {
+  importPrerequisites,
+  scheduleSnapshotKey,
+  syllabusSnapshotKey,
+} from "../src/prerequisite-import.js";
 import { finishRun, putSnapshot, startRun } from "../src/raw-layer.js";
 
 const databaseUrl = process.env["DATABASE_URL"];
@@ -116,7 +120,33 @@ describe.skipIf(!databaseUrl)("prerequisite reads", () => {
 
     const capture = await prerequisiteCapture(connection.db, PROGRAMME, 1447);
     expect(capture?.source).toBe("manual");
+    expect(capture?.document).toBe("schedule");
     expect(capture?.fetchedAt).toBeInstanceOf(Date);
     expect(await prerequisiteCapture(connection.db, PROGRAMME, 1445)).toBeNull();
+  });
+
+  // Either import replaces a catalog's rules, so the footer names whichever
+  // document wrote them last, and says which kind it was.
+  it("names the newer of a syllabus capture and a schedule capture", async () => {
+    const runId = await startRun(connection.db, "manual", TRIGGER);
+    await putSnapshot(connection.db, {
+      runId,
+      source: "manual",
+      key: scheduleSnapshotKey(PROGRAMME, 1445),
+      url: null,
+      payload: { rows: [["older schedule"]] },
+    });
+    await sql`UPDATE raw_snapshot SET fetched_at = now() - interval '1 day'
+      WHERE key = ${scheduleSnapshotKey(PROGRAMME, 1445)}`;
+    await putSnapshot(connection.db, {
+      runId,
+      source: "manual",
+      key: syllabusSnapshotKey(PROGRAMME, 1445),
+      url: null,
+      payload: { rows: [["newer syllabus"]] },
+    });
+    await finishRun(connection.db, runId, "ok", {});
+
+    expect((await prerequisiteCapture(connection.db, PROGRAMME, 1445))?.document).toBe("syllabus");
   });
 });

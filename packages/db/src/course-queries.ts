@@ -15,7 +15,7 @@
 import { sql } from "drizzle-orm";
 
 import type { Database } from "./client.js";
-import { scheduleSnapshotKey } from "./prerequisite-import.js";
+import { scheduleSnapshotKey, syllabusSnapshotKey } from "./prerequisite-import.js";
 
 export interface CoursePlacement {
   readonly catalogId: number;
@@ -303,25 +303,36 @@ export async function catalogPrerequisites(
   return byCourse;
 }
 
+export interface PrerequisiteCapture {
+  /** Which kind of document the rules were read from. */
+  readonly document: "schedule" | "syllabus";
+  readonly source: string;
+  readonly url: string | null;
+  readonly fetchedAt: Date;
+}
+
 /**
- * The capture a catalog's rules were read from, for the provenance footer.
- * Null when the rules came from somewhere that left no snapshot under this
- * key, in which case the page falls back to naming the source kind alone.
+ * The capture a catalog's rules were read from, for the provenance footer:
+ * the newest of a schedule sheet and a set of syllabi, since an import of
+ * either replaces the catalog's rules. Null when neither left a snapshot,
+ * in which case the page falls back to naming the source kind alone.
  */
 export async function prerequisiteCapture(
   db: Database,
   programCode: string,
   admissionYear: number,
-): Promise<{ source: string; url: string | null; fetchedAt: Date } | null> {
+): Promise<PrerequisiteCapture | null> {
+  const schedule = scheduleSnapshotKey(programCode, admissionYear);
   const rows = await db.execute<Record<string, unknown>>(sql`
-    SELECT source::text AS source, url, fetched_at
+    SELECT key, source::text AS source, url, fetched_at
     FROM raw_snapshot
-    WHERE key = ${scheduleSnapshotKey(programCode, admissionYear)}
+    WHERE key IN (${schedule}, ${syllabusSnapshotKey(programCode, admissionYear)})
     ORDER BY fetched_at DESC
     LIMIT 1`);
   const row = rows[0];
   if (!row) return null;
   return {
+    document: row["key"] === schedule ? "schedule" : "syllabus",
     source: String(row["source"]),
     url: row["url"] === null ? null : String(row["url"]),
     fetchedAt: new Date(String(row["fetched_at"])),

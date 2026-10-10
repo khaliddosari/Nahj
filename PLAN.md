@@ -47,6 +47,14 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 
 ### Information you must gather yourself
 
+- [ ] **Full Banner plan reports for the cohorts choosing electives now**, exported from
+  SWRCAPP the way the 1447 one was. The 1444 and 1445 PDFs in the Docs folder are excerpts:
+  page 3 of 6, and pages 1-2 of 6. The 1445 excerpt's blocks add up to 49 courses and 161
+  credits against the 52 and 167 its header states, so it would be refused as incomplete, and
+  the missing pages are where the gap is. With a full 1445 report, `plan import` and then
+  `syllabus import` give that cohort a catalog with its prerequisites. Which cohorts the
+  transit plan governs is also needed before its syllabi can go anywhere.
+
 - [x] **Confirm the elective list.** Read off the 1447 CCIS plan by the parser in
   `packages/core/src/plan.ts`, which reconciles all 85 blocks against the totals the document
   states about itself. For CS the answer is not one list of 16. A CS student makes **six

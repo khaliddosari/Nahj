@@ -256,6 +256,11 @@ pnpm nahj help                           # the command table, generated from it
 #                                        about itself. Touches no database.
 #   nahj syllabus read <file.pdf> [--verbose]   built: parses an ABET syllabus
 #                                        capture, which covers 1445 and transit
+#   nahj syllabus import <file.pdf> --program <code> --cohort <year> [--dry-run]
+#                                        built: writes those rules into a catalog
+#                                        that already exists. No 1445 or transit
+#                                        catalog does yet: the plan PDFs on disk
+#                                        are excerpts of their reports
 #   nahj schedule read <file.xlsx> [--sheet <name>] [--verbose]
 #                                        built: the two-semester schedule sheet,
 #                                        the only prerequisite source for 1447

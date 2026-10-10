@@ -71,6 +71,11 @@ pnpm nahj schedule import 1447.xlsx --program "بكا-عال حاسب" --cohort 
 It replaces rather than appends, so a corrected sheet is corrected rather than doubled, and it
 reports any course the sheet names that the plan does not instead of quietly skipping it.
 
+The 1445 and transit plans take their prerequisites from the ABET syllabi instead, by
+`pnpm nahj syllabus import <file.pdf> --program <code> --cohort <year>`, which works the same
+way. It needs that cohort's plan imported first, and the 1444 and 1445 plan PDFs on disk are
+excerpts of their reports, so none is yet.
+
 Then `pnpm dev` and open `/programmes`. The pages read from the database, so they need
 `DATABASE_URL`; the production build does not, because every page that touches data is
 rendered on demand.

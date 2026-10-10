@@ -53,6 +53,7 @@ export {
   type CourseRow,
   type CourseSearchOptions,
   type CataloguePrerequisites,
+  type PrerequisiteCapture,
   type PrerequisiteGroupRow,
 } from "./course-queries.js";
 export {
@@ -60,5 +61,6 @@ export {
   importPrerequisites,
   prerequisiteCounts,
   scheduleSnapshotKey,
+  syllabusSnapshotKey,
   type PrerequisiteImportResult,
 } from "./prerequisite-import.js";

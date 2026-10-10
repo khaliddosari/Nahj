@@ -36,6 +36,11 @@ export function scheduleSnapshotKey(programCode: string, admissionYear: number):
   return `schedule:${programCode}:${admissionYear}`;
 }
 
+/** The same, for a catalog whose rules came from the ABET syllabi. */
+export function syllabusSnapshotKey(programCode: string, admissionYear: number): string {
+  return `syllabus:${programCode}:${admissionYear}`;
+}
+
 export interface PrerequisiteImportResult {
   readonly groups: number;
   readonly options: number;
