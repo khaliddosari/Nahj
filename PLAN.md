@@ -31,6 +31,11 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 - [ ] **OpenRouter** key. You have ~$20. §4.6 shows that this is not the binding constraint.
 - [ ] **A domain** (optional). `nahj.vercel.app` is fine for launch. A `.com` is ~$12/yr and is the only thing here that costs money.
 - [ ] **Email sending** for S5 magic links - Resend free tier (3k/month) or Postmark. Not needed until S5.
+- [ ] **A typeface the site may serve.** Thmanyah loads from a jsDelivr URL that carries the
+  maker's GitHub handle, which the no-identity rule forbids, and the Thmanyah Font License
+  embedded in the files forbids hosting them on any server or embedding them where a visitor
+  can download them, so copying them into the site is not the fix. Either an openly licensed
+  family served from the site's own origin, or Thmanyah's written permission. Blocks deploy.
 
 ### Local environment
 

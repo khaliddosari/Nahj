@@ -82,6 +82,35 @@ port 5432, and point `DATABASE_URL` at that instead.
 migration and all three are present on Neon's free tier. `pg_trgm` is not optional: Arabic
 instructor matching uses its similarity operator.
 
+### Deploying
+
+Vercel serves the site and Neon holds the database. PLAN §1 lists the accounts, and the
+unchecked items there come first.
+
+1. **Neon.** Create the project and copy its pooled connection string, the one whose host
+   contains `-pooler`. Keep `sslmode=require`, and drop `channel_binding=require` if the
+   console added it: the driver passes unknown parameters to the server, which refuses them.
+2. **Load it from your own machine**, where the capture files are, since none of them is in the
+   repository. The URL goes inline, as everywhere else:
+
+   ```bash
+   DATABASE_URL='postgresql://...' pnpm db:migrate
+   DATABASE_URL='postgresql://...' pnpm nahj plan import "1447 CCIS first sem plan.pdf" --cohort 1447
+   DATABASE_URL='postgresql://...' pnpm nahj schedule import 1447.xlsx --program "بكا-عال حاسب" --cohort 1447
+   DATABASE_URL='postgresql://...' pnpm nahj unirate import imamu_doctors_full.json
+   ```
+
+3. **Vercel.** Import the repository with Root Directory `apps/web`; Vercel finds the pnpm
+   workspace above it and runs `next build`. Set `DATABASE_URL` to the same pooled string and
+   `SITE_URL` to the production address, both for Production, and put the function region
+   next to Neon's.
+4. **Push.** Every push to `main` deploys.
+5. **Check** that `/robots.txt` and `/sitemap.xml` name the production address rather than
+   localhost, and that `/prerequisites` lists the programmes.
+
+Share only the production address. Vercel's per-deployment URLs carry the account name, and
+preview deployments should stay behind its deployment protection, which is on by default.
+
 ---
 
 ## Layout

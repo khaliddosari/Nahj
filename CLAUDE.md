@@ -298,7 +298,7 @@ These are the variables that change behaviour:
 
 | Variable | Notes |
 |---|---|
-| `DATABASE_URL` | Hooks treat a non-localhost host as production and block destructive commands against it. |
+| `DATABASE_URL` | Hooks treat a non-localhost host as production and block destructive commands against it. In production it is Neon's pooled string, with `sslmode=require` and without `channel_binding`, which the driver would pass to the server as a setting it does not know. README, Deploying. |
 | `OPENROUTER_API_KEY` | |
 | `LLM_MONTHLY_BUDGET_USD` | Hard cap, checked against `llm_call` before every request. A bug in a loop must cost cents, not the balance. |
 | `MODEL_EXPLAIN` / `MODEL_DRAFT` / `MODEL_TRANSCRIPT` | One string each. Nothing else in the codebase knows which provider is in use. |
@@ -377,6 +377,7 @@ all. `nahj schedule read` and `nahj schedule import` are what read it.
 | Blackboard is never scraped | robots.txt, SSO, lecturer-owned material. Official course spec PDFs are the substitute. |
 | Auth ships at S5, not S1 | The core product does not need an account. PRD P7. |
 | `deepseek-v4-flash` and `-v4-pro` are text-only | Vision needs a separate model with `vision: true` in the registry. PLAN §4.3. |
+| The site never says who made it | The rule behind `USER_AGENT`, applied to everything Nahj publishes: no name, handle, repo link or contact address on any page, in any header, or in any URL a page makes the browser fetch. |
 
 ---
 

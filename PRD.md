@@ -409,7 +409,7 @@ graph, and N instructors matched across two rating sites.
 | Deliverable | Done when |
 |---|---|
 | Arabic-first RTL layout, mobile-first, Tailwind v4 | Renders correctly at 360px. Navy glass theme, logical properties throughout, numbers kept LTR and tabular. Checked: no page scrolls sideways at 360px, measured in headless Chromium, and below `sm` the header puts its links on a row of their own. |
-| `/` - what this is, who made it, the "unofficial" disclaimer | |
+| `/` - what this is and the "unofficial" disclaimer | Done. Says what Nahj is, that it is unofficial and volunteer, and what it does and does not promise. It deliberately does not say who made it: nothing Nahj publishes identifies its maker. |
 | `/courses` - all electives per programme, filterable | Done. Filters by plan and by whether the course is an elective, which is the default because that is what a student is choosing. |
 | `/courses/[code]` - the course page | Shows where the course sits in every plan that lists it with the pool's choose-count, its prerequisites per cohort with a link to its row in that cohort's explorer, what taking it unlocks, and a provenance footer. Description, instructor history and reviews stay honest empty states until their sources exist. |
 | `/instructors/[id]` - per-source ratings side by side, courses taught | Done, apart from courses taught, which waits on a Banner section import. Never shows a blended number, says so on the page, and renders an unrated instructor as unrated rather than as zero. |
