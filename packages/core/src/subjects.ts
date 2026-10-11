@@ -5,6 +5,7 @@
  * it lives.
  */
 
+import { BANNER_SUBJECT_LIST } from "./banner-subjects.js";
 import { foldSourceText } from "./text.js";
 
 // Arabic subject prefixes to canonical Latin subject codes.
@@ -88,12 +89,7 @@ const OBSERVED_SUBJECTS = [
 ];
 for (const subject of OBSERVED_SUBJECTS) SUBJECT_ALIASES[subject] ??= subject;
 
-// The one subject whose only witness is a Banner response rather than a plan:
-// IS 1290 lists تسويق 301 as a business-college route to IS 1200. Banner's own
-// subject list pairs that description with تسق. It maps to itself for the same
-// reason the subjects above do.
-const BANNER_ONLY_SUBJECTS = ["تسق"];
-for (const subject of BANNER_ONLY_SUBJECTS) SUBJECT_ALIASES[subject] ??= subject;
+const BANNER_CODES: ReadonlySet<string> = new Set(BANNER_SUBJECT_LIST.map((subject) => subject.code));
 
 export function canonicalSubject(raw: string): string | null {
   const key = foldSourceText(raw).trim().toLowerCase();
@@ -102,6 +98,32 @@ export function canonicalSubject(raw: string): string | null {
   // Latin codes we have not seen before are still usable as-is.
   if (/^[a-z]{2,4}$/.test(key)) return key.toUpperCase();
   return null;
+}
+
+/**
+ * The canonical subject for a code read from a structured Banner field: the
+ * subject column of its course or section listing, or of its prerequisite
+ * table. Khalid, 2026-10-12: Nahj covers every college, so every subject
+ * Banner's own list prints is accepted there, mapping to itself for the same
+ * reason the subjects above do, and keeping the mapping above where there is
+ * one: عال is still CS.
+ *
+ * This is deliberately not `canonicalSubject`. In free text a token is only a
+ * subject if a plan has used it as one, because some Banner subjects are also
+ * words plan prose uses for something else: نظم is الأنظمة in Banner and
+ * "نظم معلومات" in a CCIS plan note, and تقن is a computer diploma there and
+ * the information-technology department here. "نظم 2210" in a prerequisite
+ * cell must stay unparsed rather than become a law course, which is the
+ * plausible-and-wrong failure this file exists to prevent. In a code column
+ * there is no such ambiguity, so the full list is safe. The list is explicit:
+ * a subject a later term adds is rejected, and named in the importers' reject
+ * log, until it is added to banner-subjects.ts.
+ */
+export function bannerSubject(raw: string): string | null {
+  const known = canonicalSubject(raw);
+  if (known !== null) return known;
+  const key = foldSourceText(raw).trim();
+  return BANNER_CODES.has(key) ? key : null;
 }
 
 export function courseCode(subjectRaw: string, number: string): string | null {

@@ -183,10 +183,11 @@ keep exactly what the source published. Restating one source's own figure in a c
 not blending. Merging two sources into a single number is, and that is what stays forbidden.
 
 **P4 - No university credentials, ever.**
-There is no column for one and there never will be. Banner section data is captured by hand:
-Khalid logs into Banner in his own browser, does the 2FA himself, copies out the current
-section list, and imports it as a dated file. Nothing automated logs in, and no session,
-cookie, or credential is ever stored.
+There is no column for one and there never will be. Banner data is captured by Khalid, never by
+Nahj: he signs in himself, does the 2FA himself, and the course and section listings reach this
+repo as dated files, from a scraper he runs outside it. That scraper keeps its own login state,
+which is why it does not live here. Nothing in this repo logs in, and no session, cookie, or
+credential is ever stored in it, in a database, or in a file under it.
 
 **P5 - Deterministic code decides; the model explains.**
 `packages/core` decides what a student is eligible for and produces the ranking. The model
@@ -234,8 +235,9 @@ packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        Arabic name folding, scoring.
                        This is where correctness lives, and it carries the
                        tests to match.
-packages/db/           Drizzle schema, migrations, typed queries, the catalog
-                       and instructor importers. One source of truth.
+packages/db/           Drizzle schema, migrations, typed queries, the catalog,
+                       instructor and Banner course and section importers.
+                       One source of truth.
 packages/pipeline/     Scrapers and normalisers. CLI run by GitHub Actions.
 packages/llm/          Thin OpenRouter client + typed model registry + output schemas.
 course_profile table   Hand-curated, one row per course. THE PRODUCT. Written only by
@@ -307,7 +309,14 @@ pnpm nahj help                           # the command table, generated from it
 #                                        unbracketed Banner rule goes in
 #                                        BANNER_RULINGS; applying any other
 #                                        prerequisite decision is not built
-#   nahj banner import sections.tsv --term 202610
+#   nahj banner courses <file.json> --term 144810 [--captured <date>] [--dry-run]
+#   nahj banner sections <file.json> --term 144810 [--captured <date>] [--dry-run]
+#                                        built: Banner is captured by hand,
+#                                        a course listing and a section
+#                                        listing per term, and imported as
+#                                        dated files. Courses first. Every
+#                                        college, never only CCIS. Nothing
+#                                        here logs in
 #   nahj profile edit CS3320             versioned in course_profile_revision
 ```
 
@@ -369,6 +378,16 @@ a course on a string no other source will ever print. Seven of those subjects ar
 free electives come from, so this is not a corner. It is an explicit list, not a fallback: an
 Arabic prefix nobody has seen in a real plan is still rejected rather than guessed.
 
+That holds for free text, which is where a token is only a subject if a plan has used it as one.
+A subject read from a structured Banner field, the subject column of its course and section
+listings or of its prerequisite table, goes through `bannerSubject` instead, which also accepts
+every subject Banner's own list prints (`banner-subjects.ts`, 152 of them) and maps it to itself,
+because Nahj covers every college. Free text is deliberately not given that trust: Banner's `نظم`
+is الأنظمة and its `تقن` a computer diploma, while a CCIS plan note writes "نظم 2210" for نظم
+معلومات, so `canonicalSubject` still refuses both and "نظم 2210" in a cell stays unparsed instead
+of becoming a law course. A subject a later term adds is rejected by the importers, and named in
+their reject log, until it is added to the list.
+
 A source rarely hands over the characters a plan was typed in, and that damage comes before
 any of the folding above. A PDF stores the glyph it painted, so `pdftotext` returns `عال` as
 presentation forms outside the Arabic block, with bidi embedding controls sitting between the
@@ -377,6 +396,17 @@ subject and the number where a pattern expects whitespace. `foldSourceText` in
 both run it first. Its tests use codepoints captured from the real 1447 plan rather than
 hand-written ones. Without it every course code in every Arabic source reads as unparseable,
 which fails safe and is still useless.
+
+**A term is two files, and the import is additive.** Each term Khalid brings a course listing
+and a section listing from his own scraper, which stays outside this repo because it keeps a
+login state. `nahj banner courses` runs first, then `nahj banner sections`, both with `--term`.
+Importing a file twice leaves what one import would, and every row is written raw, one snapshot
+per subject, before anything reads it. A course keeps the facts of the newest listing it has been
+in, an older capture never overwrites a newer one, nothing is deleted when a later capture omits
+it, and `is_current` is never set by a file. `course.title_ar` and `credits` stay what a plan
+set, with Banner's own hours beside them in `banner_credit_hours`, and every disagreement is
+reported for a person to settle. A section's instructor is a name as printed in `instructor_raw`;
+the importer never writes `instructor_id`.
 
 **Ask before assuming a fact about the university.** Which cohorts are enrolled, whether a
 course is still offered, which page holds the current plan - these change and are not
@@ -399,10 +429,11 @@ all. `nahj schedule read` and `nahj schedule import` are what read it.
 | Neon, not Supabase, for the database | Supabase's free tier *pauses the project* after a week idle; our cron is weekly. PLAN §4.5. |
 | GitHub Actions, not Vercel Cron | Vercel Hobby caps function duration at 60s; a full scrape exceeds it. PLAN §4.13. |
 | No realtime database | Nothing here is realtime. Plans change yearly, sections per semester. PLAN §4.5. |
-| Banner is captured by hand, never automated | SAML + RSA two-step on every login, no unauthenticated endpoint. Khalid pulls sections in his own browser and imports them as a dated file. PLAN §4.2. |
+| Banner is captured by Khalid, never by Nahj | SAML + RSA two-step on every login, no unauthenticated endpoint. Khalid signs in and the listings arrive as dated files from a scraper he runs outside this repo, so no login state ever enters it. PLAN §4.2. |
 | Blackboard is never scraped | robots.txt, SSO, lecturer-owned material. Official course spec PDFs are the substitute. |
 | Auth ships at S5, not S1 | The core product does not need an account. PRD P7. |
 | `deepseek-v4-flash` and `-v4-pro` are text-only | Vision needs a separate model with `vision: true` in the registry. PLAN §4.3. |
+| Instructors' Banner ids and email addresses are never stored | The sections file carries both for every instructor, and Nahj has no use for either. `stripStaffIdentifiers` removes them before anything is written, raw snapshots included, and the normaliser never reads them. A name is all that is kept. |
 | The site never says who made it | The rule behind `USER_AGENT`, applied to everything Nahj publishes: no name, handle, repo link or contact address on any page, in any header, or in any URL a page makes the browser fetch. |
 
 ---

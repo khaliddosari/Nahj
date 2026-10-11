@@ -3,8 +3,9 @@
 // `unparsed`, never silently dropped. A dropped prerequisite means telling
 // a student they are eligible for a course they cannot register for.
 import { describe, expect, it } from "vitest";
+import { BANNER_SUBJECT_LIST } from "../src/banner-subjects.js";
 import { isOk, parsePrerequisites } from "../src/prereq.js";
-import { canonicalSubject, courseCode } from "../src/subjects.js";
+import { bannerSubject, canonicalSubject, courseCode } from "../src/subjects.js";
 
 describe("subject mapping", () => {
   // Verified against the 1447 CCIS plan by counting which prefix dominates
@@ -395,14 +396,6 @@ describe("the non-CCIS subjects the 1447 plan lists", () => {
     }
   });
 
-  // IS 1290 lists تسويق 301 as a business-college route to IS 1200. No plan
-  // prints it, so this is the one subject whose only witness is a Banner
-  // response, paired with its code by Banner's own subject list.
-  it("resolves the one subject only a Banner response has printed", () => {
-    expect(canonicalSubject("تسق")).toBe("تسق");
-    expect(courseCode("تسق", "301")).toBe("تسق301");
-  });
-
   it("still refuses an Arabic prefix nobody has seen in a plan", () => {
     expect(canonicalSubject("سلا")).toBe(null);
     expect(courseCode("سلا", "1101")).toBe(null);
@@ -411,6 +404,45 @@ describe("the non-CCIS subjects the 1447 plan lists", () => {
   it("does not disturb the CCIS subjects", () => {
     expect(canonicalSubject("عال")).toBe("CS");
     expect(canonicalSubject("احص")).toBe("STAT");
+  });
+});
+
+// Khalid, 2026-10-12: Nahj covers every college, so a subject read from a
+// structured Banner field (the subject column of its course and section
+// listings and of its prerequisite table) is accepted if Banner's own list
+// prints it. Free text is not given the same trust, because a few Banner
+// subjects are also words plan prose uses for something else.
+describe("the subjects Banner's own list prints", () => {
+  it("are all accepted from a structured Banner field, mapping to themselves", () => {
+    expect(BANNER_SUBJECT_LIST).toHaveLength(152);
+    expect(new Set(BANNER_SUBJECT_LIST.map((subject) => subject.code)).size).toBe(152);
+    for (const { code } of BANNER_SUBJECT_LIST) expect(bannerSubject(code), code).not.toBeNull();
+    expect(bannerSubject("تسق")).toBe("تسق");
+    expect(bannerSubject("سلا")).toBe("سلا");
+  });
+
+  it("keep a plan's Latin form for the subjects it already had one for", () => {
+    for (const [code, latin] of [["عال", "CS"], ["نال", "IS"], ["تال", "IT"], ["ريض", "MATH"], ["احص", "STAT"], ["فيز", "PHYS"], ["نجل", "ENG"]] as const) {
+      expect(BANNER_SUBJECT_LIST.some((subject) => subject.code === code)).toBe(true);
+      expect(bannerSubject(code)).toBe(latin);
+    }
+  });
+
+  it("still refuse a prefix that neither a plan nor Banner's list has", () => {
+    expect(bannerSubject("ضضض")).toBe(null);
+  });
+
+  // نظم is الأنظمة in Banner and "نظم معلومات" in a CCIS plan note. Resolving it
+  // in a prerequisite cell would turn an information-systems course into a law
+  // course without a sound, so free text keeps refusing it.
+  it("are not accepted from free text just for being listed", () => {
+    expect(BANNER_SUBJECT_LIST).toContainEqual({ code: "نظم", description: "الأنظمة" });
+    expect(bannerSubject("نظم")).toBe("نظم");
+    expect(canonicalSubject("نظم")).toBeNull();
+    expect(canonicalSubject("تقن")).toBeNull();
+    expect(canonicalSubject("سلا")).toBeNull();
+    expect(courseCode("نظم", "2210")).toBeNull();
+    expect(parsePrerequisites("نظم 2210").groups).toEqual([]);
   });
 });
 

@@ -108,6 +108,15 @@ export const course = pgTable("course", {
   descriptionEn: text("description_en"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // 015_course_banner_facts.sql: read off Banner's listing, never defaulted.
+  collegeCode: text("college_code"),
+  collegeNameAr: text("college_name_ar"),
+  departmentCode: text("department_code"),
+  departmentNameAr: text("department_name_ar"),
+  bannerCreditHours: numeric("banner_credit_hours", { precision: 4, scale: 1 }),
+  bannerLectureHours: numeric("banner_lecture_hours", { precision: 4, scale: 1 }),
+  bannerTerm: text("banner_term"),
+  bannerFetchedAt: timestamp("banner_fetched_at", { withTimezone: true }),
 });
 
 export const catalog = pgTable(

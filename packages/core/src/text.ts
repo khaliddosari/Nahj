@@ -24,3 +24,22 @@ export function foldSourceText(raw: string | null | undefined): string {
   if (!raw) return "";
   return String(raw).normalize("NFKC").replace(BIDI_CONTROL_RE, "");
 }
+
+/** The HTML entities Banner leaves in text it prints, such as the literal &nbsp; in a course title. */
+export function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&nbsp;/g, " ")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+/** A printed name or title as one clean line, or null when nothing is left. */
+export function tidyText(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const text = foldSourceText(decodeHtmlEntities(raw)).replace(/\s+/g, " ").trim();
+  return text === "" ? null : text;
+}

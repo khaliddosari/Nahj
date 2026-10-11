@@ -17,8 +17,9 @@
  */
 import { normaliseDigits } from "./prereq.js";
 import { applyBannerRuling } from "./banner-rulings.js";
-import { canonicalSubject } from "./subjects.js";
-import { foldSourceText } from "./text.js";
+import { BANNER_SUBJECT_LIST } from "./banner-subjects.js";
+import { bannerSubject } from "./subjects.js";
+import { decodeHtmlEntities, foldSourceText } from "./text.js";
 
 export interface BannerCondition {
   readonly kind: "course" | "test";
@@ -72,24 +73,22 @@ const CATALOG_HEADING = "المتطلبات السابقة للدليل";
 const PROGRAMME_HEADING = "المتطلبات السابقة حسب البرنامج";
 const NONE_SENTENCE = "لا توجد معلومات عن متطلبات سابقة";
 
-// Banner names a subject by its description. Only descriptions seen in a real
-// Banner response are mapped, the same rule the plan's alias map follows: one
-// nobody has seen is kept with no code rather than guessed at.
-//
-// The value is the code Banner's own subject list gives that description, and
-// it is turned into a canonical code by the same alias map every other source
-// goes through, so this file holds no second opinion about what عال is.
-const BANNER_SUBJECTS: Readonly<Record<string, string>> = {
-  "علوم الحاسب": "عال",
-  "نظم المعلومات": "نال",
-  "تقنية المعلومات": "تال",
-  "الرياضيات": "ريض",
-  "إحصاء": "احص",
-  "الفيزياء": "فيز",
-  "محاسبة": "حسب",
-  "التمويل والإستثمار": "مال",
-  "تسويق": "تسق",
-};
+// Banner names a subject by its description. Every description in Banner's own
+// subject list is mapped to the code that list pairs it with, and that code is
+// turned into a canonical one by the same alias map every other source goes
+// through, so this file holds no second opinion about what عال is. A
+// description that two subjects share (الأحياء is both اطب and حيا) names no
+// subject, so it is left out and the row keeps no code rather than a guess.
+// Anything not in the list is kept with no code, as it always was.
+const BANNER_SUBJECTS: Readonly<Record<string, string>> = (() => {
+  const codes = new Map<string, string[]>();
+  for (const { code, description } of BANNER_SUBJECT_LIST) {
+    codes.set(description, [...(codes.get(description) ?? []), code]);
+  }
+  return Object.fromEntries(
+    [...codes].flatMap(([description, matching]) => (matching.length === 1 ? [[description, matching[0]!]] : [])),
+  );
+})();
 
 // Khalid, 2026-10-12: 60 is a D, which simply means passed. Every rule seen so
 // far, 386 rows over 118 courses, asks for 60. This is his statement and not a
@@ -114,19 +113,8 @@ const MAX_WORK = 20_000;
 
 class TooLarge extends Error {}
 
-function decode(text: string): string {
-  return text
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(parseInt(dec, 10)))
-    .replace(/&nbsp;/g, " ")
-    .replace(/&quot;/g, '"')
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&");
-}
-
 function plain(html: string): string {
-  return foldSourceText(decode(html.replace(/<[^>]*>/g, " ")))
+  return foldSourceText(decodeHtmlEntities(html.replace(/<[^>]*>/g, " ")))
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -305,7 +293,7 @@ function readTable(table: string): BannerRuleSet {
     let condition: BannerCondition;
     if (subject !== null || number !== null) {
       const bannerCode = subject === null ? undefined : BANNER_SUBJECTS[subject];
-      const prefix = bannerCode === undefined ? null : canonicalSubject(bannerCode);
+      const prefix = bannerCode === undefined ? null : bannerSubject(bannerCode);
       if (subject !== null && prefix === null) warnings.push(`no code is known for the subject ${subject}`);
       const minGrade = normaliseDigits(cell(index.grade)) || null;
       const minGradeLetter = minGrade === null ? null : (BANNER_GRADE_LETTERS[minGrade] ?? null);

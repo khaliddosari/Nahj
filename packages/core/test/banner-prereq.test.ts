@@ -6,6 +6,8 @@
 import { describe, expect, it } from "vitest";
 
 import { parseBannerPrerequisites } from "../src/banner-prereq.js";
+import { BANNER_SUBJECT_LIST } from "../src/banner-subjects.js";
+import { bannerSubject } from "../src/subjects.js";
 import { CS1322, CS1360, IS1290 } from "./banner-fixtures.js";
 
 const REAL = `<section aria-labelledby="preReqs">
@@ -240,6 +242,27 @@ describe("naming the subjects a rule uses", () => {
     const parsed = parseBannerPrerequisites(page([{ subject, number, grade: "60" }]));
     expect(parsed.catalog.groups![0]!.options[0]).toMatchObject({ code, subject });
     expect(parsed.catalog.warnings).toEqual([]);
+  });
+
+  // Every subject Banner lists, so a rule in any college names its courses.
+  it("names a course in every subject Banner lists, by the description it prints", () => {
+    const shared = new Map<string, number>();
+    for (const { description } of BANNER_SUBJECT_LIST) shared.set(description, (shared.get(description) ?? 0) + 1);
+    let named = 0;
+    for (const { code, description } of BANNER_SUBJECT_LIST) {
+      if (shared.get(description)! > 1) continue;
+      const parsed = parseBannerPrerequisites(page([{ subject: description, number: "1001", grade: "60" }]));
+      expect(parsed.catalog.groups![0]!.options[0]!.code, description).toBe(`${bannerSubject(code)}1001`);
+      named++;
+    }
+    expect(named).toBe(150);
+  });
+
+  // اطب and حيا are both printed as الأحياء. Naming one of them would be a guess.
+  it("will not name a description that two subjects share", () => {
+    const parsed = parseBannerPrerequisites(page([{ subject: "الأحياء", number: "1001", grade: "60" }]));
+    expect(parsed.catalog.groups![0]!.options[0]).toMatchObject({ code: null, subject: "الأحياء" });
+    expect(parsed.catalog.warnings.join(" ")).toMatch(/الأحياء/);
   });
 
   it("reads the business-college route in IS 1290 as a real response prints it", () => {

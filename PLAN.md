@@ -285,6 +285,23 @@ easiest - whatever the page yields with least fuss) into a dated file, and a
 `nahj banner import <file> --term <code>` step reads it, stamps it with the capture date, and
 normalises it into the `term` and `section` tables.
 
+**Built 2026-10-12, as two JSON files per term and not a TSV.** Khalid's own scraper, which lives
+outside this repo because it keeps a login state and P4 says nothing here does, produces a
+course listing and a section listing for the term, covering every college. `nahj banner courses`
+and `nahj banner sections`, each with `--term <code>`, import them as dated files. The same two
+files come every term and the import is additive: a course keeps the facts of the newest listing
+it has been in, a section belongs to its term, and an older capture never overwrites a newer one.
+Courses go first, because a section needs its course.
+
+Every row is written to `raw_snapshot`, one snapshot per subject, before anything is
+interpreted, including the rows of a subject Nahj could not map. The sections file carries each
+instructor's Banner id and email address, which Nahj has no use for, so both are stripped before
+anything is stored and the normaliser never reads them. Instructor names are stored as printed
+and never linked to a person: that is a ruling for a human, and a link made by one survives a
+re-import. A capacity of 1000, 5000 or 9999 is a "no limit" marker, so no capacity is stored for
+it. The first term, 144810, is 11,822 courses over 152 subjects and 30 colleges, and 15,674
+sections with 29,545 meetings, and 118 of the 165 courses a plan names have a section.
+
 | Option | Pros | Cons |
 |---|---|---|
 | **A. Manual capture in your own browser, once per semester** ✅ | Works today. No browser dependency to install, nothing automated logs in, no session or cookie ever stored. ~10 minutes of your time. | Requires you specifically. A copy-paste chore each semester. Bus factor of 1. |
@@ -598,6 +615,18 @@ we hold, unlike STA and PHY where two documents agreed on the numbers, so invent
 would key a course on a string no other source will ever print. It is an explicit list rather
 than a blanket fallback, so an Arabic prefix nobody has seen in a real plan is still rejected,
 which is what D asks for.
+
+**Decided 2026-10-12: D applies to free text, and Banner's own list is trusted in a code
+column.** Nahj covers every college, and Banner lists 152 subjects, of which a plan had printed
+32. A subject read from a structured Banner field, the subject column of its course and section
+listings or of its prerequisite table, is accepted if Banner's own list prints it
+(`bannerSubject`, from `banner-subjects.ts`, an explicit list and not a fallback) and maps to
+itself. Free text is not given the same trust, and that is not caution for its own sake: Banner
+has a subject `نظم` that is الأنظمة, and `تقن`, a computer diploma, while a CCIS plan note writes
+"نظم 2210" for نظم معلومات and the department word is exactly what the old map got wrong. So
+`canonicalSubject` is unchanged and still refuses both, and a prerequisite cell that says
+"نظم 2210" stays unparsed rather than becoming a law course. A subject a later term adds is
+rejected by the importers, and named in their reject log, until it is added to the list.
 
 "Normalisation" turned out to be two layers, not one. Arabic-Indic digits (`١١١٠`) are the
 layer this section was written about. Underneath it sits the encoding the source actually

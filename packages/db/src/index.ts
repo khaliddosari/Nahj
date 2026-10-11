@@ -16,6 +16,17 @@ export {
   type CatalogImportResult,
 } from "./catalog-import.js";
 export {
+  importBannerCatalog,
+  type BannerCatalogImportOptions,
+  type BannerCatalogImportResult,
+  type Disagreement,
+} from "./banner-catalog-import.js";
+export {
+  importBannerSections,
+  type BannerSectionsImportOptions,
+  type BannerSectionsImportResult,
+} from "./banner-sections-import.js";
+export {
   importUnirate,
   instructorsWithoutCollege,
   unconfirmedAliases,

@@ -9,6 +9,7 @@
  * reading the exit code.
  */
 
+import { bannerCourses, bannerSections } from "./banner-import.js";
 import { planImport } from "./plan-import.js";
 import { planRead } from "./plan-read.js";
 import { review } from "./review.js";
@@ -91,11 +92,18 @@ export const COMMANDS: readonly Command[] = [
     run: null,
   },
   {
-    name: "banner import",
-    args: "<sections.tsv> --term <term>",
-    summary: "Import a hand-exported Banner section list. Nothing automated logs in.",
+    name: "banner courses",
+    args: "<courses.json> --term <code> [--captured <date>] [--dry-run]",
+    summary: "Import a hand-captured Banner course listing, every college. Nothing logs in.",
     stage: "S1",
-    run: null,
+    run: bannerCourses,
+  },
+  {
+    name: "banner sections",
+    args: "<sections.json> --term <code> [--captured <date>] [--dry-run]",
+    summary: "Import a hand-captured Banner section listing. Staff ids and emails are dropped first.",
+    stage: "S1",
+    run: bannerSections,
   },
   {
     name: "review",

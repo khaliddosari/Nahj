@@ -78,6 +78,11 @@ export async function putSnapshot(
     key: string;
     url: string | null;
     payload: unknown;
+    /**
+     * When the content was captured, for a file taken earlier than it is
+     * imported. Left out, it is now, which is right for a scraper.
+     */
+    fetchedAt?: Date;
   },
 ): Promise<SnapshotResult> {
   const rows = await db
@@ -89,6 +94,7 @@ export async function putSnapshot(
       url: input.url,
       contentHash: contentHash(input.payload),
       payload: input.payload as never,
+      ...(input.fetchedAt ? { fetchedAt: input.fetchedAt } : {}),
     })
     .onConflictDoNothing({
       target: [rawSnapshot.source, rawSnapshot.key, rawSnapshot.contentHash],

@@ -43,7 +43,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 410 tests, no database, no network
+pnpm test                       # 473 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -75,6 +75,16 @@ The 1445 and transit plans take their prerequisites from the ABET syllabi instea
 `pnpm nahj syllabus import <file.pdf> --program <code> --cohort <year>`, which works the same
 way. It needs that cohort's plan imported first, and the 1444 and 1445 plan PDFs on disk are
 excerpts of their reports, so none is yet.
+
+Banner's own listings are the other source, and cover every college. Each term two files come
+from a hand-run scraper, a course listing and a section listing, and are imported courses first
+(`--dry-run` to look before writing). Importing a file twice leaves the database as one import
+would, and nothing in a later capture deletes what an earlier one said:
+
+```bash
+pnpm nahj banner courses  courses_144810.json  --term 144810
+pnpm nahj banner sections sections_144810.json --term 144810
+```
 
 Then `pnpm dev` and open `/programmes`. The pages read from the database, so they need
 `DATABASE_URL`; the production build does not, because every page that touches data is
