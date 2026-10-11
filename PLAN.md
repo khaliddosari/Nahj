@@ -495,15 +495,35 @@ names only CS 1495. For anyone registering now that makes them more authoritativ
 document, and P1 is about exactly that question.
 
 `parseBannerPrerequisites` in `packages/core` reads them. It rewrites the table into ANDed
-requirements of ORed options exactly, keeps every minimum grade as printed, maps a subject only
-from a description seen in a real response, and refuses to choose an order for و and أو mixed
-without brackets. Two things are open, both Khalid's:
+requirements of ORed options exactly, and removes only what that rewrite repeats: an option
+listed twice, a requirement that contains another. That is what lets CS 1322, printed as twelve
+and-pairs, read as the two requirements it is instead of 4,096. It keeps every minimum grade as
+printed, maps a subject only from a description seen in a real response (eight so far, each paired
+with its code by Banner's own subject list and made canonical by the same alias map as every other
+source), and refuses to choose an order for و and أو mixed without brackets. For those rules only,
+a reading Khalid has given for one course lives in `banner-rulings.ts`, keyed on the course and on
+the rule exactly as the parser prints it, so a rule Banner changes goes back to being refused. Two
+exist, IT 1392 and IS 1497, both given 2026-10-12.
 
-- **How the pages arrive.** §4.2 found no unauthenticated way into Banner. If these pages need
-  a login, nothing may fetch them automatically (P4), and the choice is between capturing them
-  by hand each term and §4.2's option B.
-- **What 60 means.** Banner's minimum grades are numbers, and `evaluate()` reads letters. Until
-  Imam's mark-to-grade scale is confirmed from a source, a numeric minimum must not reach it.
+Run over the 166 courses the 1447 plan names (term 144810, captured 2026-10-11): 121 have rules,
+45 state there are none, none is unreadable, all 410 option rows name a course, and every minimum
+is 60. Before the subject names, the grade and the two rulings, 73 of the 118 courses with rules
+held a row the parser could not name and three were unreadable.
+
+Two things that were open are answered:
+
+- **How the pages arrive.** They need a login through the university's SSO, so nothing automated
+  logs in for them (P4). A session is also more than one `JSESSIONID`: the browser sends two, plus
+  several other cookies, and Banner answered a request carrying only one with its login page.
+  Khalid captured these through a session he signed in to himself, partly through a browser pane
+  and partly with a small tool he gave that session to, held in memory and never stored. The tool
+  is not in the repo, because it uses a session and P4 says nothing automated does. Whether it, or
+  a `nahj banner capture`, belongs here is still his call.
+- **What 60 means.** 60 is a D, which simply means passed (Khalid, 2026-10-12: his statement, not
+  a university document). `evaluate()` already counts a course only if it was passed, and
+  `gradePoints("60")` is null, so the parser carries `minGradeLetter: "D"` beside the printed 60.
+  No other number is given a letter. A minimum with no letter is a requirement of unknown
+  strength and must never be dropped.
 
 **Resolved for 1447 CS, and it was a third document.** The Banner plan report carries no
 prerequisite column anywhere in its 12 pages, checked across all six programmes, but the

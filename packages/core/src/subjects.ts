@@ -88,6 +88,13 @@ const OBSERVED_SUBJECTS = [
 ];
 for (const subject of OBSERVED_SUBJECTS) SUBJECT_ALIASES[subject] ??= subject;
 
+// The one subject whose only witness is a Banner response rather than a plan:
+// IS 1290 lists تسويق 301 as a business-college route to IS 1200. Banner's own
+// subject list pairs that description with تسق. It maps to itself for the same
+// reason the subjects above do.
+const BANNER_ONLY_SUBJECTS = ["تسق"];
+for (const subject of BANNER_ONLY_SUBJECTS) SUBJECT_ALIASES[subject] ??= subject;
+
 export function canonicalSubject(raw: string): string | null {
   const key = foldSourceText(raw).trim().toLowerCase();
   const alias = SUBJECT_ALIASES[key];

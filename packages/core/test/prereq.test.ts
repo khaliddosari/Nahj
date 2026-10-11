@@ -395,6 +395,14 @@ describe("the non-CCIS subjects the 1447 plan lists", () => {
     }
   });
 
+  // IS 1290 lists تسويق 301 as a business-college route to IS 1200. No plan
+  // prints it, so this is the one subject whose only witness is a Banner
+  // response, paired with its code by Banner's own subject list.
+  it("resolves the one subject only a Banner response has printed", () => {
+    expect(canonicalSubject("تسق")).toBe("تسق");
+    expect(courseCode("تسق", "301")).toBe("تسق301");
+  });
+
   it("still refuses an Arabic prefix nobody has seen in a plan", () => {
     expect(canonicalSubject("سلا")).toBe(null);
     expect(courseCode("سلا", "1101")).toBe(null);

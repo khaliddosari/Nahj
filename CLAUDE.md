@@ -138,6 +138,23 @@ digit apart. `catalogCourseCodes` is how an importer finds out, and `nahj schedu
 names every such course rather than skipping it quietly. A course with no prerequisites
 produces no group at all, so nothing further down the chain can see it go missing.
 
+**A rule that mixes و and أو without brackets is refused, never read.** Which binds first is not
+on Banner's page, and the two readings admit different students: IS 1497 ends "1290 و 1390 أو
+401", and one reading lets an old-plan student in with 401 alone while the other turns them
+away. `parseBannerPrerequisites` leaves such a rule unreadable and chooses no precedence, ever.
+A reading Khalid has given for one course lives in `BANNER_RULINGS`
+(`packages/core/src/banner-rulings.ts`), applied only when the caller passes the course code,
+keyed on the course and on the rule exactly as the parser prints it, so a rule Banner changes
+goes back to being refused. It must account for every row once. A ruling is his word for that
+course, shown as a person's reading, and never a rule the parser applies to the next one. IT 1392
+and IS 1497 are the two there are.
+
+**A minimum grade has a letter only where one is known.** Banner prints 60, which Khalid has said
+is a D, a bare pass. `BannerCondition.minGradeLetter` carries that beside the printed number, and
+no other number is given a letter. `evaluate()` reads letters and `gradePoints("60")` is null, so
+a number passed through unchanged would never be satisfied, and a minimum with no letter is a
+requirement of unknown strength: it must not be dropped and must not be read as a pass.
+
 **P2 - Never invent, always attribute.**
 Every fact on a page carries `source_url` and `fetched_at`, and the UI renders them. If you
 cannot say where a number came from, it does not go on the page.
@@ -212,7 +229,8 @@ packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        PDF geometry, plan-table, syllabus and schedule-sheet
                        reconstruction, catalog and prerequisite normalisation,
                        prerequisite parsing, reading Banner's prerequisite
-                       table, eligibility, walking the prerequisite graph,
+                       table and the rulings on the rules it refuses,
+                       eligibility, walking the prerequisite graph,
                        Arabic name folding, scoring.
                        This is where correctness lives, and it carries the
                        tests to match.
@@ -285,8 +303,10 @@ pnpm nahj help                           # the command table, generated from it
 #                                        context to decide, read-only. An
 #                                        instructor ruling is applied by adding
 #                                        it to UNIRATE_SAME_PERSON and
-#                                        re-importing; applying a prerequisite
-#                                        decision is not built
+#                                        re-importing. A reading of an
+#                                        unbracketed Banner rule goes in
+#                                        BANNER_RULINGS; applying any other
+#                                        prerequisite decision is not built
 #   nahj banner import sections.tsv --term 202610
 #   nahj profile edit CS3320             versioned in course_profile_revision
 ```
@@ -390,7 +410,9 @@ all. `nahj schedule read` and `nahj schedule import` are what read it.
 ## What to hand back to Khalid rather than decide
 
 - Elective scorer weights - they encode a judgement about what "good for this student" means
-- Whether a flagged prerequisite rule is correct - read it, do not guess it
+- Whether a flagged prerequisite rule is correct - read it, do not guess it. The readings he
+  has given for rules Banner prints without brackets live in `BANNER_RULINGS`, one course at a
+  time, and a ruling goes in only on his word
 - Whether an instructor alias match is the same person, **except** the one case Khalid has
   already ruled on: two profiles from one source whose folded names and stated departments both
   match are merged automatically. Anything less than that still waits. His rulings on the rest

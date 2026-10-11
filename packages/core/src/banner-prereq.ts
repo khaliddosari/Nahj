@@ -16,6 +16,8 @@
  * tells a student a rule is met when it is not.
  */
 import { normaliseDigits } from "./prereq.js";
+import { applyBannerRuling } from "./banner-rulings.js";
+import { canonicalSubject } from "./subjects.js";
 import { foldSourceText } from "./text.js";
 
 export interface BannerCondition {
@@ -26,8 +28,14 @@ export interface BannerCondition {
   readonly subject: string | null;
   readonly number: string | null;
   readonly level: string | null;
-  /** Exactly as printed. What a number such as 60 means on Imam's scale is not settled here. */
+  /** Exactly as printed. */
   readonly minGrade: string | null;
+  /**
+   * The letter a printed minimum stands for, where one is known. A minimum
+   * with no letter is a requirement of unknown strength, not a bare pass, and
+   * must never be dropped or read as one.
+   */
+  readonly minGradeLetter: string | null;
   readonly test: string | null;
   readonly minScore: string | null;
 }
@@ -49,6 +57,10 @@ export interface BannerRuleSet {
   /** The expression as the rows spell it, for whoever reviews it. */
   readonly expression: string;
   readonly warnings: readonly string[];
+  /** Every row, in order, whatever the state. A reading given by a person is built from these. */
+  readonly conditions: readonly BannerCondition[];
+  /** Set when `groups` are a person's reading of a rule the parser refused, never when it read the rule itself. */
+  readonly ruling: { readonly by: string; readonly on: string; readonly reading: string } | null;
 }
 
 export interface BannerPrerequisites {
@@ -63,9 +75,26 @@ const NONE_SENTENCE = "لا توجد معلومات عن متطلبات سابق
 // Banner names a subject by its description. Only descriptions seen in a real
 // Banner response are mapped, the same rule the plan's alias map follows: one
 // nobody has seen is kept with no code rather than guessed at.
+//
+// The value is the code Banner's own subject list gives that description, and
+// it is turned into a canonical code by the same alias map every other source
+// goes through, so this file holds no second opinion about what عال is.
 const BANNER_SUBJECTS: Readonly<Record<string, string>> = {
-  "علوم الحاسب": "CS",
+  "علوم الحاسب": "عال",
+  "نظم المعلومات": "نال",
+  "تقنية المعلومات": "تال",
+  "الرياضيات": "ريض",
+  "إحصاء": "احص",
+  "الفيزياء": "فيز",
+  "محاسبة": "حسب",
+  "التمويل والإستثمار": "مال",
+  "تسويق": "تسق",
 };
+
+// Khalid, 2026-10-12: 60 is a D, which simply means passed. Every rule seen so
+// far, 386 rows over 118 courses, asks for 60. This is his statement and not a
+// university document, so no other number is translated on the strength of it.
+const BANNER_GRADE_LETTERS: Readonly<Record<string, string>> = { "60": "D" };
 
 const COLUMNS = {
   join: "و / أو",
@@ -77,7 +106,13 @@ const COLUMNS = {
   grade: "الدرجة",
 } as const;
 
+// A rule that still needs more than this many requirements after the repeats
+// are removed is not one a person could read either, so it goes to a human.
 const MAX_GROUPS = 64;
+// Bounds the work of one rewrite step, before the repeats are removed.
+const MAX_WORK = 20_000;
+
+class TooLarge extends Error {}
 
 function decode(text: string): string {
   return text
@@ -112,11 +147,17 @@ function section(html: string, heading: string): string | null {
   return null;
 }
 
-const unreadable = (expression: string, warning: string): BannerRuleSet => ({
+const unreadable = (
+  expression: string,
+  warning: string,
+  conditions: readonly BannerCondition[] = [],
+): BannerRuleSet => ({
   state: "unreadable",
   groups: null,
   expression,
   warnings: [warning],
+  conditions,
+  ruling: null,
 });
 
 type Node =
@@ -160,13 +201,57 @@ function parseExpression(tokens: readonly Token[]): { node: Node } | { problem: 
   return { node };
 }
 
+const optionKey = (condition: BannerCondition): string =>
+  [
+    condition.kind,
+    condition.code ?? `${condition.subject}|${condition.number}`,
+    condition.level,
+    condition.minGrade,
+    condition.test,
+    condition.minScore,
+  ].join("\u0001");
+
+/**
+ * Removes what the rewrite repeats, and nothing else: an option listed twice in
+ * one requirement, a requirement listed twice, and any requirement that holds
+ * every option of another. That last one cannot fail while the smaller one
+ * holds, so dropping it changes no student's answer. Options are compared as
+ * printed, so CS1111 at 60 and CS1111 at 70 stay distinct.
+ */
+function simplify(groups: BannerCondition[][]): BannerCondition[][] {
+  const tidy = groups.map((group) => {
+    const seen = new Set<string>();
+    return group.filter((option) => {
+      const key = optionKey(option);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  });
+  const keyed = tidy.map((group) => ({ group, keys: new Set(group.map(optionKey)) }));
+  return keyed
+    .filter(
+      (entry, at) =>
+        !keyed.some(
+          (other, to) =>
+            to !== at &&
+            other.keys.size <= entry.keys.size &&
+            [...other.keys].every((key) => entry.keys.has(key)) &&
+            (other.keys.size < entry.keys.size || to < at),
+        ),
+    )
+    .map((entry) => entry.group);
+}
+
 /** Exact conversion to ANDed requirements of ORed options. */
 function requirements(node: Node): BannerCondition[][] {
   if (node.kind === "condition") return [[node.condition]];
-  if (node.kind === "and") return node.children.flatMap(requirements);
-  return node.children.map(requirements).reduce((left, right) =>
-    left.flatMap((a) => right.map((b) => [...a, ...b])),
-  );
+  const parts = node.children.map(requirements);
+  if (node.kind === "and") return simplify(parts.flat());
+  return parts.reduce((left, right) => {
+    if (left.length * right.length > MAX_WORK) throw new TooLarge(`${left.length * right.length} combinations`);
+    return simplify(left.flatMap((a) => right.map((b) => [...a, ...b])));
+  });
 }
 
 function spell(condition: BannerCondition): string {
@@ -192,6 +277,7 @@ function readTable(table: string): BannerRuleSet {
   const warnings: string[] = [];
   const tokens: Token[] = [];
   const spelled: string[] = [];
+  const conditions: BannerCondition[] = [];
   const body = tagContents(table, "tbody")[0] ?? "";
   const rows = tagContents(body, "tr").map((row) => tagContents(row, "td").map(plain));
   if (rows.length === 0) return unreadable(plain(table), "the table has no rows");
@@ -218,15 +304,23 @@ function readTable(table: string): BannerRuleSet {
     const test = cell(index.test) || null;
     let condition: BannerCondition;
     if (subject !== null || number !== null) {
-      const prefix = subject === null ? undefined : BANNER_SUBJECTS[subject];
-      if (subject !== null && prefix === undefined) warnings.push(`no code is known for the subject ${subject}`);
+      const bannerCode = subject === null ? undefined : BANNER_SUBJECTS[subject];
+      const prefix = bannerCode === undefined ? null : canonicalSubject(bannerCode);
+      if (subject !== null && prefix === null) warnings.push(`no code is known for the subject ${subject}`);
+      const minGrade = normaliseDigits(cell(index.grade)) || null;
+      const minGradeLetter = minGrade === null ? null : (BANNER_GRADE_LETTERS[minGrade] ?? null);
+      if (minGrade !== null && minGradeLetter === null) {
+        const note = `no letter grade is known for a minimum of ${minGrade}`;
+        if (!warnings.includes(note)) warnings.push(note);
+      }
       condition = {
         kind: "course",
         code: prefix && number ? `${prefix}${number}` : null,
         subject,
         number,
         level: cell(index.level) || null,
-        minGrade: normaliseDigits(cell(index.grade)) || null,
+        minGrade,
+        minGradeLetter,
         test: null,
         minScore: null,
       };
@@ -238,12 +332,14 @@ function readTable(table: string): BannerRuleSet {
         number: null,
         level: null,
         minGrade: null,
+        minGradeLetter: null,
         test,
         minScore: normaliseDigits(cell(index.score)) || null,
       };
     } else {
       return unreadable(plain(table), `row ${position + 1} names no course and no test`);
     }
+    conditions.push(condition);
 
     const opens = (opening.match(/\(/g) ?? []).length;
     const closes = (closing.match(/\)/g) ?? []).length;
@@ -255,17 +351,27 @@ function readTable(table: string): BannerRuleSet {
 
   const expression = spelled.join(" ");
   const parsed = parseExpression(tokens);
-  if ("problem" in parsed) return { ...unreadable(expression, parsed.problem), warnings: [parsed.problem, ...warnings] };
+  if ("problem" in parsed) {
+    return { ...unreadable(expression, parsed.problem, conditions), warnings: [parsed.problem, ...warnings] };
+  }
 
-  const groups = requirements(parsed.node);
+  let groups: BannerCondition[][];
+  try {
+    groups = requirements(parsed.node);
+  } catch (error) {
+    if (!(error instanceof TooLarge)) throw error;
+    return unreadable(expression, `the expression is too large to rewrite exactly (${error.message})`, conditions);
+  }
   if (groups.length > MAX_GROUPS) {
-    return unreadable(expression, `the expression expands to ${groups.length} requirements`);
+    return unreadable(expression, `the expression expands to ${groups.length} requirements`, conditions);
   }
   return {
     state: "rules",
     groups: groups.map((options) => ({ options })),
     expression,
     warnings,
+    conditions,
+    ruling: null,
   };
 }
 
@@ -276,13 +382,21 @@ function readSection(html: string, heading: string): BannerRuleSet {
   if (tables.length > 1) return unreadable(plain(content), "the section holds more than one table");
   if (tables.length === 1) return readTable(content);
   const text = plain(content).replace(/[.\s]+$/, "");
-  if (text === NONE_SENTENCE) return { state: "none", groups: [], expression: "", warnings: [] };
+  if (text === NONE_SENTENCE) {
+    return { state: "none", groups: [], expression: "", warnings: [], conditions: [], ruling: null };
+  }
   return unreadable(text, "the section is neither a table nor the sentence that says there is none");
 }
 
-export function parseBannerPrerequisites(html: string): BannerPrerequisites {
-  return {
-    catalog: readSection(html, CATALOG_HEADING),
-    programme: readSection(html, PROGRAMME_HEADING),
+/**
+ * `courseCode` is the canonical code of the course the page belongs to. It is
+ * only used to look for a ruling on a rule the parser refused, so leaving it
+ * out reads exactly what the page says and nothing more.
+ */
+export function parseBannerPrerequisites(html: string, courseCode?: string): BannerPrerequisites {
+  const read = (heading: string) => {
+    const rules = readSection(html, heading);
+    return courseCode === undefined ? rules : applyBannerRuling(courseCode, rules);
   };
+  return { catalog: read(CATALOG_HEADING), programme: read(PROGRAMME_HEADING) };
 }
