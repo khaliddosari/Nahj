@@ -211,8 +211,9 @@ apps/web/              Next.js 15 App Router. RTL, Arabic-first, mobile-first.
 packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        PDF geometry, plan-table, syllabus and schedule-sheet
                        reconstruction, catalog and prerequisite normalisation,
-                       prerequisite parsing, eligibility, walking the
-                       prerequisite graph, Arabic name folding, scoring.
+                       prerequisite parsing, reading Banner's prerequisite
+                       table, eligibility, walking the prerequisite graph,
+                       Arabic name folding, scoring.
                        This is where correctness lives, and it carries the
                        tests to match.
 packages/db/           Drizzle schema, migrations, typed queries, the catalog

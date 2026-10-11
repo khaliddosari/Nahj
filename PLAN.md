@@ -486,6 +486,25 @@ messy PDFs and Word documents.
 `confidence`, land in the human review queue, and any conflict is *shown to the student* rather
 than resolved silently. `prerequisite_group.derived_from` exists precisely for this.
 
+**Banner's own prerequisite table is the better source, found 2026-10-11.** A course's page
+in Banner carries the rules registration itself checks, in two sections: "للدليل", which every
+student registers under, and "حسب البرنامج", which a programme can add to. They are per course
+rather than per cohort, and they already span plan versions: one rule reads CS 1492 or CS 1495,
+each at a minimum grade of 60, so a student from either plan meets it, where the 1447 sheet
+names only CS 1495. For anyone registering now that makes them more authoritative than any plan
+document, and P1 is about exactly that question.
+
+`parseBannerPrerequisites` in `packages/core` reads them. It rewrites the table into ANDed
+requirements of ORed options exactly, keeps every minimum grade as printed, maps a subject only
+from a description seen in a real response, and refuses to choose an order for و and أو mixed
+without brackets. Two things are open, both Khalid's:
+
+- **How the pages arrive.** §4.2 found no unauthenticated way into Banner. If these pages need
+  a login, nothing may fetch them automatically (P4), and the choice is between capturing them
+  by hand each term and §4.2's option B.
+- **What 60 means.** Banner's minimum grades are numbers, and `evaluate()` reads letters. Until
+  Imam's mark-to-grade scale is confirmed from a source, a numeric minimum must not reach it.
+
 **Resolved for 1447 CS, and it was a third document.** The Banner plan report carries no
 prerequisite column anywhere in its 12 pages, checked across all six programmes, but the
 **two-semester schedule sheet** does, and it is clean: 53 courses, 69 requirements, every one
