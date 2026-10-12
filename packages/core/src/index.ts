@@ -6,6 +6,7 @@ export * from "./banner-rulings.js";
 export * from "./banner-sections.js";
 export * from "./banner-subjects.js";
 export * from "./banner-term.js";
+export * from "./unirate-scrape.js";
 export * from "./prereq.js";
 export * from "./prerequisites.js";
 export * from "./schedule.js";

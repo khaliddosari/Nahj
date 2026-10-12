@@ -6,8 +6,9 @@ courses to take, and whether they can even take them.
 Unofficial, non-commercial, volunteer. Not affiliated with the university.
 
 **Stage: S1, partly, and most of S2.** The official plan report and the unirate capture are
-parsed, checked and imported: six catalogs, 165 courses, 31 elective pools, 714 instructors,
-and the 1447 CS prerequisite graph: 69 rules, none needing review. A level-7 CS student
+parsed, checked and imported: six catalogs, 165 courses, 31 elective pools, 3,738 instructors
+(714 from the first capture), Banner's course and section listings for term 144810, and the
+1447 CS prerequisite graph: 69 rules, none needing review. A level-7 CS student
 evaluates to 15 of the 19 departmental electives eligible, with the other four naming the
 course that blocks them. `/programmes`, `/courses` and `/instructors` render the catalog, a
 course page shows its prerequisites per cohort and what taking it unlocks, and
@@ -43,7 +44,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 473 tests, no database, no network
+pnpm test                       # 486 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -227,8 +228,9 @@ figure in a common unit is not blending; merging two sources into one number is.
 The UI holds the same line. `RatingList` renders one card per profile, each with its own
 figure, scale, review count, link and read date, and there is no component or query field that
 could carry a combined number. Per profile rather than per source, because one source can hold
-several pages for one person: unirate does for eight people, and each page is its own card. An instructor nobody has rated is rendered as unrated, never as
-a zero, which is 125 of the 714 in the current capture.
+several pages for one person: unirate does for 155 names, 97 of them extra pages merged onto
+their person, and each page is its own card. An instructor nobody has rated is rendered as
+unrated, never as a zero, which is 507 of the 3,738 in the current capture.
 
 ### Migrations are immutable
 

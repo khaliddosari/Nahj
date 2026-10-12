@@ -11,7 +11,12 @@
  * history of the site changing rather than a history of me running a
  * command.
  */
-import { parseUnirateCapture, UNIRATE_SAME_PERSON, type UnirateCapture } from "@nahj/core";
+import {
+  parseUnirateCapture,
+  UNIRATE_SAME_PERSON,
+  unirateScrapeToCapture,
+  type UnirateCapture,
+} from "@nahj/core";
 import {
   connect,
   finishRun,
@@ -20,14 +25,35 @@ import {
   startRun,
   type SourceKindValue,
 } from "@nahj/db";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 
 const SOURCE: SourceKindValue = "unirate";
 
-function parseArgs(argv: readonly string[]): { file: string; dryRun: boolean } {
-  const file = argv.find((arg) => !arg.startsWith("--"));
-  if (!file) throw new Error("usage: nahj unirate import <file.json> [--dry-run]");
-  return { file, dryRun: argv.includes("--dry-run") };
+// The university the first capture named, so a later capture lands in the same
+// snapshot series instead of starting a second one.
+const UNIVERSITY = "جامعة الإمام محمد بن سعود الإسلامية";
+
+const USAGE = "nahj unirate import <file.json> [--captured <date>] [--university <name>] [--dry-run]";
+
+function parseArgs(argv: readonly string[]): {
+  file: string;
+  dryRun: boolean;
+  captured: string | null;
+  university: string;
+} {
+  const flag = (name: string): string | null => {
+    const at = argv.indexOf(name);
+    return at < 0 ? null : (argv[at + 1] ?? null);
+  };
+  const values = new Set([flag("--captured"), flag("--university")]);
+  const file = argv.find((arg) => !arg.startsWith("--") && !values.has(arg));
+  if (!file) throw new Error(`usage: ${USAGE}`);
+  return {
+    file,
+    dryRun: argv.includes("--dry-run"),
+    captured: flag("--captured"),
+    university: flag("--university") ?? UNIVERSITY,
+  };
 }
 
 function report(capture: UnirateCapture): void {
@@ -69,12 +95,27 @@ function report(capture: UnirateCapture): void {
 }
 
 export async function unirateImport(argv: readonly string[]): Promise<void> {
-  const { file, dryRun } = parseArgs(argv);
+  const { file, dryRun, captured, university } = parseArgs(argv);
   const raw: unknown = JSON.parse(await readFile(file, "utf8"));
-  const capture = parseUnirateCapture(raw, UNIRATE_SAME_PERSON);
+
+  // The newer scraper writes a bare array and no capture time. The time is the
+  // file's own date unless --captured says otherwise, and the report says which.
+  const scraped = Array.isArray(raw);
+  let capturedFrom = "the capture";
+  let payload: unknown = raw;
+  if (scraped) {
+    const scrapedAt = captured !== null ? new Date(captured) : (await stat(file)).mtime;
+    if (Number.isNaN(scrapedAt.getTime())) throw new Error(`--captured is not a date: ${JSON.stringify(captured)}`);
+    capturedFrom = captured !== null ? "--captured" : "the file's own date";
+    payload = unirateScrapeToCapture(raw, { university, scrapedAt });
+  }
+  const capture = parseUnirateCapture(payload, UNIRATE_SAME_PERSON);
 
   console.log(`\n${file}`);
-  console.log(`  ${capture.university}, captured ${capture.scrapedAt?.toISOString() ?? "at an unstated time"}`);
+  console.log(
+    `  ${capture.university}, captured ${capture.scrapedAt?.toISOString() ?? "at an unstated time"}` +
+      `${scraped ? ` (from ${capturedFrom})` : ""}`,
+  );
   report(capture);
 
   if (dryRun) {
@@ -91,6 +132,7 @@ export async function unirateImport(argv: readonly string[]): Promise<void> {
       key: `unirate:capture:${capture.university}`,
       url: null,
       payload: raw,
+      ...(scraped && capture.scrapedAt ? { fetchedAt: capture.scrapedAt } : {}),
     });
 
     const result = await importUnirate(db, capture, SOURCE);

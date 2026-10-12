@@ -198,8 +198,9 @@ the eligible set before display.
 No data renders as "no data yet," never as a confident guess. Stale sources show their age.
 A source that has not refreshed in 30 days gets a banner.
 
-The unirate capture is what this looks like in practice: 125 of its 714 instructors show
-"0%" on a page nobody has rated, and that is not a score of zero. They are stored with a null
+The unirate capture is what this looks like in practice: 125 of the first capture's 714
+instructors, and 507 of the full run's 3,738, show "0%" on a page nobody has rated, and that
+is not a score of zero. They are stored with a null
 `score_percent`, a `review_count` of 0, and `raw_score` still holding the "0%" the site
 printed, so the reading stays auditable and no professor gets a made-up zero on their page.
 
@@ -296,9 +297,13 @@ pnpm nahj help                           # the command table, generated from it
 #                                        the page, and a capture whose blocks do not
 #                                        reconcile is refused before anything is written
 #   nahj scrape all|plans|qeeem|box
-#   nahj unirate import <file.json> [--dry-run]
+#   nahj unirate import <file.json> [--captured <date>] [--dry-run]
 #                                        built: unirate is captured by hand, like
 #                                        Banner, and imported as a dated file.
+#                                        Reads the original capture, and the
+#                                        newer scraper's bare array, whose
+#                                        capture time is the file's own date
+#                                        unless --captured says otherwise.
 #                                        Nothing here logs in
 #   nahj normalize plans --cohort 1447
 #   nahj review instructors|prereqs      built: prints a queue with the

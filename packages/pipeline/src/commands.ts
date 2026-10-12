@@ -79,7 +79,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     name: "unirate import",
-    args: "<file.json> [--dry-run]",
+    args: "<file.json> [--captured <date>] [--dry-run]",
     summary: "Import a hand-run unirate capture, like Banner. Nothing here logs in.",
     stage: "S1",
     run: unirateImport,
