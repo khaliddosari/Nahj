@@ -585,6 +585,22 @@ These are listed with options in `PLAN.md §4`. They are recorded here so they d
    this student" means, and they should be yours
 6. What happens if a professor asks for their ratings page to be taken down (PLAN §4.19)
 
+To do, left open when term 144810's sections were linked to instructors on 2026-10-13:
+
+7. **The 224 names the instructor review left.** `instructor-review-144810.csv`, kept outside
+   the repo with the linking SQL: 125 judged the same person but not with high confidence, 99
+   the reviewer could not settle, over 785 sections. Fill `same_person`; a "yes" links an
+   unlinked name to its candidate or merges a name holding its own id into it, as one-off SQL.
+   Until then those sections stay unlinked or on an instructor of their own.
+8. **Three pairs of unirate pages whose names are close but do not fold together**, each
+   probably one person: عبدالله التويم and عبدالله التويمي (العلاقات العامة), فاطة العريني and فاطمة
+   العريني (اللغة الانجليزية), تركية حمود المطير and تركيه المطيري (اللغة العربية والعلوم الاسلامية).
+   `UNIRATE_SAME_PERSON` refuses a ruling between names that do not fold together, so merging
+   any of them needs that decided first, and a way to record it.
+9. **"Latest" against "most" reviews.** A person listed in several departments is filed under
+   the one with the most reviews. The department with the latest reviews was named too, but no
+   capture records a review's date. If one ever does: which wins when they disagree.
+
 ---
 
 *End of PRD. Continue to `PLAN.md`.*
