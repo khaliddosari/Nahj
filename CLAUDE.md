@@ -455,7 +455,12 @@ all. `nahj schedule read` and `nahj schedule import` are what read it.
   live in `UNIRATE_SAME_PERSON` (`packages/core/src/unirate-rulings.ts`), keyed on unirate's
   doctor keys and applied on every import. A ruling goes in that list only on his word. He has
   also ruled where such a person is filed: under the department their pages hold the most
-  reviews in, a tie staying on the first page's.
+  reviews in, a tie staying on the first page's. And on 2026-10-13, for Banner's sections: a
+  section's first-listed name that folds to exactly the name of an instructor Nahj holds is that
+  instructor, and a name like no one's becomes an instructor of its own, with no department or
+  college asserted. A name only similar to someone's (a score of 82 or more) waits for him.
+  Term 144810's sections were linked this way once, by a SQL file kept outside the repo, not by
+  a command; a later term's sections stay unlinked until it is done again.
 - Promoting a course profile from `llm_draft` to `human_reviewed`
 - Anything involving contacting the university, a professor, or another site's maintainer
 - Anything that changes what a student is told they are eligible for
