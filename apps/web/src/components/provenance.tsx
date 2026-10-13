@@ -11,6 +11,7 @@ import type { SourceFreshness } from "@nahj/db";
 
 const SOURCE_NAMES: Record<string, string> = {
   banner_catalog: "تقرير الخطط الدراسية من بانر",
+  banner_prerequisites: "جدول المتطلبات السابقة في بانر",
   banner_sections: "قوائم الشعب من بانر",
   banner_terms: "الفصول الدراسية من بانر",
   sharepoint_plan: "صفحة الخطة الدراسية",

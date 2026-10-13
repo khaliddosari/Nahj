@@ -305,17 +305,19 @@ export async function catalogPrerequisites(
 
 export interface PrerequisiteCapture {
   /** Which kind of document the rules were read from. */
-  readonly document: "schedule" | "syllabus";
+  readonly document: "schedule" | "syllabus" | "banner";
   readonly source: string;
   readonly url: string | null;
   readonly fetchedAt: Date;
 }
 
 /**
- * The capture a catalog's rules were read from, for the provenance footer:
- * the newest of a schedule sheet and a set of syllabi, since an import of
- * either replaces the catalog's rules. Null when neither left a snapshot,
- * in which case the page falls back to naming the source kind alone.
+ * The capture a catalog's rules were read from, for the provenance footer.
+ * Banner's capture when the catalog holds rules derived from it, since that
+ * import replaces every course it covers; otherwise the newest of a schedule
+ * sheet and a set of syllabi, since an import of either replaces the
+ * catalog's rules. Null when none left a snapshot, in which case the page
+ * falls back to naming the source kind alone.
  */
 export async function prerequisiteCapture(
   db: Database,
@@ -324,15 +326,26 @@ export async function prerequisiteCapture(
 ): Promise<PrerequisiteCapture | null> {
   const schedule = scheduleSnapshotKey(programCode, admissionYear);
   const rows = await db.execute<Record<string, unknown>>(sql`
+    WITH from_banner AS (
+      SELECT EXISTS (
+        SELECT 1 FROM prerequisite_group g
+        JOIN catalog cat ON cat.id = g.catalog_id
+        JOIN program p ON p.id = cat.program_id
+        WHERE p.code = ${programCode} AND cat.admission_year = ${admissionYear}
+          AND g.derived_from = 'banner_prerequisites'
+      ) AS yes
+    )
     SELECT key, source::text AS source, url, fetched_at
-    FROM raw_snapshot
-    WHERE key IN (${schedule}, ${syllabusSnapshotKey(programCode, admissionYear)})
+    FROM raw_snapshot, from_banner
+    WHERE (from_banner.yes AND source = 'banner_prerequisites')
+       OR (NOT from_banner.yes AND key IN (${schedule}, ${syllabusSnapshotKey(programCode, admissionYear)}))
     ORDER BY fetched_at DESC
     LIMIT 1`);
   const row = rows[0];
   if (!row) return null;
   return {
-    document: row["key"] === schedule ? "schedule" : "syllabus",
+    document:
+      row["source"] === "banner_prerequisites" ? "banner" : row["key"] === schedule ? "schedule" : "syllabus",
     source: String(row["source"]),
     url: row["url"] === null ? null : String(row["url"]),
     fetchedAt: new Date(String(row["fetched_at"])),

@@ -30,7 +30,8 @@ export type SourceKindValue =
   | "banner_terms"
   | "banner_sections"
   | "banner_catalog"
-  | "manual";
+  | "manual"
+  | "banner_prerequisites";
 
 export function contentHash(payload: unknown): string {
   return createHash("sha256").update(JSON.stringify(payload), "utf8").digest("hex");

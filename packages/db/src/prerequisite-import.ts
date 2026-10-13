@@ -40,7 +40,6 @@ export function scheduleSnapshotKey(programCode: string, admissionYear: number):
 export function syllabusSnapshotKey(programCode: string, admissionYear: number): string {
   return `syllabus:${programCode}:${admissionYear}`;
 }
-
 export interface PrerequisiteImportResult {
   readonly groups: number;
   readonly options: number;
@@ -49,21 +48,35 @@ export interface PrerequisiteImportResult {
   readonly unresolved: readonly string[];
   /** Courses in the draft nahj holds no row for. */
   readonly skipped: readonly string[];
+  /** Courses left as they were because their rules in this catalog came from Banner. */
+  readonly keptFromBanner: readonly string[];
 }
 
+/**
+ * `replaces` names courses whose rules this import states even where it
+ * writes no group, as Banner does for a course it says has none. Their old
+ * groups go too, so an older source's rule never outlives a newer "none".
+ *
+ * Khalid's ruling of 2026-10-13: where Banner's prerequisite table and
+ * another source both give a course's rules, Banner's stand. So an import
+ * from any other source leaves a course alone whose rules in this catalog
+ * came from Banner, and says so. A course Banner said has none leaves no row
+ * to recognise it by, which no source disagreed with when this was written.
+ */
 export async function importPrerequisites(
   db: Database,
   catalogId: number,
   groups: readonly PrerequisiteGroupDraft[],
   derivedFrom: SourceKindValue,
+  replaces: readonly string[] = [],
 ): Promise<PrerequisiteImportResult> {
-  const codes = new Set<string>();
+  const codes = new Set<string>(replaces);
   for (const group of groups) {
     codes.add(group.courseCode);
     for (const option of group.options) codes.add(option.requiresCourseCode);
   }
   if (codes.size === 0) {
-    return { groups: 0, options: 0, needsReview: 0, unresolved: [], skipped: [] };
+    return { groups: 0, options: 0, needsReview: 0, unresolved: [], skipped: [], keptFromBanner: [] };
   }
 
   const rows = await db
@@ -72,17 +85,47 @@ export async function importPrerequisites(
     .where(inArray(course.code, [...codes]));
   const idByCode = new Map(rows.map((row) => [row.code, row.id]));
 
+  const fromBanner = new Set<number>();
+  if (derivedFrom !== "banner_prerequisites" && idByCode.size > 0) {
+    const held = await db
+      .selectDistinct({ courseId: prerequisiteGroup.courseId })
+      .from(prerequisiteGroup)
+      .where(
+        and(
+          eq(prerequisiteGroup.catalogId, catalogId),
+          eq(prerequisiteGroup.derivedFrom, "banner_prerequisites"),
+          inArray(prerequisiteGroup.courseId, [...idByCode.values()]),
+        ),
+      );
+    for (const row of held) fromBanner.add(row.courseId);
+  }
+  const keptFromBanner = new Set<string>();
+
   const skipped = new Set<string>();
   const unresolved = new Set<string>();
   const writable = groups.filter((group) => {
-    if (idByCode.has(group.courseCode)) return true;
-    skipped.add(group.courseCode);
-    return false;
+    const id = idByCode.get(group.courseCode);
+    if (id === undefined) {
+      skipped.add(group.courseCode);
+      return false;
+    }
+    if (fromBanner.has(id)) {
+      keptFromBanner.add(group.courseCode);
+      return false;
+    }
+    return true;
   });
 
   // Clear what this catalog already holds for these courses, so a re-import
   // replaces rather than accumulates. Options cascade with their group.
-  const courseIds = [...new Set(writable.map((group) => idByCode.get(group.courseCode)!))];
+  const courseIds = [
+    ...new Set([
+      ...writable.map((group) => idByCode.get(group.courseCode)!),
+      ...replaces
+        .map((code) => idByCode.get(code))
+        .filter((id): id is number => id !== undefined && !fromBanner.has(id)),
+    ]),
+  ];
   if (courseIds.length > 0) {
     await db
       .delete(prerequisiteGroup)
@@ -150,6 +193,7 @@ export async function importPrerequisites(
     needsReview: reviewCount,
     unresolved: [...unresolved],
     skipped: [...skipped],
+    keptFromBanner: [...keptFromBanner],
   };
 }
 

@@ -297,11 +297,13 @@ export default async function PrerequisiteExplorer({
           capturedAt={capture?.fetchedAt ?? null}
           url={capture?.url ?? null}
           note={
-            capture?.document === "schedule"
-              ? "القواعد من جدول الخطة الدراسية للفصلين، نُسخ يدوياً واستُورد كملف مؤرّخ."
-              : capture?.document === "syllabus"
-                ? "القواعد من توصيفات المقررات المعتمدة (ABET)، نُسخت يدوياً واستُوردت كملف مؤرّخ."
-                : undefined
+            capture?.document === "banner"
+              ? "القواعد من جدول المتطلبات السابقة في بانر، وهو ما يتحقق منه التسجيل. نُسخ يدوياً واستُورد كملف مؤرّخ."
+              : capture?.document === "schedule"
+                ? "القواعد من جدول الخطة الدراسية للفصلين، نُسخ يدوياً واستُورد كملف مؤرّخ."
+                : capture?.document === "syllabus"
+                  ? "القواعد من توصيفات المقررات المعتمدة (ABET)، نُسخت يدوياً واستُوردت كملف مؤرّخ."
+                  : undefined
           }
         />
       ) : null}

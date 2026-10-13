@@ -527,6 +527,24 @@ Run over the 166 courses the 1447 plan names (term 144810, captured 2026-10-11):
 is 60. Before the subject names, the grade and the two rulings, 73 of the 118 courses with rules
 held a row the parser could not name and three were unreadable.
 
+**Ruled 2026-10-13: Banner's table is the source for every catalog, the schedule sheet's CS
+rules included.** Laid side by side, the two disagreed on all 45 CS courses they share. Most of
+that is Banner listing old plans' numbers as further options, but not all: the sheet requires
+STAT 1011 for CS 1201 and Banner does not, and the sheet requires CS 1461 for CS 1465 where
+Banner requires CS 1360. Asked which students should be told, Khalid chose Banner, since it is
+what registration checks. `nahj banner prereqs` writes it into every catalog holding the course,
+356 requirements across the six 1447 catalogs, and replaces what the sheet said.
+
+Banner still names old numbers where the plan has new ones: CS 1474 requires CS 1372, which
+carries the title the 1447 plan gives CS 1472. Whether registration treats the two as one is
+not on the page, so a requirement no course of the catalog meets as written is flagged rather
+than trusted or rewritten: 7 in each CS catalog (CS 1372, CS 1344, CS 1361, CS 1251), 5 in each
+IS one (IS 1250 four times, and IS 1390 or IS 401 for IS 1497), none in IT. The six CS electives
+and five IS courses behind them read as uncertain until someone settles each. The importer
+holds the ruling in place: a later schedule or syllabus import leaves a course's Banner rules
+alone and names it. Each group's provenance is `banner_prerequisites`, its own source kind from
+migration 016, so its freshness is not the course listing's.
+
 Two things that were open are answered:
 
 - **How the pages arrive.** They need a login through the university's SSO, so nothing automated
@@ -546,7 +564,8 @@ Two things that were open are answered:
 prerequisite column anywhere in its 12 pages, checked across all six programmes, but the
 **two-semester schedule sheet** does, and it is clean: 53 courses, 69 requirements, every one
 naming a course the sheet itself lists, nothing needing review. `nahj schedule read` parses it.
-It covers بكا-عال حاسب only, so the other five programmes are still without.
+It covers بكا-عال حاسب only, so the other five programmes were without until Banner's table,
+ruled the source above, covered all six.
 
 Imported and checked end to end: 69 groups over 69 options in catalog 3, nothing flagged. Run
 against a student who has finished the first six semesters, `evaluate()` returns 15 of the 19

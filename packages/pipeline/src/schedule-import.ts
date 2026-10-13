@@ -137,6 +137,11 @@ export async function scheduleImport(argv: readonly string[]): Promise<void> {
       `\nwrote ${result.groups} groups over ${result.options} options into catalog ${catalogId}`,
     );
     console.log(`  ${result.needsReview} groups need review`);
+    if (result.keptFromBanner.length > 0) {
+      console.log(
+        `  ${result.keptFromBanner.length} courses keep Banner's rules, which stand over this sheet's: ${result.keptFromBanner.join(", ")}`,
+      );
+    }
     if (result.skipped.length > 0) {
       console.error(
         `  ! ${result.skipped.length} courses have no course row at all: ${result.skipped.join(", ")}`,

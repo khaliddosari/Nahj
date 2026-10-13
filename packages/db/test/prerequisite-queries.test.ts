@@ -149,4 +149,67 @@ describe.skipIf(!databaseUrl)("prerequisite reads", () => {
 
     expect((await prerequisiteCapture(connection.db, PROGRAMME, 1445))?.document).toBe("syllabus");
   });
+
+  // Banner writes no group for a course it says has none. Without `replaces`
+  // the sheet's older rule for it would survive the import.
+  it("drops an older source's rule for a course a newer import says has none", async () => {
+    const { catalogId } = await importCatalog(connection.db, catalogDraft, OPTIONS);
+    await importPrerequisites(connection.db, catalogId, needs("TSG1002", "TSG1001"), "manual");
+    await importPrerequisites(connection.db, catalogId, needs("TSG1003", "TSG1002"), "banner_prerequisites", [
+      "TSG1002",
+      "TSG1003",
+    ]);
+
+    const rules = await catalogPrerequisites(connection.db, catalogId);
+    expect(rules.has("TSG1002")).toBe(false);
+    expect(rules.get("TSG1003")?.[0]?.derivedFrom).toBe("banner_prerequisites");
+  });
+
+  // Khalid's ruling of 2026-10-13: where Banner and another source both give
+  // a course's rules, Banner's stand, whichever import runs last.
+  it("leaves a course's Banner rules alone when another source is imported after", async () => {
+    const { catalogId } = await importCatalog(connection.db, catalogDraft, OPTIONS);
+    await importPrerequisites(connection.db, catalogId, needs("TSG1002", "TSG1001"), "banner_prerequisites");
+    const result = await importPrerequisites(
+      connection.db,
+      catalogId,
+      [...needs("TSG1002", "TSG1003"), ...needs("TSG1003", "TSG1001")],
+      "manual",
+    );
+
+    expect(result.keptFromBanner).toEqual(["TSG1002"]);
+    const rules = await catalogPrerequisites(connection.db, catalogId);
+    expect(rules.get("TSG1002")?.map((group) => [group.derivedFrom, group.options[0]?.code])).toEqual([
+      ["banner_prerequisites", "TSG1001"],
+    ]);
+    expect(rules.get("TSG1003")?.[0]?.derivedFrom).toBe("manual");
+  });
+
+  // Banner's capture is filed per term and subject, not per catalog, so the
+  // footer finds it through the rules the catalog holds rather than by key.
+  it("names Banner's capture for a catalog whose rules came from it, even beside a newer sheet", async () => {
+    const { catalogId } = await importCatalog(connection.db, catalogDraft, OPTIONS);
+    const runId = await startRun(connection.db, "banner_prerequisites", TRIGGER);
+    await putSnapshot(connection.db, {
+      runId,
+      source: "banner_prerequisites",
+      key: "banner:prereqs:999910:TSG",
+      url: null,
+      payload: { rows: [["TSG1002", "TSG1001"]] },
+      fetchedAt: new Date("2026-01-01T00:00:00Z"),
+    });
+    await putSnapshot(connection.db, {
+      runId,
+      source: "manual",
+      key: scheduleSnapshotKey(PROGRAMME, 1447),
+      url: null,
+      payload: { rows: [["a newer sheet"]] },
+    });
+    await finishRun(connection.db, runId, "ok", {});
+    await importPrerequisites(connection.db, catalogId, needs("TSG1002", "TSG1001"), "banner_prerequisites");
+
+    const capture = await prerequisiteCapture(connection.db, PROGRAMME, 1447);
+    expect(capture?.document).toBe("banner");
+    expect(capture?.source).toBe("banner_prerequisites");
+  });
 });

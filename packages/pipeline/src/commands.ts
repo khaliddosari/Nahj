@@ -9,7 +9,7 @@
  * reading the exit code.
  */
 
-import { bannerCourses, bannerSections } from "./banner-import.js";
+import { bannerCourses, bannerPrereqs, bannerSections } from "./banner-import.js";
 import { planImport } from "./plan-import.js";
 import { planRead } from "./plan-read.js";
 import { review } from "./review.js";
@@ -45,7 +45,7 @@ export const COMMANDS: readonly Command[] = [
   {
     name: "schedule read",
     args: "<file.xlsx> [--sheet <name>] [--verbose]",
-    summary: "Parse a two-semester schedule sheet. The only prerequisite source for 1447.",
+    summary: "Parse a two-semester schedule sheet, the department's 1447 CS prerequisites.",
     stage: "S1",
     run: scheduleRead,
   },
@@ -104,6 +104,13 @@ export const COMMANDS: readonly Command[] = [
     summary: "Import a hand-captured Banner section listing. Staff ids and emails are dropped first.",
     stage: "S1",
     run: bannerSections,
+  },
+  {
+    name: "banner prereqs",
+    args: "<prerequisites.json> --term <code> [--captured <date>] [--dry-run]",
+    summary: "Import Banner's prerequisite table into every catalog holding the course. Nothing logs in.",
+    stage: "S1",
+    run: bannerPrereqs,
   },
   {
     name: "review",

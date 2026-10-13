@@ -40,6 +40,8 @@ export const sourceKind = pgEnum("source_kind", [
   "banner_sections",
   "banner_catalog",
   "manual",
+  // 016
+  "banner_prerequisites",
 ]);
 
 export const runStatus = pgEnum("run_status", ["running", "ok", "failed", "partial"]);

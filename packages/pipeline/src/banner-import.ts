@@ -1,6 +1,7 @@
 /**
  * `nahj banner courses <courses.json> --term <code> [--captured <date>] [--dry-run]`
  * `nahj banner sections <sections.json> --term <code> [--captured <date>] [--dry-run]`
+ * `nahj banner prereqs <prerequisites.json> --term <code> [--captured <date>] [--dry-run]`
  *
  * Banner is captured by hand and imported as a dated file, like unirate.
  * Nothing here logs in or fetches anything. The same two files come once per
@@ -20,17 +21,25 @@
  * otherwise, and the report says which.
  */
 import {
+  bannerSubject,
   bannerTerm,
   normaliseBannerCatalog,
+  normaliseBannerPrerequisites,
   normaliseBannerSections,
+  normaliseDigits,
+  parseBannerPrerequisites,
   stripStaffIdentifiers,
+  type BannerCourseRules,
   type BannerRejection,
 } from "@nahj/core";
 import {
+  catalogCourseCodes,
   connect,
   finishRun,
   importBannerCatalog,
   importBannerSections,
+  importPrerequisites,
+  listProgrammes,
   putSnapshot,
   startRun,
   type SourceKindValue,
@@ -39,6 +48,7 @@ import { readFile, stat } from "node:fs/promises";
 
 const COURSES_URL = "https://bstureg.imamu.edu.sa/StudentRegistrationSsb/ssb/courseSearchResults/courseSearchResults";
 const SECTIONS_URL = "https://bstureg.imamu.edu.sa/StudentRegistrationSsb/ssb/searchResults/searchResults";
+const PREREQUISITES_URL = "https://bstureg.imamu.edu.sa/StudentRegistrationSsb/ssb/courseSearchResults/getPrerequisites";
 
 interface Options {
   readonly file: string;
@@ -235,6 +245,122 @@ export async function bannerSections(argv: readonly string[]): Promise<void> {
     console.log("\n  no instructor was linked: names are stored as printed, and matching one to a person is a ruling for a human.");
   } catch (error) {
     await finishRun(db, runId, "failed", { file: options.file }, String(error));
+    throw error;
+  } finally {
+    await close();
+  }
+}
+
+interface PrerequisiteCapture {
+  readonly capturedAt?: unknown;
+  readonly term?: { readonly code?: unknown };
+  readonly courses?: unknown;
+  readonly failures?: unknown;
+}
+
+/**
+ * Banner's prerequisite table, the rules registration checks. Khalid's ruling
+ * of 2026-10-13: it is the source for every catalog that holds the course,
+ * replacing a schedule sheet's rules where both exist. The table is per
+ * course, so every catalog gets the same rules, each checked against its own
+ * courses, and a dry run still reads the catalogs to show what would be
+ * flagged. The capture states its own time, which `--captured` overrides.
+ */
+export async function bannerPrereqs(argv: readonly string[]): Promise<void> {
+  const options = parseArgs(argv, "nahj banner prereqs <prerequisites.json> --term <code> [--captured <date>] [--dry-run]");
+  const capture = JSON.parse(await readFile(options.file, "utf8")) as PrerequisiteCapture;
+  if (!Array.isArray(capture.courses)) throw new Error("a Banner prerequisite capture has a courses array");
+  if (capture.term?.code !== options.term) {
+    throw new Error(`the capture is for term ${JSON.stringify(capture.term?.code)}, not ${options.term}`);
+  }
+  const rows = capture.courses as Record<string, unknown>[];
+  const stated = typeof capture.capturedAt === "string" ? new Date(capture.capturedAt) : null;
+  const captured =
+    options.captured === null && stated !== null && !Number.isNaN(stated.getTime())
+      ? { date: stated, from: "the capture's own time" }
+      : await capturedAt(options);
+
+  const courses: BannerCourseRules[] = [];
+  const unnamed: string[] = [];
+  const states = { rules: 0, none: 0, unreadable: 0 };
+  const ruled: string[] = [];
+  const warnings: string[] = [];
+  for (const row of rows) {
+    const subject = bannerSubject(String(row["subjectCode"] ?? ""));
+    const number = normaliseDigits(String(row["number"] ?? "")).trim();
+    if (subject === null || !/^\d+$/.test(number)) {
+      unnamed.push(`${String(row["subjectCode"] ?? "?")} ${String(row["number"] ?? "?")}`);
+      continue;
+    }
+    const courseCode = `${subject}${number}`;
+    const rules = parseBannerPrerequisites(String(row["prerequisitesHtml"] ?? ""), courseCode);
+    states[rules.catalog.state]++;
+    if (rules.catalog.ruling) ruled.push(courseCode);
+    else for (const warning of rules.catalog.warnings) warnings.push(`${courseCode}: ${warning}`);
+    for (const warning of rules.programme.warnings) warnings.push(`${courseCode}: ${warning}`);
+    courses.push({ courseCode, rules });
+  }
+  const failures = Array.isArray(capture.failures) ? capture.failures.length : 0;
+
+  console.log(`\n${options.file}`);
+  console.log(`  term ${options.term}, captured ${captured.date.toISOString()} (from ${captured.from})`);
+  console.log(`  ${rows.length} courses: ${states.rules} with rules, ${states.none} stating none, ${states.unreadable} unreadable`);
+  if (ruled.length > 0) console.log(`  read by a person's ruling: ${ruled.join(", ")}`);
+  if (failures > 0) console.log(`  ${failures} courses the capture could not fetch, so nothing is said about them here`);
+  if (unnamed.length > 0) console.log(`  ${unnamed.length} courses whose subject has no name here, not imported: ${unnamed.join(", ")}`);
+  for (const warning of warnings) console.log(`  ! ${warning}`);
+
+  const { db, close } = connect();
+  const runId = options.dryRun ? null : await startRun(db, "banner_prerequisites", "manual");
+  try {
+    const snapshots =
+      runId === null
+        ? null
+        : await snapshotBySubject(db, runId, "banner_prerequisites", `banner:prereqs:${options.term}`, PREREQUISITES_URL, rows, "subjectCode", captured.date);
+
+    let written = 0;
+    let flagged = 0;
+    for (const programme of await listProgrammes(db)) {
+      const held = await catalogCourseCodes(db, programme.catalogId);
+      const draft = normaliseBannerPrerequisites(courses, held);
+      if (draft.covered.length === 0) continue;
+
+      const review = draft.groups.filter((group) => group.needsReview);
+      const uncovered = [...held].filter((code) => !draft.covered.includes(code));
+      console.log(
+        `\n  ${programme.programCode} ${programme.admissionYear}: ${draft.covered.length} courses, ` +
+          `${draft.groups.length} requirements, ${review.length} flagged for review`,
+      );
+      for (const group of review) console.log(`    ${group.courseCode}  ${group.noteAr}`);
+      if (uncovered.length > 0) {
+        console.log(`    ${uncovered.length} of its courses are not in this capture and keep what they had: ${uncovered.join(", ")}`);
+      }
+
+      if (runId !== null) {
+        const result = await importPrerequisites(db, programme.catalogId, draft.groups, "banner_prerequisites", draft.covered);
+        written += result.groups;
+        flagged += result.needsReview;
+        if (result.unresolved.length > 0) console.log(`    not in the course table, so flagged: ${result.unresolved.join(", ")}`);
+      }
+    }
+
+    if (runId === null) {
+      console.log("\n--dry-run: nothing written.");
+      return;
+    }
+    await finishRun(db, runId, "ok", {
+      file: options.file,
+      term: options.term,
+      courses: courses.length,
+      unnamed: unnamed.length,
+      groups: written,
+      needs_review: flagged,
+      snapshots_written: snapshots!.written,
+    });
+    console.log(`\nwrote ${written} requirements, ${flagged} of them flagged for review`);
+    console.log(`  ${snapshots!.written} subject snapshots written, ${snapshots!.unchanged} unchanged`);
+  } catch (error) {
+    if (runId !== null) await finishRun(db, runId, "failed", { file: options.file }, String(error));
     throw error;
   } finally {
     await close();

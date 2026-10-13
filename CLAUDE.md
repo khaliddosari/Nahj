@@ -108,11 +108,12 @@ course has no prerequisites, and renders as a confident "eligible". `evaluate(nu
 nobody has loaded prerequisites for this catalog, and renders as "uncertain" however much the
 student has completed. They are separate values rather than a flag so the type system makes a
 caller choose. This is live rather than theoretical: the 1447 plan carries no prerequisite
-column at all. The two-semester schedule sheet does, and `nahj schedule import` is how it gets
-in; anything that sheet does not cover stays `null`.
+column at all. Banner's own prerequisite table does, per course, and `nahj banner prereqs`
+writes it into every catalog that holds the course; anything no capture covers stays `null`.
 
-The database cannot hold that distinction, because both are no rows. So `normaliseSyllabus`
-and `normaliseSchedule` both write an unknown as a `prerequisite_group` carrying no options, no
+The database cannot hold that distinction, because both are no rows. So `normaliseSyllabus`,
+`normaliseSchedule` and `normaliseBannerPrerequisites` all write an unknown as a
+`prerequisite_group` carrying no options, no
 credit threshold and no level threshold, with `needs_review = true`. Nothing about it can be
 satisfied, which is the point: the course stays out of every eligible list and sits in the
 queue until a human looks. Never write a course's prerequisites as zero rows unless the source
@@ -120,11 +121,12 @@ said there are none.
 
 The read side has the same blind spot, so every reader treats zero rows as `null`: the course
 page says nothing is recorded, and `walkPrerequisites` marks any chain that reaches such a
-course as a floor, "at least". That is the safe direction. It understates the seven 1447
-courses the schedule sheet says have none, CS1111 among them, and since every chain runs back
-to one of those, all 45 chains in the explorer say "at least"; with coverage recorded, none
-would. Nothing yet records which courses a source covered. Whether to is a change to what
-students are told, so it is Khalid's call.
+course as a floor, "at least". That is the safe direction. It understates the 41 courses of
+the 1447 CS plan that Banner says have none, CS1111 among them, and since every chain runs back
+to one of those, all 45 chains in that explorer say "at least"; with coverage recorded, none
+would. Nothing yet records which courses a source covered, though the Banner import knows
+(`covered` on its draft) and throws it away. Whether to keep it is a change to what students
+are told, so it is Khalid's call.
 
 **A rule can parse cleanly and still point nowhere.** The transit syllabi require CS 242,
 CS 364 and CS 393, none of which that document describes, and each is one digit from a real
@@ -137,6 +139,12 @@ schedule sheet lists ENG 1040 and the plan lists ENG 1050, same Arabic title, sa
 digit apart. `catalogCourseCodes` is how an importer finds out, and `nahj schedule import`
 names every such course rather than skipping it quietly. A course with no prerequisites
 produces no group at all, so nothing further down the chain can see it go missing.
+
+Banner's table does it with old plans' numbers. CS1474 requires CS1372, under the title the
+1447 plan gives CS1472, and nothing on the page says registration treats the two as one. A
+requirement no course of the catalog meets as written is flagged by
+`normaliseBannerPrerequisites`, 7 in each CS catalog and 5 in each IS one, and never rewritten
+to the number it probably means.
 
 **A rule that mixes و and أو without brackets is refused, never read.** Which binds first is not
 on Banner's page, and the two readings admit different students: IS 1497 ends "1290 و 1390 أو
@@ -237,7 +245,8 @@ packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        This is where correctness lives, and it carries the
                        tests to match.
 packages/db/           Drizzle schema, migrations, typed queries, the catalog,
-                       instructor and Banner course and section importers.
+                       instructor and Banner course, section and prerequisite
+                       importers.
                        One source of truth.
 packages/pipeline/     Scrapers and normalisers. CLI run by GitHub Actions.
 packages/llm/          Thin OpenRouter client + typed model registry + output schemas.
@@ -285,13 +294,16 @@ pnpm nahj help                           # the command table, generated from it
 #                                        are excerpts of their reports
 #   nahj schedule read <file.xlsx> [--sheet <name>] [--verbose]
 #                                        built: the two-semester schedule sheet,
-#                                        the only prerequisite source for 1447
+#                                        the department's 1447 CS rules, which
+#                                        Banner's table replaced on 2026-10-13
 #   nahj schedule import <file.xlsx> --program <code> --cohort <year>
 #                       [--sheet <name>] [--dry-run]
 #                                        built: writes that graph into a catalog
 #                                        that already exists, replacing rather
 #                                        than appending, and says which courses
-#                                        the sheet names that the plan does not
+#                                        the sheet names that the plan does not.
+#                                        A course whose rules came from Banner
+#                                        keeps them, and is named
 #   nahj plan import <file.pdf> --cohort 1447 [--program <code>] [--dry-run]
 #                                        built: cohort is given AND checked against
 #                                        the page, and a capture whose blocks do not
@@ -322,6 +334,14 @@ pnpm nahj help                           # the command table, generated from it
 #                                        dated files. Courses first. Every
 #                                        college, never only CCIS. Nothing
 #                                        here logs in
+#   nahj banner prereqs <file.json> --term 144810 [--captured <date>] [--dry-run]
+#                                        built: Banner's prerequisite table, the
+#                                        rules registration checks, into every
+#                                        catalog holding the course. Replaces
+#                                        what older sources said, "none"
+#                                        included, and flags a requirement the
+#                                        plan's own courses cannot meet. The
+#                                        dry run reads the catalogs to show it
 #   nahj profile edit CS3320             versioned in course_profile_revision
 ```
 
@@ -413,15 +433,21 @@ set, with Banner's own hours beside them in `banner_credit_hours`, and every dis
 reported for a person to settle. A section's instructor is a name as printed in `instructor_raw`;
 the importer never writes `instructor_id`.
 
+Banner's prerequisite table is a third file, made by a capture tool that also stays outside
+the repo, and `nahj banner prereqs` reads it. Its rules are per course, so the same rules reach
+every catalog holding the course, each checked against that catalog's own courses.
+
 **Ask before assuming a fact about the university.** Which cohorts are enrolled, whether a
 course is still offered, which page holds the current plan - these change and are not
 guessable. When in doubt, flag it for Khalid rather than picking a plausible value.
 
 Two of those are now answered. **1448 has no plan of its own:** the department applies the
 newest published plan to the incoming cohort, which today is 1447, so a 1448 student reads the
-1447 catalog and nothing should create an empty 1448 one. And **the 1447 prerequisites are in
-the two-semester schedule sheet**, not in the plan report, which has no prerequisite column at
-all. `nahj schedule read` and `nahj schedule import` are what read it.
+1447 catalog and nothing should create an empty 1448 one. And **the 1447 prerequisites come
+from Banner's own table**, not the plan report, which has no prerequisite column at all. The
+two-semester schedule sheet was the source for CS until Khalid ruled on 2026-10-13 that
+Banner's table, the one registration checks, replaces it wherever both exist. The importer
+holds that line: a later schedule or syllabus import leaves a course's Banner rules alone.
 
 ---
 

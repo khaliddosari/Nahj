@@ -19,6 +19,7 @@
  * one table that must never contain one.
  */
 
+import { type BannerCondition, type BannerPrerequisites, type BannerRuleSet } from "./banner-prereq.js";
 import { type PrereqGroup, parsePrerequisites } from "./prereq.js";
 import { type ScheduleCourse } from "./schedule.js";
 import { type SyllabusCourse } from "./syllabus.js";
@@ -177,4 +178,117 @@ export function normaliseSchedule(
   }
 
   return { groups, warnings };
+}
+
+export interface BannerCourseRules {
+  readonly courseCode: string;
+  readonly rules: BannerPrerequisites;
+}
+
+export interface BannerPrerequisiteDraft extends PrerequisiteDraft {
+  /**
+   * Every course of this catalog the capture states rules for, "none"
+   * included, so an import replaces what an older source said about it even
+   * where Banner writes no group.
+   */
+  readonly covered: readonly string[];
+}
+
+// The notes are shown to students as they are, so they are in Arabic.
+function conditionProblem(condition: BannerCondition): string | null {
+  if (condition.kind === "test") {
+    return `اختبار ${condition.test ?? "غير مسمى"} بدرجة ${condition.minScore ?? "غير مذكورة"}، ولا يمكن التحقق منه هنا`;
+  }
+  if (condition.code === null) {
+    return `${[condition.subject, condition.number].filter(Boolean).join(" ")}، مادة لا يُعرف رمزها هنا`;
+  }
+  if (condition.minGrade !== null && condition.minGradeLetter === null) {
+    return `حد أدنى ${condition.minGrade} في ${condition.code}، ولا يُعرف التقدير المقابل له`;
+  }
+  return null;
+}
+
+function bannerGroups(
+  courseCode: string,
+  set: BannerRuleSet,
+  catalogCourses: ReadonlySet<string>,
+  fromProgramme: boolean,
+): PrerequisiteGroupDraft[] {
+  if (set.state === "none") return [];
+  if (set.state === "unreadable" || set.groups === null) {
+    return [
+      {
+        courseCode,
+        kind: "prerequisite",
+        minCompletedCredits: null,
+        minLevel: null,
+        noteAr: `تعذّرت قراءة قاعدة بانر: ${set.expression}`,
+        needsReview: true,
+        options: [],
+      },
+    ];
+  }
+
+  // Never the ruling's author: the site names nobody.
+  const reading = set.ruling
+    ? `قراءة بشرية بتاريخ ${set.ruling.on}، لأن بانر يجمع «و» و«أو» هنا بلا أقواس`
+    : null;
+
+  return set.groups.map((group) => {
+    const problems: string[] = [];
+    if (fromProgramme) problems.push("قاعدة يضيفها بانر لبعض البرامج، والصفحة لا تذكر أيها");
+    for (const condition of group.options) {
+      const problem = conditionProblem(condition);
+      if (problem) problems.push(problem);
+    }
+    const codes = group.options.map((option) => option.code).filter((code): code is string => code !== null);
+    if (!codes.some((code) => catalogCourses.has(code))) {
+      problems.push(
+        `لا يحقق هذا الشرط كما كُتب أي مقرر في هذه الخطة، فبانر لا يذكر إلا ${codes.join("، ") || "ما لم يُعرف رمزه"}`,
+      );
+    }
+    const notes = [reading, ...problems].filter((note): note is string => note !== null);
+
+    return {
+      courseCode,
+      kind: "prerequisite",
+      minCompletedCredits: null,
+      minLevel: null,
+      noteAr: notes.length > 0 ? notes.join("؛ ") : null,
+      needsReview: problems.length > 0,
+      options: group.options
+        .filter((option) => option.kind === "course" && option.code !== null)
+        .map((option) => ({ requiresCourseCode: option.code!, minGrade: option.minGradeLetter ?? option.minGrade })),
+    };
+  });
+}
+
+/**
+ * Banner's own table reaching the same tables, for one catalog.
+ *
+ * The table is per course rather than per cohort, so the caller passes the
+ * same parsed capture for every catalog and this keeps the courses that
+ * catalog holds. Each requirement is then checked against the catalog's own
+ * courses: Banner still names old plans' numbers, and a requirement that only
+ * one of those meets cannot be met by this plan's students as written,
+ * whatever registration does behind it. It is flagged, never trusted and never
+ * rewritten to the course it probably means. "None" writes no group, which is
+ * the source saying so; anything Banner printed that cannot be checked here
+ * is flagged rather than dropped.
+ */
+export function normaliseBannerPrerequisites(
+  courses: readonly BannerCourseRules[],
+  catalogCourses: ReadonlySet<string>,
+): BannerPrerequisiteDraft {
+  const groups: PrerequisiteGroupDraft[] = [];
+  const covered: string[] = [];
+  for (const { courseCode, rules } of courses) {
+    if (!catalogCourses.has(courseCode)) continue;
+    covered.push(courseCode);
+    groups.push(
+      ...bannerGroups(courseCode, rules.catalog, catalogCourses, false),
+      ...bannerGroups(courseCode, rules.programme, catalogCourses, true),
+    );
+  }
+  return { groups, warnings: [], covered };
 }

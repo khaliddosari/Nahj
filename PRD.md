@@ -379,9 +379,9 @@ issue (R7) that v1 lacked.
 | SharePoint plan scraper (4 department pages + bachelor programme page) | Snapshots exist for CS, IS, IT, IST |
 | Banner plan report parser (`nahj plan read`) | Every block in a capture reconciles against the totals it states. The 1447 export holds six programmes, bachelor and تجسير for CS, IS and IT, and no IST. |
 | Catalog normaliser (`normalisePlan`, pure) | Blocks become `course`, `catalog_requirement` and `elective_pool` rows keyed on the programme and admission year the page states. Each programme's 46-course total reconciles independently of the per-block check. |
-| Schedule-sheet parser and importer (`nahj schedule read` / `import`) | The 1447 prerequisite source. 53 courses, 69 requirements, all resolving to courses the sheet lists, none needing review. Covers بكا-عال حاسب only. |
+| Schedule-sheet parser and importer (`nahj schedule read` / `import`) | The 1447 CS prerequisite source until Banner's table replaced it on 2026-10-13. 53 courses, 69 requirements, all resolving to courses the sheet lists, none needing review. Covers بكا-عال حاسب only. A later import leaves a course whose rules came from Banner alone. |
 | Prerequisite normalisers (`normaliseSyllabus`, `normaliseSchedule`, pure) | Courses become `prerequisite_group` and `prerequisite_option` rows. A course whose prerequisites were never recorded gets a group that nothing can satisfy, flagged for review, rather than no rows at all. |
-| Plan normaliser → `course`, `catalog`, `catalog_requirement`, prerequisite graph | Done for everything the plan carries: `pnpm nahj plan import <file> --cohort 1447` writes 6 programmes, 165 courses, 216 requirements and 31 pools over 266 options, idempotently. The plan carries no prerequisites, so the graph comes from the schedule sheet instead, by `nahj schedule import`. |
+| Plan normaliser → `course`, `catalog`, `catalog_requirement`, prerequisite graph | Done for everything the plan carries: `pnpm nahj plan import <file> --cohort 1447` writes 6 programmes, 165 courses, 216 requirements and 31 pools over 266 options, idempotently. The plan carries no prerequisites, so the graph comes from Banner's prerequisite table instead, by `nahj banner prereqs`. |
 | Prerequisite parser with the Arabic shapes | ≥ 40 unit tests, and **every** unparseable string lands in `needs_review`, none dropped |
 | Arabic subject-code alias map (`عال` → `CS`, `نال` → `IS`, `تال` → `IT`, …) | Round-trips in tests, and every prefix is one seen in a real plan |
 | unirate importer + normaliser (`nahj unirate import`) | Done. The first hand capture gave 714 instructors over 59 departments, 589 rated, 125 stored as no score rather than as zero, 9 non-people excluded; all 9 extra pages of 8 shared names were merged onto their person, 4 by the department rule and 5 on Khalid's ruling. The newer scraper's full run, 2026-10-12, reads through an adapter for its bare-array format: 3,911 profiles, 12 of them not people, 3,738 instructors after merging 161 duplicate pages, 97 in a matching department and 64 that share a name with someone in another department, on Khalid's ruling of 2026-10-13 that a name in two departments is one person filed under the department with the most reviews; 3,231 rated and 507 stored as no score, and nothing left for review. Zero-width characters the scraper copied into departments are removed first, because they would stop two pages of one person merging. No row asserts a college. |
@@ -389,7 +389,7 @@ issue (R7) that v1 lacked.
 | Instructor identity matching with the first/last-token guard | Test: `محمد العتيبي` does **not** match `محمد الشمري` |
 | Box shared-link index (metadata only, no file download) | Course → materials links |
 | Course-specification PDF index from the programme page | Course → official spec PDF |
-| Banner prerequisite parser (`parseBannerPrerequisites`, pure) | Reads the rules registration itself checks off a course's Banner page, both sections, into ANDed requirements of ORed options, exactly, and removes only what that rewrite repeats. Names the eight subjects seen, reads a minimum of 60 as D, and applies Khalid's per-course rulings to the two rules that mix و and أو without brackets. Run over the 166 courses the 1447 plan names, it reads all of them: 121 with rules, 45 stating none, none unreadable. Not wired to an importer, and the captures are made by hand, PLAN 4.9. |
+| Banner prerequisite parser (`parseBannerPrerequisites`, pure) | Reads the rules registration itself checks off a course's Banner page, both sections, into ANDed requirements of ORed options, exactly, and removes only what that rewrite repeats. Names the eight subjects seen, reads a minimum of 60 as D, and applies Khalid's per-course rulings to the two rules that mix و and أو without brackets. Run over the 166 courses the 1447 plan names, it reads all of them: 121 with rules, 45 stating none, none unreadable. `nahj banner prereqs` writes them into every catalog holding the course, on Khalid's ruling of 2026-10-13 that they replace the schedule sheet: 356 requirements across the six 1447 catalogs, 24 flagged because no course of that plan meets them as written. The captures are made by hand, PLAN 4.9. |
 | ABET syllabus parser and importer (`nahj syllabus read` / `import`) | 80 courses across the 1445 and transit plans, with every line of a multi-line prerequisite kept. Anything unreadable is queued, never dropped. The importer is built and refuses without a catalog. None exists for 1445 or transit, because the 1444 and 1445 plan PDFs on disk are excerpts, pages 3 and 1-2 of six-page reports. |
 | `pnpm db:status` - freshness, counts, storage, spend | Prints a readable table |
 | Weekly GH Actions workflow; opens an issue on failure | Manual `workflow_dispatch` run goes green |
@@ -600,6 +600,18 @@ To do, left open when term 144810's sections were linked to instructors on 2026-
 9. **"Latest" against "most" reviews.** A person listed in several departments is filed under
    the one with the most reviews. The department with the latest reviews was named too, but no
    capture records a review's date. If one ever does: which wins when they disagree.
+
+To do, left open when Banner's prerequisite table became the source on 2026-10-13:
+
+10. **The requirements no course of the plan meets as written**, 7 per CS catalog and 5 per IS
+    one, listed by `pnpm nahj review prereqs` (PLAN §4.9). Each names an old number, such as
+    CS1372 where the plan has CS1472 under the same title. Whether registration accepts the new
+    course for it is for the department to say; until then those courses read as uncertain.
+11. **IS1497's ruling may pair IS401 with the wrong course.** The ruling reads IS1290 as always
+    required and lets IS401 stand in for IS1390. But Banner titles IS401 علاقات الأعمال, the
+    same as IS1290, while IS1390 is ندوة, which suggests IS401 is IS1290's old number.
+12. **Whether to record which courses a source covered.** Banner states "none" for 41 of the
+    86 CS courses, and the pages still call them unrecorded, because zero rows cannot say which.
 
 ---
 

@@ -44,7 +44,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 487 tests, no database, no network
+pnpm test                       # 498 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -60,17 +60,22 @@ pnpm nahj plan import "1447 CCIS first sem plan.pdf" --cohort 1447   # then writ
 Importing the same file twice leaves the database as one import would.
 
 The plan report carries no prerequisite column, so after that import no course has any
-prerequisites recorded and the pages say exactly that. They come from a separate document, a
-two-semester schedule sheet, and the programme is named on the command line because the sheet
-does not say which one it is:
+prerequisites recorded and the pages say exactly that. They come from Banner's own
+prerequisite table, the rules registration checks, captured per course by a tool that stays
+outside the repo and imported into every catalog that holds the course:
 
 ```bash
-pnpm nahj schedule read   1447.xlsx                                        # look first
-pnpm nahj schedule import 1447.xlsx --program "بكا-عال حاسب" --cohort 1447  # then write
+pnpm nahj banner prereqs banner-prerequisites-144810.json --term 144810 --dry-run   # look first
+pnpm nahj banner prereqs banner-prerequisites-144810.json --term 144810             # then write
 ```
 
-It replaces rather than appends, so a corrected sheet is corrected rather than doubled, and it
-reports any course the sheet names that the plan does not instead of quietly skipping it.
+It replaces what an older source said about every course it covers, "none" included, so a
+second run changes nothing. Banner still names old plans' numbers, and a requirement no course
+of the plan meets as written is flagged for review rather than trusted or rewritten.
+
+The two-semester schedule sheet, the department's CS document, was the source before that and
+still reads with `pnpm nahj schedule read`. Where both give a course's rules, Banner's stand
+(Khalid, 2026-10-13), and a later `schedule import` leaves those courses alone and names them.
 
 The 1445 and transit plans take their prerequisites from the ABET syllabi instead, by
 `pnpm nahj syllabus import <file.pdf> --program <code> --cohort <year>`, which works the same
@@ -112,9 +117,14 @@ unchecked items there come first.
    ```bash
    DATABASE_URL='postgresql://...' pnpm db:migrate
    DATABASE_URL='postgresql://...' pnpm nahj plan import "1447 CCIS first sem plan.pdf" --cohort 1447
-   DATABASE_URL='postgresql://...' pnpm nahj schedule import 1447.xlsx --program "بكا-عال حاسب" --cohort 1447
-   DATABASE_URL='postgresql://...' pnpm nahj unirate import imamu_doctors_full.json
+   DATABASE_URL='postgresql://...' pnpm nahj banner courses courses_144810.json --term 144810
+   DATABASE_URL='postgresql://...' pnpm nahj banner sections sections_144810.json --term 144810
+   DATABASE_URL='postgresql://...' pnpm nahj banner prereqs banner-prerequisites-144810.json --term 144810
+   DATABASE_URL='postgresql://...' pnpm nahj unirate import unirate_imamu_instructors.json
    ```
+
+   The course listing goes before the prerequisites: Banner's rules name old plans' courses,
+   and only the listing holds those, so without it their requirements arrive flagged.
 
 3. **Vercel.** Import the repository with Root Directory `apps/web`; Vercel finds the pnpm
    workspace above it and runs `next build`. Set `DATABASE_URL` to the same pooled string and
@@ -185,8 +195,8 @@ flagged for review, rather than as no rule.
 
 A course no source mentions has no rows at all, and every page reads zero rows as "not told",
 never as "none". That is the safe direction, and it understates the courses a source does say
-have none: the schedule sheet says so of CS1111, which the pages still call unrecorded, because
-nothing yet records which courses a source covered.
+have none: Banner says so of CS1111, which the pages still call unrecorded, because nothing yet
+records which courses a source covered.
 
 ### The same professor has three different names
 

@@ -4,9 +4,11 @@
 // absent rule set reads as no prerequisites and a course with no
 // prerequisites is one every student is eligible for.
 import { describe, expect, it } from "vitest";
-import { normaliseSchedule, normaliseSyllabus } from "../src/prerequisites.js";
+import { type BannerCondition, type BannerRuleSet, parseBannerPrerequisites } from "../src/banner-prereq.js";
+import { normaliseBannerPrerequisites, normaliseSchedule, normaliseSyllabus } from "../src/prerequisites.js";
 import { type SyllabusCourse } from "../src/syllabus.js";
 import { parsePrerequisites } from "../src/prereq.js";
+import { IS1497 } from "./banner-fixtures.js";
 
 function syllabusCourse(partial: Partial<SyllabusCourse> & { code: string }): SyllabusCourse {
   return {
@@ -217,5 +219,127 @@ describe("normaliseSchedule", () => {
     ]);
     expect(draft.groups).toEqual([]);
     expect(draft.warnings.join(" ")).toContain("CS 14xx");
+  });
+});
+
+// Banner's table is per course, not per cohort, so the same rules reach every
+// catalog that holds the course, and each catalog is checked on its own: a
+// requirement only an old plan's course can meet is one this plan's students
+// cannot meet as written, whatever registration does behind it. That is
+// flagged, never trusted and never corrected to the course it probably meant.
+describe("normaliseBannerPrerequisites", () => {
+  const course = (code: string, minGrade: string | null = "60", minGradeLetter: string | null = "D"): BannerCondition => ({
+    kind: "course",
+    code,
+    subject: "علوم الحاسب",
+    number: code.replace(/^\D+/, ""),
+    level: "الجامعية",
+    minGrade,
+    minGradeLetter,
+    test: null,
+    minScore: null,
+  });
+  const NONE: BannerRuleSet = { state: "none", groups: [], expression: "", warnings: [], conditions: [], ruling: null };
+  const rules = (groups: BannerCondition[][]): BannerRuleSet => ({
+    state: "rules",
+    groups: groups.map((options) => ({ options })),
+    expression: groups.map((options) => options.map((option) => option.code).join(" أو ")).join(" و "),
+    warnings: [],
+    conditions: groups.flat(),
+    ruling: null,
+  });
+  const entry = (courseCode: string, catalog: BannerRuleSet, programme: BannerRuleSet = NONE) => ({
+    courseCode,
+    rules: { catalog, programme },
+  });
+  const plan = new Set(["CS1360", "CS1312", "CS1472", "CS1474", "CS1111", "MATH1227"]);
+  const codesOf = (draft: ReturnType<typeof normaliseBannerPrerequisites>) =>
+    draft.groups.map((group) => group.options.map((option) => option.requiresCourseCode));
+
+  it("writes each ANDed requirement as a group of its ORed options, old-plan numbers included", () => {
+    const draft = normaliseBannerPrerequisites(
+      [entry("CS1360", rules([[course("CS1312"), course("CS215")], [course("MATH1227"), course("MATH227")]]))],
+      plan,
+    );
+    expect(codesOf(draft)).toEqual([
+      ["CS1312", "CS215"],
+      ["MATH1227", "MATH227"],
+    ]);
+    expect(draft.groups.every((group) => group.courseCode === "CS1360" && !group.needsReview)).toBe(true);
+  });
+
+  // evaluate() reads letters, and gradePoints("60") is null: the printed
+  // number passed through would never be satisfied.
+  it("stores the letter a minimum stands for", () => {
+    const draft = normaliseBannerPrerequisites([entry("CS1360", rules([[course("CS1312")]]))], plan);
+    expect(draft.groups[0]!.options[0]!.minGrade).toBe("D");
+  });
+
+  it("flags a minimum with no known letter and keeps the number as printed", () => {
+    const draft = normaliseBannerPrerequisites([entry("CS1360", rules([[course("CS1312", "70", null)]]))], plan);
+    expect(draft.groups[0]!.needsReview).toBe(true);
+    expect(draft.groups[0]!.options[0]!.minGrade).toBe("70");
+    expect(draft.groups[0]!.noteAr).toMatch(/70/);
+  });
+
+  it("flags a requirement no course of this catalog meets, naming what Banner asks for", () => {
+    const draft = normaliseBannerPrerequisites([entry("CS1474", rules([[course("CS1372")]]))], plan);
+    expect(draft.groups[0]!.needsReview).toBe(true);
+    expect(draft.groups[0]!.noteAr).toMatch(/CS1372/);
+    expect(codesOf(draft)).toEqual([["CS1372"]]);
+  });
+
+  it("writes nothing for a course Banner says has none, and still counts it covered", () => {
+    const draft = normaliseBannerPrerequisites([entry("CS1111", NONE)], plan);
+    expect(draft.groups).toEqual([]);
+    expect(draft.covered).toEqual(["CS1111"]);
+  });
+
+  it("writes a rule it could not read as a group nothing satisfies, flagged, with the rule", () => {
+    const unreadable: BannerRuleSet = { ...NONE, state: "unreadable", groups: null, expression: "CS1312 أو CS215 و CS1111" };
+    const [group] = normaliseBannerPrerequisites([entry("CS1360", unreadable)], plan).groups;
+    expect(group).toMatchObject({ needsReview: true, options: [], minCompletedCredits: null, minLevel: null });
+    expect(group!.noteAr).toContain("CS1312 أو CS215 و CS1111");
+  });
+
+  it("flags a test score, which nothing here can check", () => {
+    const test: BannerCondition = { ...course("CS1312"), kind: "test", code: null, test: "اختبار تحديد المستوى", minScore: "70" };
+    const draft = normaliseBannerPrerequisites([entry("CS1360", rules([[test]]))], plan);
+    expect(draft.groups[0]!.needsReview).toBe(true);
+    expect(draft.groups[0]!.noteAr).toMatch(/اختبار تحديد المستوى/);
+  });
+
+  it("flags a course whose subject it could not name", () => {
+    const unnamed: BannerCondition = { ...course("CS1312"), code: null, subject: "مادة لم تُرَ", number: "1001" };
+    const draft = normaliseBannerPrerequisites([entry("CS1360", rules([[unnamed, course("CS1312")]]))], plan);
+    expect(draft.groups[0]!.needsReview).toBe(true);
+    expect(draft.groups[0]!.noteAr).toMatch(/مادة لم تُرَ 1001/);
+    expect(codesOf(draft)).toEqual([["CS1312"]]);
+  });
+
+  // Which programme a "حسب البرنامج" rule belongs to is not on the page.
+  it("flags a rule from the programme section", () => {
+    const draft = normaliseBannerPrerequisites([entry("CS1360", NONE, rules([[course("CS1312")]]))], plan);
+    expect(draft.groups[0]!.needsReview).toBe(true);
+  });
+
+  it("writes nothing for a course this catalog does not hold", () => {
+    const draft = normaliseBannerPrerequisites([entry("IS1290", rules([[course("IS1130")]]))], plan);
+    expect(draft.groups).toEqual([]);
+    expect(draft.covered).toEqual([]);
+  });
+
+  // A ruling is a person's reading of a rule Banner prints without brackets.
+  // The page says so, and says nothing about who: the site never names anyone.
+  it("marks a ruling's requirements as a person's reading, without a name", () => {
+    const parsed = parseBannerPrerequisites(IS1497, "IS1497");
+    const holds = new Set(["IS1497", "IS1235", "IS1321", "IS1330", "IS1290", "IS1390"]);
+    const draft = normaliseBannerPrerequisites([{ courseCode: "IS1497", rules: parsed }], holds);
+    expect(draft.groups).toHaveLength(5);
+    expect(draft.groups.every((group) => !group.needsReview)).toBe(true);
+    for (const group of draft.groups) {
+      expect(group.noteAr).toMatch(/2026-10-12/);
+      expect(group.noteAr).not.toMatch(/Khalid|خالد/);
+    }
   });
 });
