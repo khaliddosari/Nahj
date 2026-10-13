@@ -458,9 +458,14 @@ all. `nahj schedule read` and `nahj schedule import` are what read it.
   reviews in, a tie staying on the first page's. And on 2026-10-13, for Banner's sections: a
   section's first-listed name that folds to exactly the name of an instructor Nahj holds is that
   instructor, and a name like no one's becomes an instructor of its own, with no department or
-  college asserted. A name only similar to someone's (a score of 82 or more) waits for him.
-  Term 144810's sections were linked this way once, by a SQL file kept outside the repo, not by
-  a command; a later term's sections stay unlinked until it is done again.
+  college asserted. A name only similar to someone's (a score of 82 or more), or one whose parts
+  all sit inside someone's name or contain it, is read case by case by a model on his
+  instruction, because no matcher can tell a dropped family or middle name from a different
+  person. A "same" given with high confidence is merged, and its alias carries confidence 0.90
+  where a folded-name match carries 1.0; a "different" becomes an instructor of its own;
+  anything else waits for him. Term 144810's sections were linked this way once, by SQL files
+  kept outside the repo, not by a command; a later term's sections stay unlinked until it is
+  done again.
 - Promoting a course profile from `llm_draft` to `human_reviewed`
 - Anything involving contacting the university, a professor, or another site's maintainer
 - Anything that changes what a student is told they are eligible for
