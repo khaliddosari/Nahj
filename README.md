@@ -44,7 +44,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 486 tests, no database, no network
+pnpm test                       # 487 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -199,21 +199,23 @@ Indel ratio in `packages/core`, which stays pure.) Similarity alone happily matc
 professor on a course page is worse than no professor. Below the threshold the alias is
 created but flagged for human review, and a confirmed match survives the next scrape.
 
-Identical keys get the same care, and the department decides. Two profiles whose names fold to
-one key **and** whose stated departments are identical are one person the site holds twice:
-the alias is confirmed and each profile keeps its own rating, shown side by side. Anything else
-is queued with no rating at all, because two people who share a name is the failure this guards
-against. Over the real capture the rule merged four and left five for a human.
+Identical keys are Khalid's ruling. Profiles whose names fold to one key are one person whenever
+each states a department, whether the departments match or not: the alias is confirmed and each
+profile keeps its own rating, shown side by side. At first only a matching department merged,
+and every page that left he ruled the same person, so on 2026-10-13 he made it the rule. A page
+that states no department is still queued with no rating at all, because it says nothing about
+whose page it is. In the full run 155 people carry more than one unirate card, five of them
+three or four, and nothing is queued.
 
 A human's answer is data, not a database flag. Each ruling that two profiles are one person
 goes in `UNIRATE_SAME_PERSON`, keyed on unirate's own doctor keys, and the parser applies it on
 every import, so it survives a re-import and a fresh database alike and does not depend on the
-order the capture lists profiles in. All five were ruled one person, so the queue is empty and
-eight people now carry more than one unirate card, one of them three.
+order the capture lists profiles in.
 
 Someone with several pages is filed under the department those pages hold the most reviews in,
 which is where students actually rate them. Each page keeps the department it states, and a
-department another source set is never moved by a unirate import.
+department another source set is never moved by a unirate import. Khalid also named the
+department with the latest reviews, which no capture records yet.
 
 ### Ratings are never blended
 

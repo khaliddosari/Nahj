@@ -72,9 +72,9 @@ async function instructors(db: Database): Promise<void> {
     if (row.queued_url) console.log(`             ${row.queued_url}`);
     console.log("");
   }
-  console.log("Merging is automatic only when the folded name AND the stated department match.");
-  console.log("These did not, so they wait. To rule one the same person, add it to");
-  console.log("UNIRATE_SAME_PERSON in packages/core/src/unirate-rulings.ts and re-import.");
+  console.log("Merging is automatic when the names fold together and each page states a department,");
+  console.log("whichever department it is. These state none, so they wait. To rule one the same");
+  console.log("person, add it to UNIRATE_SAME_PERSON in packages/core/src/unirate-rulings.ts and re-import.");
 }
 
 interface PrereqRow extends Record<string, unknown> {

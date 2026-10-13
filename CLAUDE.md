@@ -172,7 +172,7 @@ each with its own figure, scale, review count, link and read date, and there is 
 no query field that could hold a combined number. Add one and something will populate it.
 
 Per profile rather than per source, because a source can hold several pages for one person.
-unirate does for eight of them, one of them three times. Migration 014 keys
+unirate's full run does for 155 of them, five of them three or four times. Migration 014 keys
 `instructor_rating_current` on `external_id` as well, so all of them show; before it, one
 vanished and which one was arbitrary. A card per page is the honest render, and averaging them
 would invent a figure no page publishes.
@@ -449,13 +449,17 @@ all. `nahj schedule read` and `nahj schedule import` are what read it.
 - Whether a flagged prerequisite rule is correct - read it, do not guess it. The readings he
   has given for rules Banner prints without brackets live in `BANNER_RULINGS`, one course at a
   time, and a ruling goes in only on his word
-- Whether an instructor alias match is the same person, **except** the one case Khalid has
-  already ruled on: two profiles from one source whose folded names and stated departments both
-  match are merged automatically. Anything less than that still waits. His rulings on the rest
-  live in `UNIRATE_SAME_PERSON` (`packages/core/src/unirate-rulings.ts`), keyed on unirate's
+- Whether an instructor alias match is the same person, **except** where Khalid has already
+  ruled: two profiles from one source whose names fold to one key are one person whenever each
+  states a department, whether or not the departments match (2026-10-13; until then only a
+  matching department merged). A page that states no department still waits. His rulings on the
+  rest live in `UNIRATE_SAME_PERSON` (`packages/core/src/unirate-rulings.ts`), keyed on unirate's
   doctor keys and applied on every import. A ruling goes in that list only on his word. He has
   also ruled where such a person is filed: under the department their pages hold the most
-  reviews in, a tie staying on the first page's. And on 2026-10-13, for Banner's sections: a
+  reviews in, a tie staying on the first page's. He named the department with the latest reviews
+  as well, but no capture carries a review's date, so only the count decides until one does.
+  Whether "latest" or "most" wins when they disagree is his to say. And on 2026-10-13, for
+  Banner's sections: a
   section's first-listed name that folds to exactly the name of an instructor Nahj holds is that
   instructor, and a name like no one's becomes an instructor of its own, with no department or
   college asserted. A name only similar to someone's (a score of 82 or more), or one whose parts

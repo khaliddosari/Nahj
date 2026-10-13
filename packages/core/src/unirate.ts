@@ -22,10 +22,11 @@
  * with قسم. Over the 732 records those match 7, 1 and 1, and nothing else.
  *
  * **Eight names fold to a key another profile already has.** That is §4.11
- * in miniature, and merging two professors is the failure it warns about, so
- * a collision is queued for a human with its rating deliberately left
- * behind. A rating that might belong to someone else is worse than no
- * rating.
+ * in miniature. Khalid has ruled that one name is one person, whatever
+ * departments its pages state, so those merge. A page that states no
+ * department says nothing about whose page it is, so it is queued for a
+ * human with its rating deliberately left behind. A rating that might belong
+ * to someone else is worse than no rating.
  *
  * The capture carries no college, only a department, so nothing here
  * produces a college. Migration 012 removed the CCIS default from
@@ -63,15 +64,14 @@ export interface UnirateDuplicate {
  * Profiles whose folded name another profile already holds, split by whether
  * they are the same person.
  *
- * The rule is the department, and it is a rule rather than a judgement per
- * row so the next capture does not have to be read by eye again. Two
- * profiles with one folded name in the same stated department are one person
- * the site holds twice, and `merged` carries each with its own rating,
- * because that rating is that person's. Everything else stays in `queued`
- * with no rating at all: two people who share a name is the failure PLAN 4.11
- * is about, and a score on the wrong professor's page is worse than a missing
- * one. A department neither profile states is not evidence and does not
- * merge.
+ * It is a rule rather than a judgement per row so the next capture does not
+ * have to be read by eye again, and it is Khalid's: profiles with one folded
+ * name that each state a department are one person, whether or not the
+ * departments match (2026-10-13; before that only a matching department
+ * merged, and he ruled every page that left one person). `merged` carries
+ * each with its own rating, because that rating is that person's. A page
+ * that states no department stays in `queued` with no rating at all, because
+ * a score on the wrong professor's page is worse than a missing one.
  *
  * What the rule leaves, Khalid rules on, and a `SamePersonRuling` joins the
  * two profiles it names. Departments and rulings join profiles in any order
@@ -88,7 +88,9 @@ export interface UnirateCollision {
   /**
    * The department the person is filed under: whichever their kept and merged
    * pages hold the most reviews in, summed per department, with a tie staying
-   * on the kept page's. Khalid's rule. Each page keeps stating its own.
+   * on the kept page's. Khalid's rule. Each page keeps stating its own. He
+   * also named the department holding the latest reviews, which no capture
+   * carries yet, so only the count decides.
    */
   readonly department: string | null;
 }
@@ -268,7 +270,7 @@ export function parseUnirateCapture(
 
     for (const [index, profile] of profiles.entries()) {
       for (const other of profiles.slice(index + 1)) {
-        if (profile.department !== null && profile.department === other.department) {
+        if (profile.department !== null && other.department !== null) {
           join(profile.externalId, other.externalId);
         }
       }

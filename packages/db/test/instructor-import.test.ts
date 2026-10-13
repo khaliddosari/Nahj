@@ -3,8 +3,8 @@
  *
  * The three properties worth holding: a rating nobody gave is stored as no
  * score rather than as zero, no row asserts a college the capture never
- * carried, and two profiles that fold to one name are queued rather than
- * merged with one of their scores silently winning.
+ * carried, and two profiles that fold to one name are one instructor with a
+ * rating each, unless one states no department, when it is queued with none.
  *
  * Needs DATABASE_URL. Not part of `pnpm test`, which stays DB-free.
  */
@@ -94,7 +94,7 @@ describe.skipIf(!databaseUrl)("importUnirate", () => {
     expect(row!["department"]).toBe("قسم الاختبار");
   });
 
-  it("queues a folded-name collision when the departments differ", async () => {
+  it("merges a folded-name collision across departments, each page keeping its rating", async () => {
     const result = await importUnirate(
       connection.db,
       capture([
@@ -107,9 +107,21 @@ describe.skipIf(!databaseUrl)("importUnirate", () => {
         }),
       ]),
     );
-    expect(result.instructors).toBe(1);
-    expect(result.queued).toBe(1);
-    expect(result.merged).toBe(0);
+    expect(result).toMatchObject({ instructors: 1, merged: 1, queued: 0 });
+    expect(Number((await ratingFor("tst-two"))!["score_percent"])).toBe(10);
+    const [alias] = await sql`SELECT confirmed FROM instructor_alias WHERE external_id = 'tst-two'`;
+    expect(alias!["confirmed"]).toBe(true);
+  });
+
+  it("queues a folded-name collision whose page states no department", async () => {
+    const result = await importUnirate(
+      connection.db,
+      capture([
+        doctor({ doctor_key: "tst-one", name: "أحمد محمد التجريبي" }),
+        doctor({ doctor_key: "tst-two", name: "احمد محمد التجريبي", department: "", overall_rating: "10%" }),
+      ]),
+    );
+    expect(result).toMatchObject({ instructors: 1, merged: 0, queued: 1 });
 
     // The queued profile must not have brought a score with it: it might
     // belong to a different person with the same name.
@@ -204,6 +216,7 @@ describe.skipIf(!databaseUrl)("importUnirate merging duplicates", () => {
     twin("tst-a", "نورة التجريبي", "قسم الاختبار", "80%", 4),
     twin("tst-b", "نوره التجريبي", "قسم الاختبار الثاني", "90%", 30),
   ];
+  const blank = [pages[0]!, { ...pages[1]!, department: "" }];
   const ruling: SamePersonRuling = { externalId: "tst-b", sameAs: "tst-a", name: "نورة التجريبي" };
 
   it("keeps one instructor and both of that person's ratings", async () => {
@@ -241,37 +254,46 @@ describe.skipIf(!databaseUrl)("importUnirate merging duplicates", () => {
     expect(current.map((row) => row["external_id"])).toEqual(["tst-a", "tst-b"]);
   });
 
-  it("files a ruled person under the department their pages hold the most reviews in", async () => {
-    await importUnirate(connection.db, capture(pages, [ruling]));
+  it("files a person under the department their pages hold the most reviews in", async () => {
+    await importUnirate(connection.db, capture(pages));
     expect(await departmentOf("tst-a")).toBe("قسم الاختبار الثاني");
   });
 
-  // The path the real database took: imported before the ruling, filed under
-  // the first page's department, then re-imported once the ruling existed.
-  it("moves a department an earlier import chose when a ruling changes the answer", async () => {
-    await importUnirate(connection.db, capture(pages));
+  it("lets a ruling merge a page with no department, which then never decides the department", async () => {
+    await importUnirate(connection.db, capture(blank, [ruling]));
     expect(await departmentOf("tst-a")).toBe("قسم الاختبار");
-    await importUnirate(connection.db, capture(pages, [ruling]));
+  });
+
+  // The path the real database took: a page queued by an earlier rule, then
+  // re-imported once a rule or a ruling says it is the same person.
+  it("confirms a page an earlier import queued, gives it its rating, and moves the department", async () => {
+    await importUnirate(connection.db, capture(blank));
+    expect(await departmentOf("tst-a")).toBe("قسم الاختبار");
+    await importUnirate(connection.db, capture(pages));
     expect(await departmentOf("tst-a")).toBe("قسم الاختبار الثاني");
+    const [alias] = await sql`SELECT confirmed FROM instructor_alias WHERE external_id = 'tst-b'`;
+    expect(alias!["confirmed"]).toBe(true);
+    const rated = await sql`SELECT 1 FROM instructor_rating WHERE external_id = 'tst-b'`;
+    expect(rated).toHaveLength(1);
   });
 
   // Only a department one of this person's own unirate pages states is
   // unirate's to move. One that came from anywhere else stays.
   it("never replaces a department none of the person's pages states", async () => {
-    await importUnirate(connection.db, capture(pages));
+    await importUnirate(connection.db, capture(blank));
     await sql`UPDATE instructor SET department = 'قسم الاختبار من مصدر آخر'
       WHERE id = (SELECT instructor_id FROM instructor_alias WHERE external_id = 'tst-a')`;
-    await importUnirate(connection.db, capture(pages, [ruling]));
+    await importUnirate(connection.db, capture(pages));
     expect(await departmentOf("tst-a")).toBe("قسم الاختبار من مصدر آخر");
   });
 
-  it("confirms the merged alias and leaves a different department unconfirmed", async () => {
+  it("confirms the merged aliases and leaves a page with no department unconfirmed", async () => {
     await importUnirate(
       connection.db,
       capture([
         twin("tst-a", "سارة التجريبي", "قسم الاختبار", "80%", 4),
-        twin("tst-b", "ساره التجريبي", "قسم الاختبار", "60%", 6),
-        twin("tst-c", "سارة التجريبي", "قسم الاختبار الثاني", "90%", 2),
+        twin("tst-b", "ساره التجريبي", "قسم الاختبار الثاني", "60%", 6),
+        twin("tst-c", "سارة التجريبي", "", "90%", 2),
       ]),
     );
     const aliases = await sql`

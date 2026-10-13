@@ -83,21 +83,23 @@ describe("what the scraper copied off the page", () => {
     expect(instructors[0]!.nameAr).toBe("أحلام مولدي القاسمي");
   });
 
-  // The importer merges two pages of one person only when their departments are
-  // equal. With the hidden character left in, these two would stay apart.
-  it("lets two pages of one person merge, whichever of them had the hidden character", () => {
+  // A person is filed under the department their pages hold the most reviews
+  // in, summed by department name. With the hidden character left in, the two
+  // chemistry pages would count as two departments and physics would win.
+  it("sums two pages of one department, whichever of them had the hidden character", () => {
     const { instructors, collisions } = read([
       profile({ key: "A", department: "قسم الكيمياء\u200B", overall_score: "10%", ratings_count: 3 }),
-      profile({ key: "B", department: "قسم الكيمياء", overall_score: "20%", ratings_count: 5 }),
+      profile({ key: "B", department: "قسم الكيمياء", overall_score: "20%", ratings_count: 3 }),
+      profile({ key: "C", department: "قسم الفيزياء", overall_score: "30%", ratings_count: 5 }),
     ]);
     expect(instructors).toHaveLength(1);
-    expect(collisions[0]).toMatchObject({ keptExternalId: "A", queued: [] });
-    expect(collisions[0]!.merged.map((page) => page.externalId)).toEqual(["B"]);
+    expect(collisions[0]).toMatchObject({ keptExternalId: "A", queued: [], department: "قسم الكيمياء" });
   });
 
-  it("leaves two people of one name in different departments for a human", () => {
+  it("merges one name in two departments, on Khalid's ruling that it is one person", () => {
     const { collisions } = read([profile({ key: "A" }), profile({ key: "B", department: "قسم الفيزياء" })]);
-    expect(collisions[0]!.queued.map((page) => page.externalId)).toEqual(["B"]);
+    expect(collisions[0]!.merged.map((page) => page.externalId)).toEqual(["B"]);
+    expect(collisions[0]!.queued).toEqual([]);
   });
 });
 

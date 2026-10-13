@@ -656,7 +656,7 @@ sticky: a human decision must survive the next scrape.
 The cross-source half is not built yet, because only one source writes instructors so far. The
 within-source half is, and Khalid has ruled on it: **two profiles whose folded names and stated
 departments both match are one person**, merged automatically, each keeping its own rating.
-Anything less than that stays queued with no rating.
+Anything less than that stays queued with no rating. (Since widened: see 2026-10-13 below.)
 
 A rule rather than a judgement per row, so the next capture does not have to be read by eye
 again. Over the current one it merges 4 and leaves 5, the ones it cannot settle: محمد أحمد ولد
@@ -676,6 +676,16 @@ most reviews in**, summed per department, a tie staying on the first page's. Tha
 them: محمد أحمد ولد سيداتي to الرياضيات, where 85 of his 99 reviews are, and مريم النملة to اللغة
 الانجليزية, where 67 of her 72 are. Only a department one of the person's own unirate pages
 states may move, so a department another source sets later is never overwritten by this.
+
+**Ruled 2026-10-13: a name in two departments is one person.** The full run left 64 pages in the
+queue, each sharing a name with someone in another department, and Khalid ruled the general
+case rather than each page: profiles that fold to one key and each state a department are one
+person whatever the departments, filed under the department with the most reviews. All 161
+duplicate pages of the full run now merge and 30 people moved department. A page that states no
+department still waits, since it carries no evidence at all. He also named the department with
+the latest reviews; no capture records a review's date, so the count alone decides until one
+does, and which wins when the two disagree is his call. The trade is deliberate: two different
+people who share a name now share a page, each card still showing only its own figure (P3).
 
 ---
 

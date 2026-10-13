@@ -6,9 +6,10 @@
 //     confident wrong number on a professor's page. P6.
 //   - 9 entries are courses rather than people. They are excluded by rules
 //     that cannot misfire on a name, not by a list of strings.
-//   - 8 names collide after folding. Merging two professors into one is the
-//     failure 4.11 is about, so a collision merges only on the department
-//     rule or on one of Khalid's rulings, and anything else is queued.
+//   - 8 names collide after folding. Khalid has ruled that one name on
+//     unirate is one person whatever departments its pages state, so a
+//     collision merges wherever each page states one. A page that states
+//     none merges only on one of his rulings, and is otherwise queued.
 import { describe, expect, it } from "vitest";
 import { parseUnirateCapture, type SamePersonRuling } from "../src/unirate.js";
 import { UNIRATE_SAME_PERSON } from "../src/unirate-rulings.js";
@@ -139,15 +140,13 @@ describe("two profiles that fold to one name", () => {
     expect(result.collisions[0]!.queued).toEqual([]);
   });
 
-  it("queues it instead when the departments differ", () => {
-    // The risk the rule exists for: two different professors sharing a folded
-    // name would otherwise have one of their scores on the other's page.
+  it("merges it too when the departments differ", () => {
     const apart = capture([
       doctor({ doctor_key: "one", name: "أحمد عبدالله الجميد", department: "النحو" }),
       doctor({ doctor_key: "two", name: "احمد عبدالله الجميد", department: "الرياضيات" }),
     ]);
-    expect(apart.collisions[0]!.merged).toEqual([]);
-    expect(apart.collisions[0]!.queued[0]).not.toHaveProperty("scorePercent");
+    expect(apart.collisions[0]!.merged.map((d) => d.externalId)).toEqual(["two"]);
+    expect(apart.collisions[0]!.queued).toEqual([]);
   });
 });
 
@@ -170,15 +169,12 @@ describe("parseUnirateCapture refuses bad input", () => {
 });
 
 // Khalid asked for the duplicates that look like the same person to be
-// merged. "Look like" needs a rule rather than a judgement per row, or the
-// next capture has to be eyeballed again, so: two profiles whose names fold
-// to one key AND whose departments are identical are one person with a
-// duplicate profile. Anything else stays in the queue.
-//
-// Over the real capture that splits 8 collisions into 4 merged and 4 left.
-// The 4 it leaves are the ones the rule cannot settle, محمد أحمد ولد سيداتي in
-// نظم المعلومات and in الرياضيات among them, and Khalid ruled all of them one
-// person: see the rulings below.
+// merged, and first that meant a matching department too. Every page that
+// rule left he then ruled one person, محمد أحمد ولد سيداتي in نظم المعلومات and
+// in الرياضيات among them, and on 2026-10-13 he made that the rule: a name in
+// two departments is one person, filed under the department with the most
+// reviews. A department is still required, because a page that states none
+// says nothing about whose page it is.
 describe("deciding which duplicates are one person", () => {
   function twin(key: string, name: string, department: string) {
     return { doctor_key: key, name, department, overall_rating: "70%", reviews_count: 5 };
@@ -203,10 +199,29 @@ describe("deciding which duplicates are one person", () => {
     expect(merged.reviewCount).toBe(10);
   });
 
-  it("does not merge two profiles in different departments", () => {
+  it("merges two profiles in different departments", () => {
     const result = capture([
       twin("one", "محمد أحمد ولد سيداتي", "قسم نظم المعلومات"),
       twin("two", "محمد احمد ولد سيداتي", "قسم الرياضيات"),
+    ]);
+    expect(result.collisions[0]!.merged.map((p) => p.externalId)).toEqual(["two"]);
+    expect(result.collisions[0]!.queued).toEqual([]);
+  });
+
+  it("merges every page of a three-way collision", () => {
+    const result = capture([
+      twin("one", "مريم النملة", "قسم اللغة الانجليزية"),
+      twin("two", "مريم النمله", "قسم اللغة الانجليزية"),
+      twin("three", "مريم النمله", "قسم إدارة الأعمال"),
+    ]);
+    expect(result.collisions[0]!.merged.map((p) => p.externalId)).toEqual(["two", "three"]);
+    expect(result.collisions[0]!.queued).toEqual([]);
+  });
+
+  it("will not merge a page that states no department", () => {
+    const result = capture([
+      twin("one", "حازم مدخلي", "الفقه المقارن"),
+      twin("two", "حازم مدخلي", ""),
     ]);
     expect(result.collisions[0]!.merged).toEqual([]);
     expect(result.collisions[0]!.queued.map((p) => p.externalId)).toEqual(["two"]);
@@ -215,19 +230,9 @@ describe("deciding which duplicates are one person", () => {
   it("carries no rating on a profile it did not merge", () => {
     const result = capture([
       twin("one", "حازم مدخلي", "الفقه المقارن"),
-      twin("two", "حازم مدخلي", "السياسة الشرعية"),
+      twin("two", "حازم مدخلي", ""),
     ]);
     expect(result.collisions[0]!.queued[0]).not.toHaveProperty("scorePercent");
-  });
-
-  it("splits a three-way collision by department", () => {
-    const result = capture([
-      twin("one", "مريم النملة", "قسم اللغة الانجليزية"),
-      twin("two", "مريم النمله", "قسم اللغة الانجليزية"),
-      twin("three", "مريم النمله", "قسم إدارة الأعمال"),
-    ]);
-    expect(result.collisions[0]!.merged.map((p) => p.externalId)).toEqual(["two"]);
-    expect(result.collisions[0]!.queued.map((p) => p.externalId)).toEqual(["three"]);
   });
 
   it("will not merge on a department neither profile states", () => {
@@ -241,10 +246,10 @@ describe("deciding which duplicates are one person", () => {
   });
 });
 
-// Khalid ruled on everything the department rule left in the queue: all five
-// profiles are the person they collided with. A ruling is data keyed on
-// unirate's own doctor keys, applied by the parser on every import, so it
-// survives a re-import and a fresh database alike.
+// A ruling is data keyed on unirate's own doctor keys, applied by the parser
+// on every import, so it survives a re-import and a fresh database alike.
+// Since the department rule now joins any two pages that state a department,
+// what a ruling still decides is a page that states none.
 describe("rulings that two profiles are one person", () => {
   function profile(key: string, name: string, department: string, rating = "70%", reviews = 5) {
     return { doctor_key: key, name, department, overall_rating: rating, reviews_count: reviews };
@@ -258,7 +263,7 @@ describe("rulings that two profiles are one person", () => {
     const result = ruled(
       [
         profile("kept", "محمد أحمد ولد سيداتي", "قسم نظم المعلومات", "35%", 14),
-        profile("other", "محمد احمد ولد سيداتي", "قسم الرياضيات", "24.7%", 85),
+        profile("other", "محمد احمد ولد سيداتي", "", "24.7%", 85),
       ],
       [{ externalId: "other", sameAs: "kept", name: "محمد أحمد ولد سيداتي" }],
     );
@@ -300,13 +305,13 @@ describe("rulings that two profiles are one person", () => {
     const result = ruled(
       [
         profile("business", "مريم النمله", "قسم إدارة الأعمال"),
-        profile("english1", "مريم النمله", "قسم اللغة الانجليزية"),
-        profile("english2", "مريم النملة", "قسم اللغة الانجليزية"),
+        profile("blank1", "مريم النمله", ""),
+        profile("blank2", "مريم النملة", ""),
       ],
       [],
     );
     expect(result.collisions[0]!.merged).toEqual([]);
-    expect(result.collisions[0]!.queued.map((p) => p.externalId)).toEqual(["english1", "english2"]);
+    expect(result.collisions[0]!.queued.map((p) => p.externalId)).toEqual(["blank1", "blank2"]);
   });
 
   it("reports a ruling whose profile is not in the capture, and applies nothing", () => {
@@ -340,7 +345,8 @@ describe("the rulings Nahj ships with", () => {
 
 // Khalid: a person with several pages is listed under the department those
 // pages hold the most reviews in. Each page still states its own department;
-// this decides only which one the person is filed under.
+// this decides only which one the person is filed under. He also named the
+// department with the latest reviews, which no capture carries yet.
 describe("the department a person with several pages is listed under", () => {
   function page(key: string, name: string, department: string, reviews: number) {
     return { doctor_key: key, name, department, overall_rating: "70%", reviews_count: reviews };
@@ -373,14 +379,12 @@ describe("the department a person with several pages is listed under", () => {
     expect(department).toBe("الفقه المقارن");
   });
 
-  // A queued profile may be somebody else, so its reviews say nothing about
-  // where this person teaches.
-  it("never counts a profile that was not merged", () => {
+  it("moves a name in two departments to the one with more reviews, with no ruling", () => {
     const department = listed([
       page("kept", "محمد أحمد ولد سيداتي", "قسم نظم المعلومات", 14),
       page("other", "محمد احمد ولد سيداتي", "قسم الرياضيات", 85),
     ]);
-    expect(department).toBe("قسم نظم المعلومات");
+    expect(department).toBe("قسم الرياضيات");
   });
 
   it("does not let a page with no department win", () => {
