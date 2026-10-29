@@ -34,8 +34,10 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 - [ ] **A typeface the site may serve.** Thmanyah loads from a jsDelivr URL that carries the
   maker's GitHub handle, which the no-identity rule forbids, and the Thmanyah Font License
   embedded in the files forbids hosting them on any server or embedding them where a visitor
-  can download them, so copying them into the site is not the fix. Either an openly licensed
-  family served from the site's own origin, or Thmanyah's written permission. Blocks deploy.
+  can download them, so copying them into the site is not the fix. A substitute face is ruled
+  out too: Khalid keeps Thmanyah as the house skill loads it (2026-10-29). So this waits on
+  Thmanyah's written permission, or on Khalid accepting his handle in the font URL. Blocks
+  deploy.
 
 ### Local environment
 
