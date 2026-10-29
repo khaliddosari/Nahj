@@ -11,7 +11,8 @@ parsed, checked and imported: six catalogs, 165 courses, 31 elective pools, 3,73
 Banner's prerequisite table across all six catalogs: 356 rules, of which the 7 in each CS
 catalog and the 5 in each IS one are flagged, because no course of that plan meets them as
 written. `/programmes`, `/courses` and `/instructors` render the catalog, a course page shows
-its prerequisites per programme and what taking it unlocks, and `/prerequisites` walks a
+its prerequisites per programme, what taking it unlocks and who teaches it this term at each
+campus, and `/prerequisites` walks a
 programme's whole graph: what each course needs, the longest chain of courses behind it, and
 what waits on it. The site covers one cohort for now, students admitted in 1448, who read the
 1447 plan. Every page has been checked at 360px. Nothing is deployed and the scrapers that
@@ -44,7 +45,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 501 tests, no database, no network
+pnpm test                       # 508 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 

@@ -7,6 +7,7 @@ import {
   INSTRUCTOR,
   REVIEW,
   RULE,
+  SECTION,
   showsNumeral,
 } from "../src/lib/arabic-count.js";
 
@@ -38,6 +39,13 @@ describe("a feminine noun with a broken plural", () => {
     expect(countedNoun(5, RULE)).toBe("قواعد");
     expect(countedNoun(69, RULE)).toBe("قاعدة");
     expect(RULE.one).toBe("قاعدة واحدة");
+  });
+
+  it("counts sections the way the course page prints them", () => {
+    expect(countedNoun(2, SECTION)).toBe("شعبتان");
+    expect(countedNoun(4, SECTION)).toBe("شعب");
+    expect(countedNoun(12, SECTION)).toBe("شعبة");
+    expect(SECTION.one).toBe("شعبة واحدة");
   });
 });
 

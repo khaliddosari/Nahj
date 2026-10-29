@@ -286,6 +286,59 @@ export async function unlockedBy(
   }));
 }
 
+export interface SectionRow {
+  readonly crn: string;
+  readonly sectionNumber: string | null;
+  /** As printed, which is the only place Banner tells male and female sections apart. */
+  readonly campus: string | null;
+  /** Set only where someone ruled the first-listed name to be a person Nahj holds. */
+  readonly instructorId: number | null;
+  readonly instructorName: string | null;
+  /** Every name Banner lists, the primary first, as printed. */
+  readonly instructorRaw: string | null;
+}
+
+export interface TermSections {
+  readonly termCode: string;
+  readonly termNameAr: string | null;
+  /** When the term's section listing was captured. */
+  readonly capturedAt: Date | null;
+  readonly sections: readonly SectionRow[];
+}
+
+/**
+ * A course's sections in every term whose listing has been captured, newest
+ * first. A captured term that lists none of them comes back with no sections
+ * rather than not at all: "the listing names none" and "there is no listing"
+ * are different things to tell a student.
+ */
+export async function courseSections(db: Database, code: string): Promise<TermSections[]> {
+  const rows = await db.execute<Record<string, unknown>>(sql`
+    SELECT
+      t.code AS term_code, t.name_ar AS term_name_ar, t.sections_synced_at,
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object(
+          'crn', s.crn, 'sectionNumber', s.section_number, 'campus', s.campus,
+          'instructorId', s.instructor_id, 'instructorName', i.canonical_name_ar,
+          'instructorRaw', s.instructor_raw
+        ) ORDER BY s.campus, s.section_number, s.crn)
+        FROM section s
+        JOIN course c ON c.id = s.course_id AND c.code = ${code}
+        LEFT JOIN instructor i ON i.id = s.instructor_id
+        WHERE s.term_code = t.code
+      ), '[]'::jsonb) AS sections
+    FROM term t
+    WHERE t.sections_synced_at IS NOT NULL
+    ORDER BY t.code DESC`);
+
+  return rows.map((row) => ({
+    termCode: String(row["term_code"]),
+    termNameAr: row["term_name_ar"] === null ? null : String(row["term_name_ar"]),
+    capturedAt: row["sections_synced_at"] ? new Date(String(row["sections_synced_at"])) : null,
+    sections: (row["sections"] as TermSections["sections"]) ?? [],
+  }));
+}
+
 /**
  * Every rule one catalog holds, keyed by the course it constrains.
  *

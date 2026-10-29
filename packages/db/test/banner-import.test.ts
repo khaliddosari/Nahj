@@ -17,6 +17,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { importBannerCatalog } from "../src/banner-catalog-import.js";
 import { importBannerSections } from "../src/banner-sections-import.js";
 import { connect, type Connection } from "../src/client.js";
+import { courseSections } from "../src/course-queries.js";
 import { migrate } from "../src/migrate.js";
 
 const databaseUrl = process.env["DATABASE_URL"];
@@ -261,6 +262,46 @@ describe.skipIf(!databaseUrl)("Banner importers", () => {
       await run([sectionDraft()], { term, capturedAt: new Date("2026-09-01T01:00:00Z") });
       const [row] = await sql`SELECT sections_synced_at FROM term WHERE code = '999910'`;
       expect(new Date(row!["sections_synced_at"] as string).toISOString()).toBe("2026-10-12T01:00:00.000Z");
+    });
+  });
+
+  describe("courseSections", () => {
+    const term = bannerTerm("999910", "الفصل الدراسي الأول 9999");
+
+    beforeEach(async () => {
+      await importBannerCatalog(connection.db, [courseDraft(), courseDraft({ code: "TST1002", number: "1002" })], OLD);
+    });
+
+    it("gives a captured term's sections, with a linked first name under the person's own", async () => {
+      await importBannerSections(connection.db, [sectionDraft({ instructorRaw: "اسم تجريبي | اسم ثان" })], {
+        term,
+        capturedAt: OLD.capturedAt,
+      });
+      const [person] = await sql`INSERT INTO instructor (canonical_name_ar, normalized_key) VALUES ('د. اسم تجريبي', 'test-person') RETURNING id`;
+      await sql`UPDATE section SET instructor_id = ${person!["id"]} WHERE crn = '90001'`;
+
+      const captured = (await courseSections(connection.db, "TST1001")).find((entry) => entry.termCode === "999910");
+      expect(captured).toEqual({
+        termCode: "999910",
+        termNameAr: "الفصل الدراسي الأول 9999",
+        capturedAt: OLD.capturedAt,
+        sections: [
+          {
+            crn: "90001",
+            sectionNumber: "F17",
+            campus: "حرم الاختبار -طالبات",
+            instructorId: person!["id"],
+            instructorName: "د. اسم تجريبي",
+            instructorRaw: "اسم تجريبي | اسم ثان",
+          },
+        ],
+      });
+    });
+
+    it("still gives a captured term that lists none of the course's sections, with none", async () => {
+      await importBannerSections(connection.db, [sectionDraft()], { term, capturedAt: OLD.capturedAt });
+      const captured = (await courseSections(connection.db, "TST1002")).find((entry) => entry.termCode === "999910");
+      expect(captured?.sections).toEqual([]);
     });
   });
 });

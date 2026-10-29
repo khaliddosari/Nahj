@@ -53,6 +53,15 @@ export const RULE: CountedNoun = {
   one: "قاعدة واحدة",
 };
 
+// Feminine with a broken plural, like RULE: "5 شعب", never "5 شعبات".
+export const SECTION: CountedNoun = {
+  singular: "شعبة",
+  dual: "شعبتان",
+  dualOblique: "شعبتين",
+  plural: "شعب",
+  one: "شعبة واحدة",
+};
+
 // A sound masculine plural, so after 3 to 10 it is genitive, "3 مدرّسين" and
 // never "3 مدرّسون", which spells it the same as the oblique dual.
 export const INSTRUCTOR: CountedNoun = {

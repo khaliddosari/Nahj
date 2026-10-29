@@ -117,6 +117,8 @@ function readMeetings(row: Row): BannerMeetingDraft[] {
   return meetings;
 }
 
+const NAME_SEPARATOR = " | ";
+
 function readInstructors(row: Row): string | null {
   const faculty = Array.isArray(row["faculty"]) ? row["faculty"] : [];
   const named = faculty
@@ -125,7 +127,12 @@ function readInstructors(row: Row): string | null {
     .filter((person): person is { name: string; primary: boolean } => person.name !== null);
   const ordered = [...named.filter((person) => person.primary), ...named.filter((person) => !person.primary)];
   const names = [...new Set(ordered.map((person) => person.name))];
-  return names.length === 0 ? null : names.join(" | ");
+  return names.length === 0 ? null : names.join(NAME_SEPARATOR);
+}
+
+/** The names a section's `instructorRaw` holds, the primary first, as printed. */
+export function sectionInstructors(instructorRaw: string | null): string[] {
+  return instructorRaw === null ? [] : instructorRaw.split(NAME_SEPARATOR);
 }
 
 function readGender(campus: string | null): "male" | "female" | null {

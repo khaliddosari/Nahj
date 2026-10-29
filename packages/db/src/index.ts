@@ -57,6 +57,7 @@ export {
   catalogPrerequisites,
   courseByCode,
   coursePrerequisites,
+  courseSections,
   prerequisiteCapture,
   searchCourses,
   unlockedBy,
@@ -67,6 +68,8 @@ export {
   type CataloguePrerequisites,
   type PrerequisiteCapture,
   type PrerequisiteGroupRow,
+  type SectionRow,
+  type TermSections,
 } from "./course-queries.js";
 export {
   findCatalog,

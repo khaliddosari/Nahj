@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 
 import { bannerTerm } from "../src/banner-term.js";
-import { normaliseBannerSections, stripStaffIdentifiers } from "../src/banner-sections.js";
+import { normaliseBannerSections, sectionInstructors, stripStaffIdentifiers } from "../src/banner-sections.js";
 
 const meeting = (over: Record<string, unknown> = {}) => ({
   meetingTime: {
@@ -147,6 +147,13 @@ describe("instructors", () => {
   it("have their HTML entities decoded and whitespace collapsed", () => {
     const { sections } = normaliseBannerSections([section({ faculty: [teacher("  اسم&nbsp;  تجريبي ")] })], "144810");
     expect(sections[0]!.instructorRaw).toBe("اسم تجريبي");
+  });
+
+  it("split back into the names, the primary first, and into none where Banner listed none", () => {
+    const named = normaliseBannerSections([section({ faculty: [teacher("ثانٍ", false), teacher("أول", true)] })], "144810");
+    expect(sectionInstructors(named.sections[0]!.instructorRaw)).toEqual(["أول", "ثانٍ"]);
+    const unnamed = normaliseBannerSections([section({ faculty: [] })], "144810");
+    expect(sectionInstructors(unnamed.sections[0]!.instructorRaw)).toEqual([]);
   });
 });
 
