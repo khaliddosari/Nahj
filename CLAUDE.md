@@ -248,7 +248,8 @@ apps/web/              Next.js 15 App Router. RTL, Arabic-first, mobile-first.
                        freshness are shared components used on every page,
                        and every page of plan data says which cohort it covers.
                        `/plan` is the one client component: a student's ticks
-                       stay in the browser, and every verdict on it is core's.
+                       stay in the browser, so the page is held like any
+                       other, and every verdict on it is core's.
 packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        PDF geometry, plan-table, syllabus and schedule-sheet
                        reconstruction, catalog and prerequisite normalisation,
@@ -289,7 +290,7 @@ pnpm db:migrate                          # apply pending migrations
 pnpm db:status                           # freshness, counts, storage, churn, LLM spend
 pnpm lint
 pnpm build                               # typecheck the packages, next build the web app;
-                                         # needs DATABASE_URL, since three pages prerender
+                                         # needs DATABASE_URL, since four pages prerender
 pnpm nahj help                           # the command table, generated from it
 
 # Declared in packages/pipeline/src/commands.ts. `nahj help` is generated from

@@ -414,8 +414,9 @@ arrive a few per day at peak. There is no collaborative editing, no presence, no
 new database.
 
 **Built 2026-10-29**, because the site is expected to draw heavy traffic. Every page but the two
-searches carries `revalidate = 3600`: the home page and the plan and prerequisite lists are
-prerendered at build, the course, instructor, plan and explorer pages on their first visit, and
+searches carries `revalidate = 3600`: the home page and the lists at `/programmes`,
+`/prerequisites` and `/plan` are prerendered at build, the course, instructor, plan, explorer
+and what-can-I-take pages on their first visit, and
 each is rebuilt in the background at most hourly. The searches read their query string, so
 they render per request and hold their reads in Next's data cache for the same hour. A visit
 therefore costs the database nothing while its page is held, an import shows within the hour,

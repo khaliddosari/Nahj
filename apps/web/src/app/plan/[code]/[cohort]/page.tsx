@@ -18,7 +18,15 @@ import { COHORT, PLAN_YEAR } from "@/lib/cohort";
 import { db } from "@/lib/db";
 import { savedKey } from "@/lib/plan";
 
-export const dynamic = "force-dynamic";
+// Held like any other page: the ticks live in the browser, so the page it
+// holds is the same for every student.
+export const revalidate = 3600;
+
+// Empty, so each page is built on its first visit and then held, and the
+// build never needs the database for it.
+export function generateStaticParams() {
+  return [];
+}
 
 async function load(code: string, cohort: string) {
   const admissionYear = Number(cohort);

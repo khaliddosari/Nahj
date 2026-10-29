@@ -98,11 +98,11 @@ pnpm nahj banner sections sections_144810.json --term 144810
 ```
 
 Then `pnpm dev` and open `/programmes`. The pages read from the database, so they need
-`DATABASE_URL`, and so does the production build: the home page and the plan and
-prerequisite lists are built from it. In production every page is then held for an hour and
-rebuilt in the background, apart from the two search pages, which render per request and hold
-their reads for the hour instead. A visit costs the database nothing while its page is held,
-so an import reaches the site within the hour, or at once with a redeploy.
+`DATABASE_URL`, and so does the production build: the home page and the lists at
+`/programmes`, `/prerequisites` and `/plan` are built from it. In production every page is then
+held for an hour and rebuilt in the background, apart from the two search pages, which render
+per request and hold their reads for the hour instead. A visit costs the database nothing while
+its page is held, so an import reaches the site within the hour, or at once with a redeploy.
 
 `docker-compose.yml` is only for local work. Skip it if you already have Postgres on
 port 5432, and point `DATABASE_URL` at that instead.
@@ -215,11 +215,12 @@ uncertain, because nothing yet records which courses a source covered.
 ### What a student may take is read in their browser
 
 `/plan/[code]/1447` sends the page its plan and rules once, and everything after that happens in
-the browser. A student marks each course passed or taking now, and every other course is read
-again by `evaluate()` and `verdict()`, once for today and once for next term, with a course
-being taken now counted as passed for next term only. A verdict that rests on it says "if you
-pass". Each rule line is read on its own too, so the page shows which one is met, which is not
-and which nobody could read.
+the browser. The page is held for the hour like the others, since nothing on it depends on who
+is looking: the ticks are restored from the browser after it loads. A student marks each course
+passed or taking now, and every other course is read again by `evaluate()` and `verdict()`, once
+for today and once for next term, with a course being taken now counted as passed for next term
+only. A verdict that rests on it says "if you pass". Each rule line is read on its own too, so
+the page shows which one is met, which is not and which nobody could read.
 
 The web app decides none of it. `apps/web/src/lib/plan.ts` maps the rule rows into groups and
 the ticks into completed courses, and it is tested on its own, since the right function given
