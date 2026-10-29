@@ -14,6 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { connect, type Connection } from "../src/client.js";
 import { importUnirate } from "../src/instructor-import.js";
+import { instructorsOnSource } from "../src/instructor-queries.js";
 import { migrate } from "../src/migrate.js";
 
 const databaseUrl = process.env["DATABASE_URL"];
@@ -111,6 +112,19 @@ describe.skipIf(!databaseUrl)("importUnirate", () => {
     expect(Number((await ratingFor("tst-two"))!["score_percent"])).toBe(10);
     const [alias] = await sql`SELECT confirmed FROM instructor_alias WHERE external_id = 'tst-two'`;
     expect(alias!["confirmed"]).toBe(true);
+  });
+
+  it("counts the people a source lists, not their pages, rated or not", async () => {
+    const before = await instructorsOnSource(connection.db, "unirate");
+    await importUnirate(
+      connection.db,
+      capture([
+        doctor({ doctor_key: "tst-one", name: "أحمد محمد التجريبي" }),
+        doctor({ doctor_key: "tst-two", name: "احمد محمد التجريبي", overall_rating: "10%" }),
+        doctor({ doctor_key: "tst-three", name: "سعد التجريبي", overall_rating: "0%", reviews_count: 0 }),
+      ]),
+    );
+    expect((await instructorsOnSource(connection.db, "unirate")) - before).toBe(2);
   });
 
   it("queues a folded-name collision whose page states no department", async () => {

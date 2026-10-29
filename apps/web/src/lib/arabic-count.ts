@@ -53,6 +53,17 @@ export const RULE: CountedNoun = {
   one: "قاعدة واحدة",
 };
 
+// A sound masculine plural, so after 3 to 10 it is genitive, "3 مدرّسين" and
+// never "3 مدرّسون", which spells it the same as the oblique dual.
+export const INSTRUCTOR: CountedNoun = {
+  singular: "مدرّس",
+  dual: "مدرّسان",
+  dualOblique: "مدرّسين",
+  plural: "مدرّسين",
+  accusative: "مدرّساً",
+  one: "مدرّس واحد",
+};
+
 /** Only the dual is spelled differently across the cases these sentences use. */
 export type GrammaticalCase = "nominative" | "oblique";
 

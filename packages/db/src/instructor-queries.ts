@@ -17,6 +17,7 @@ import { normalizeName } from "@nahj/core";
 import { sql } from "drizzle-orm";
 
 import type { Database } from "./client.js";
+import type { SourceKindValue } from "./raw-layer.js";
 
 export interface InstructorRatingRow {
   readonly source: string;
@@ -157,6 +158,18 @@ export async function instructorById(
     unconfirmedAliases:
       (row["unconfirmed"] as InstructorProfile["unconfirmedAliases"]) ?? [],
   };
+}
+
+/**
+ * How many people a source lists, rated or not. People rather than profiles,
+ * because unirate holds several pages for some of them.
+ */
+export async function instructorsOnSource(db: Database, source: SourceKindValue): Promise<number> {
+  const rows = await db.execute<Record<string, unknown>>(sql`
+    SELECT count(DISTINCT instructor_id)::int AS count
+    FROM instructor_rating_current
+    WHERE source = ${source}::source_kind`);
+  return Number(rows[0]?.["count"] ?? 0);
 }
 
 export async function instructorDepartments(db: Database): Promise<{ name: string; count: number }[]> {

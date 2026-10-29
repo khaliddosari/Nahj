@@ -1,9 +1,29 @@
+import { instructorsOnSource } from "@nahj/db";
 import Link from "next/link";
 
 import { CohortNote } from "@/components/cohort";
+import { Counted } from "@/components/counted";
 import { Panel } from "@/components/panel";
+import { INSTRUCTOR } from "@/lib/arabic-count";
+import { db } from "@/lib/db";
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+/**
+ * The one page that says what Nahj is and is not, so it does not fail over a
+ * figure on one panel: without a database it says the same thing unnumbered.
+ */
+async function unirateInstructors(): Promise<number | null> {
+  try {
+    return await instructorsOnSource(db(), "unirate");
+  } catch {
+    return null;
+  }
+}
+
+export default async function HomePage() {
+  const instructors = await unirateInstructors();
+
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:py-12">
       <header className="mb-6">
@@ -31,8 +51,19 @@ export default function HomePage() {
 
         <Panel title="تقييمات المدرّسين" caption="كل مصدر على حدة، دون دمج">
           <p className="text-sm text-muted-foreground">
-            ٧١٤ مدرّساً من unirate، معروضين بأرقام مصدرهم نفسها. من لم يقيّمه أحد يظهر كذلك، لا
-            بصفر.
+            {instructors === 0 ? (
+              "لم تُستورد تقييمات unirate بعد."
+            ) : (
+              <>
+                تقييمات{" "}
+                {instructors === null ? (
+                  "المدرّسين"
+                ) : (
+                  <Counted count={instructors} noun={INSTRUCTOR} grammaticalCase="oblique" />
+                )}{" "}
+                من unirate، بأرقام مصدرها نفسها. من لم يقيّمه أحد يظهر كذلك، لا بصفر.
+              </>
+            )}
           </p>
           <Link
             href="/instructors"

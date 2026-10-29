@@ -47,6 +47,7 @@ export {
 export {
   instructorById,
   instructorDepartments,
+  instructorsOnSource,
   searchInstructors,
   type InstructorListRow,
   type InstructorProfile,
