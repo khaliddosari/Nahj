@@ -5,9 +5,10 @@ courses to take, and whether they can even take them.
 
 Unofficial, non-commercial, volunteer. Not affiliated with the university.
 
-**Stage: S1, partly, and most of S2.** The official plan report and the unirate capture are
-parsed, checked and imported: six catalogs, 165 courses, 31 elective pools, 3,738 instructors
-(714 from the first capture), Banner's course and section listings for term 144810, and
+**Stage: S1, partly, and most of S2.** The official plan report and both unirate captures are
+parsed, checked and imported: six catalogs, 165 courses, 31 elective pools, 3,807 people with a
+unirate page (3,738 from the full run, 69 only in the first capture), Banner's course and
+section listings for term 144810, and
 Banner's prerequisite table across all six catalogs: 356 rules, of which the 7 in each CS
 catalog and the 5 in each IS one are flagged, because no course of that plan meets them as
 written. `/programmes`, `/courses` and `/instructors` render the catalog, a course page shows
@@ -120,19 +121,36 @@ unchecked items there come first.
    contains `-pooler`. Keep `sslmode=require`, and drop `channel_binding=require` if the
    console added it: the driver passes unknown parameters to the server, which refuses them.
 2. **Load it from your own machine**, where the capture files are, since none of them is in the
-   repository. The URL goes inline, as everywhere else:
+   repository. The URL goes inline, as everywhere else. This order, run against an empty
+   database on 2026-10-29, rebuilt the local one exactly, down to which instructor each section
+   names:
 
    ```bash
    DATABASE_URL='postgresql://...' pnpm db:migrate
    DATABASE_URL='postgresql://...' pnpm nahj plan import "1447 CCIS first sem plan.pdf" --cohort 1447
    DATABASE_URL='postgresql://...' pnpm nahj banner courses courses_144810.json --term 144810
    DATABASE_URL='postgresql://...' pnpm nahj banner sections sections_144810.json --term 144810
-   DATABASE_URL='postgresql://...' pnpm nahj banner prereqs banner-prerequisites-144810.json --term 144810
+   DATABASE_URL='postgresql://...' pnpm nahj banner prereqs banner-prerequisites-144810-2026-10-11.json --term 144810
+   DATABASE_URL='postgresql://...' pnpm nahj unirate import imamu_doctors_full.json
    DATABASE_URL='postgresql://...' pnpm nahj unirate import unirate_imamu_instructors.json
    ```
 
    The course listing goes before the prerequisites: Banner's rules name old plans' courses,
-   and only the listing holds those, so without it their requirements arrive flagged.
+   and only the listing holds those, so without it their requirements arrive flagged. Both
+   unirate captures go in, the August hand capture first: 69 people are only in it, and the
+   sections that name them link to nobody without it.
+
+   Then link term 144810's sections to instructors with the two SQL files kept with that term's
+   Banner files, in this order and after both unirate imports. They are files rather than a
+   command on purpose, because a term's names are reviewed once. Any `psql` will run them, the
+   local container's included:
+
+   ```bash
+   docker exec -i nahj-postgres psql 'postgresql://...' -v ON_ERROR_STOP=1 < link-instructors-144810.sql
+   docker exec -i nahj-postgres psql 'postgresql://...' -v ON_ERROR_STOP=1 < merge-reviewed-144810.sql
+   ```
+
+   Without them every name on the course and instructor pages shows as printed, linked to no one.
 
 3. **Vercel.** Import the repository with Root Directory `apps/web`; Vercel finds the pnpm
    workspace above it and runs `next build`. Set `DATABASE_URL` to the same pooled string and
