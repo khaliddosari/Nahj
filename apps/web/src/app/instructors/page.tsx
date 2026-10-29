@@ -106,8 +106,11 @@ export default async function InstructorsPage({
                     {rated.length === 0 ? (
                       <span className="text-xs text-muted-foreground">بلا تقييم</span>
                     ) : (
-                      rated.map((rating) => (
-                        <span key={rating.source} className="text-xs text-muted-foreground">
+                      rated.map((rating, index) => (
+                        <span
+                          key={`${rating.source}:${rating.externalId ?? index}`}
+                          className="text-xs text-muted-foreground"
+                        >
                           <span dir="ltr" className="font-mono tabular-nums">
                             {rating.scorePercent}%
                           </span>{" "}
