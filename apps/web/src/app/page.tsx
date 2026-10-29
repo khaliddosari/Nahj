@@ -26,6 +26,19 @@ export default async function HomePage() {
       </header>
 
       <div className="flex flex-col gap-5">
+        <Panel title="ماذا أسجّل في الفصل القادم؟" caption="دون حساب، وفي متصفحك وحده">
+          <p className="text-sm text-muted-foreground">
+            علّم ما اجتزته من مقررات خطتك وما تدرسه الآن، فيظهر لكل مقرر إن كان متاحاً لك، والقاعدة
+            التي يقوم عليها ذلك.
+          </p>
+          <Link
+            href="/plan"
+            className="inline-flex w-fit rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
+          >
+            علّم مقرراتك
+          </Link>
+        </Panel>
+
         <Panel title="ابدأ من خطتك" caption="المتطلبات تختلف باختلاف البرنامج">
           <p className="text-sm text-muted-foreground">
             ستة برامج مستوردة من تقرير الخطط الدراسية الرسمي، لكل منها مقرراته ومجموعاته

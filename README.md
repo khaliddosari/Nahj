@@ -14,7 +14,10 @@ written. `/programmes`, `/courses` and `/instructors` render the catalog, a cour
 its prerequisites per programme, what taking it unlocks and who teaches it this term at each
 campus, an instructor's page what they teach, and `/prerequisites` walks a
 programme's whole graph: what each course needs, the longest chain of courses behind it, and
-what waits on it. The site covers one cohort for now, students admitted in 1448, who read the
+what waits on it. `/plan` is the first thing a student uses for themselves: they mark what they
+have passed and what they are taking now, and every course of their plan reads as available,
+not available or uncertain for next term, with each rule behind it, in the browser and logged
+out. The site covers one cohort for now, students admitted in 1448, who read the
 1447 plan. Every page has been checked at 360px. Nothing is deployed and the scrapers that
 need live endpoints are not written, so this is not yet a thing to send a student.
 
@@ -45,7 +48,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 508 tests, no database, no network
+pnpm test                       # 527 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -206,8 +209,24 @@ flagged for review, rather than as no rule.
 
 A course no source mentions has no rows at all, and every page reads zero rows as "not told",
 never as "none". That is the safe direction, and it understates the courses a source does say
-have none: Banner says so of CS1111, which the pages still call unrecorded, because nothing yet
-records which courses a source covered.
+have none: Banner says so of CS1111, which the pages still call unrecorded and `/plan` calls
+uncertain, because nothing yet records which courses a source covered.
+
+### What a student may take is read in their browser
+
+`/plan/[code]/1447` sends the page its plan and rules once, and everything after that happens in
+the browser. A student marks each course passed or taking now, and every other course is read
+again by `evaluate()` and `verdict()`, once for today and once for next term, with a course
+being taken now counted as passed for next term only. A verdict that rests on it says "if you
+pass". Each rule line is read on its own too, so the page shows which one is met, which is not
+and which nobody could read.
+
+The web app decides none of it. `apps/web/src/lib/plan.ts` maps the rule rows into groups and
+the ticks into completed courses, and it is tested on its own, since the right function given
+the wrong input is still a wrong verdict. A tick is the weakest pass, a D, which meets every
+minimum Banner prints for the 1447 plans; hours are the ticked courses' credits, which can only
+undercount; and a level is asked for only on a plan with a level rule, which none has yet.
+Ticks stay in `localStorage`, one key per catalog, and never reach a server or a URL.
 
 ### The same professor has three different names
 
@@ -279,7 +298,8 @@ pnpm lint
 ```
 
 Tests concentrate on the parts that must never be wrong: prerequisite parsing, eligibility
-evaluation, Arabic name folding, and the source-text fold every Arabic source passes through. CI additionally applies the migrations to a real Postgres
+evaluation and the plan page's mapping into it, Arabic name folding, and the source-text fold
+every Arabic source passes through. CI additionally applies the migrations to a real Postgres
 and asserts the Drizzle schema has not drifted from the SQL.
 
 ---

@@ -49,6 +49,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: url("/programmes"), changeFrequency: "monthly", priority: 0.8, lastModified: captured },
     { url: url("/courses"), changeFrequency: "monthly", priority: 0.8, lastModified: captured },
     { url: url("/prerequisites"), changeFrequency: "monthly", priority: 0.8, lastModified: captured },
+    { url: url("/plan"), changeFrequency: "monthly", priority: 0.8, lastModified: captured },
     { url: url("/policy"), changeFrequency: "yearly", priority: 0.3 },
     ...programmes.map((programme) => ({
       url: url(
@@ -62,6 +63,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: url(
         `/prerequisites/${encodeURIComponent(programme.programCode)}/${programme.admissionYear}`,
       ),
+      lastModified: programme.capturedAt ?? undefined,
+      changeFrequency: "yearly" as const,
+      priority: 0.7,
+    })),
+    ...programmes.map((programme) => ({
+      url: url(`/plan/${encodeURIComponent(programme.programCode)}/${programme.admissionYear}`),
       lastModified: programme.capturedAt ?? undefined,
       changeFrequency: "yearly" as const,
       priority: 0.7,

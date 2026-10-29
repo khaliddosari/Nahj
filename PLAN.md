@@ -481,6 +481,9 @@ held accountable for reviews.
 ✅ **A for S1–S4, B at S5.** Deferring auth past the useful product is the single biggest
 scope win available and it is why P7 exists.
 
+The ticker keeps its state in localStorage alone, one key per catalog, and never in the URL: a
+link carries a student's course record to wherever it is pasted (Khalid, 2026-10-29).
+
 ---
 
 ### 4.8 - Scraping ethics and fragility (qeeem, unirate)

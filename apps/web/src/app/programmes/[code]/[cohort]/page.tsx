@@ -179,12 +179,20 @@ export default async function CatalogPage({
                 ) : null}
                 .
               </p>
-              <Link
-                href={`/prerequisites/${encodeURIComponent(programme.programCode)}/${programme.admissionYear}`}
-                className="inline-flex w-fit rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
-              >
-                استكشف متطلبات كل مقرر
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href={`/plan/${encodeURIComponent(programme.programCode)}/${programme.admissionYear}`}
+                  className="inline-flex w-fit rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
+                >
+                  ماذا أسجّل منها؟
+                </Link>
+                <Link
+                  href={`/prerequisites/${encodeURIComponent(programme.programCode)}/${programme.admissionYear}`}
+                  className="inline-flex w-fit rounded-lg bg-card px-3 py-1.5 text-sm font-medium ring-1 ring-(--glass-edge)"
+                >
+                  استكشف متطلبات كل مقرر
+                </Link>
+              </div>
             </div>
           )}
         </Panel>

@@ -41,10 +41,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </Link>
             {/* Never presented as official. A hard constraint, not a preference. */}
             <span className="ms-auto text-xs text-muted-foreground sm:order-last">غير رسمي</span>
-            {/* Five links and the logo do not fit one line at 360px. Below sm
+            {/* Six links and the logo do not fit one line at 360px. Below sm
                 the links take a row of their own and scroll sideways rather
                 than wrap into a third. */}
             <nav className="-mx-4 flex w-[calc(100%+2rem)] items-center gap-2.5 overflow-x-auto px-4 text-sm whitespace-nowrap sm:mx-0 sm:w-auto sm:gap-4 sm:overflow-visible sm:px-0">
+              <Link className="text-muted-foreground hover:text-foreground" href="/plan">
+                ماذا أسجّل
+              </Link>
               <Link className="text-muted-foreground hover:text-foreground" href="/programmes">
                 الخطط
               </Link>

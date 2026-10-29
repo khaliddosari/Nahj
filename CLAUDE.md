@@ -130,13 +130,14 @@ queue until a human looks. Never write a course's prerequisites as zero rows unl
 said there are none.
 
 The read side has the same blind spot, so every reader treats zero rows as `null`: the course
-page says nothing is recorded, and `walkPrerequisites` marks any chain that reaches such a
-course as a floor, "at least". That is the safe direction. It understates the 41 courses of
-the 1447 CS plan that Banner says have none, CS1111 among them, and since every chain runs back
-to one of those, all 45 chains in that explorer say "at least"; with coverage recorded, none
-would. Nothing yet records which courses a source covered, though the Banner import knows
-(`covered` on its draft) and throws it away. Whether to keep it is a change to what students
-are told, so it is Khalid's call.
+page says nothing is recorded, `walkPrerequisites` marks any chain that reaches such a course
+as a floor, "at least", and `/plan` reads the course as uncertain however much a student ticks.
+That is the safe direction. It understates the 41 courses of the 1447 CS plan that Banner says
+have none, CS1111 among them. Every chain runs back to one of those, so all 45 chains in that
+explorer say "at least", and `/plan` shows all 41 as uncertain, the three level-1 courses
+included; with coverage recorded, neither would. Nothing yet records which courses a source
+covered, though the Banner import knows (`covered` on its draft) and throws it away. Whether to
+keep it is a change to what students are told, so it is Khalid's call.
 
 **A rule can parse cleanly and still point nowhere.** The transit syllabi require CS 242,
 CS 364 and CS 393, none of which that document describes, and each is one digit from a real
@@ -246,6 +247,8 @@ apps/web/              Next.js 15 App Router. RTL, Arabic-first, mobile-first.
                        Tailwind v4 with the navy glass theme. Provenance and
                        freshness are shared components used on every page,
                        and every page of plan data says which cohort it covers.
+                       `/plan` is the one client component: a student's ticks
+                       stay in the browser, and every verdict on it is core's.
 packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        PDF geometry, plan-table, syllabus and schedule-sheet
                        reconstruction, catalog and prerequisite normalisation,
@@ -485,6 +488,7 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 | `deepseek-v4-flash` and `-v4-pro` are text-only | Vision needs a separate model with `vision: true` in the registry. PLAN §4.3. |
 | Instructors' Banner ids and email addresses are never stored | The sections file carries both for every instructor, and Nahj has no use for either. `stripStaffIdentifiers` removes them before anything is written, raw snapshots included, and the normaliser never reads them. A name is all that is kept. |
 | The site never says who made it | The rule behind `USER_AGENT`, applied to everything Nahj publishes: no name, handle, repo link or contact address on any page, in any header, or in any URL a page makes the browser fetch. |
+| `/plan` decides nothing and keeps nothing on a server | Every verdict on it is `verdict()` over `evaluate()`, and `apps/web/src/lib/plan.ts` only maps rule rows and ticks into them. A tick is "passed", the weakest pass (a D, which meets every 1447 minimum), or "taking now", a pass for next term only and marked so. Hours are the ticked courses' credits, a level is asked only where a rule reads one (none does yet), and ticks stay in localStorage per catalog, never in a URL. Khalid, 2026-10-29. |
 
 ---
 

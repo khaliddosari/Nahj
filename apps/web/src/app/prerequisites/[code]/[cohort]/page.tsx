@@ -1,10 +1,9 @@
-import { type GraphCourse, type RuleGroup, walkPrerequisites } from "@nahj/core";
+import { type GraphCourse, walkPrerequisites } from "@nahj/core";
 import {
   catalogByProgramme,
   catalogPrerequisites,
   electivePools,
   prerequisiteCapture,
-  type PrerequisiteGroupRow,
   requiredCourses,
   sourceFreshness,
 } from "@nahj/db";
@@ -20,6 +19,7 @@ import { FreshnessBanner, Provenance } from "@/components/provenance";
 import { COURSE } from "@/lib/arabic-count";
 import { COHORT, PLAN_YEAR } from "@/lib/cohort";
 import { db } from "@/lib/db";
+import { toRule } from "@/lib/plan";
 
 export const revalidate = 3600;
 
@@ -46,20 +46,6 @@ export async function generateMetadata({
   return {
     title: `المتطلبات السابقة: ${programme.programNameAr} ${programme.admissionYear}`,
     description: `ما يتطلبه كل مقرر في خطة ${programme.programNameAr} لدفعة ${COHORT}، وما ينتظره`,
-  };
-}
-
-/**
- * Corequisites are shown on the row but kept out of the walk: they are taken
- * alongside a course, not before it, so they add nothing to a chain.
- */
-function toRule(group: PrerequisiteGroupRow): RuleGroup {
-  return {
-    options: group.options.map((option) => option.code),
-    minCredits: group.minCompletedCredits === null ? null : Number(group.minCompletedCredits),
-    minLevel: group.minLevel,
-    note: group.noteAr,
-    needsReview: group.needsReview,
   };
 }
 
@@ -98,6 +84,8 @@ export default async function PrerequisiteExplorer({
   const outsidePlan = [...rules.keys()].filter((entry) => !titles.has(entry)).sort();
   for (const entry of outsidePlan) titles.set(entry, null);
 
+  // Corequisites are shown on the row but kept out of the walk: they are taken
+  // alongside a course, not before it, so they add nothing to a chain.
   const graph: GraphCourse[] = [...titles.keys()].map((entry) => {
     const groups = rules.get(entry);
     return {
@@ -226,6 +214,14 @@ export default async function PrerequisiteExplorer({
         <p className="mt-2 text-sm text-muted-foreground">
           لكل مقرر ما يتطلبه وما يشترطه. اضغط أي رمز للانتقال إلى سطره في هذه الصفحة، وهكذا تتبع
           السلسلة من أولها إلى آخرها.
+        </p>
+        <p className="mt-2 text-sm">
+          <Link
+            className="underline underline-offset-2"
+            href={`/plan/${encodeURIComponent(programme.programCode)}/${programme.admissionYear}`}
+          >
+            علّم ما اجتزته لترى ما يتاح لك منها
+          </Link>
         </p>
         <CohortNote />
       </header>

@@ -1,5 +1,6 @@
 import type { CataloguePrerequisites, PrerequisiteGroupRow } from "@nahj/db";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { Pill } from "./panel";
 import { sourceName } from "./provenance";
@@ -40,15 +41,18 @@ function Option({ code, titleAr, href }: { code: string; titleAr: string | null;
  * option to its own row rather than away to the course page. `nested` drops
  * the dividing rule for a list that sits inside a row which already has one,
  * where a second rule of the same weight reads as the start of the next row.
+ * `mark` leads the line with what a page found when it read it.
  */
 export function RuleLine({
   group,
   hrefFor = coursePage,
   nested = false,
+  mark,
 }: {
   group: PrerequisiteGroupRow;
   hrefFor?: (code: string) => string;
   nested?: boolean;
+  mark?: ReactNode;
 }) {
   const thresholds: string[] = [];
   if (group.minCompletedCredits !== null) {
@@ -60,6 +64,7 @@ export function RuleLine({
     <li
       className={`flex flex-wrap items-baseline gap-2 ${nested ? "py-1" : "border-b border-border/50 py-2 last:border-0"}`}
     >
+      {mark}
       {group.options.map((option, index) => (
         <span key={option.code} className="flex items-baseline gap-2">
           {index > 0 ? <span className="text-xs text-muted-foreground">أو</span> : null}
