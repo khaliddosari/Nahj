@@ -13,7 +13,7 @@ import { Counted } from "@/components/counted";
 import { Empty, Panel, Pill } from "@/components/panel";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
 import { RULE } from "@/lib/arabic-count";
-import { PLAN_YEAR } from "@/lib/cohort";
+import { COHORT, PLAN_YEAR } from "@/lib/cohort";
 import { db } from "@/lib/db";
 
 export const revalidate = 3600;
@@ -22,6 +22,27 @@ export const revalidate = 3600;
 // build never needs the database for it.
 export function generateStaticParams() {
   return [];
+}
+
+async function load(code: string, cohort: string) {
+  const admissionYear = Number(cohort);
+  if (admissionYear !== PLAN_YEAR) return null;
+  return catalogByProgramme(db(), decodeURIComponent(code), admissionYear);
+}
+
+// Two programmes share a name, bachelor and تجسير, so the code goes beside it.
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ code: string; cohort: string }>;
+}) {
+  const { code, cohort } = await params;
+  const programme = await load(code, cohort);
+  if (!programme) return { title: "خطة غير معروفة" };
+  return {
+    title: `${programme.programNameAr} (${programme.programCode})`,
+    description: `مقررات خطة ${programme.programNameAr} ومجموعاتها الاختيارية، كما يطبّقها القسم على دفعة ${COHORT}`,
+  };
 }
 
 const KIND_NAMES: Record<string, string> = {
@@ -60,13 +81,10 @@ export default async function CatalogPage({
   params: Promise<{ code: string; cohort: string }>;
 }) {
   const { code, cohort } = await params;
-  const programCode = decodeURIComponent(code);
-  const admissionYear = Number(cohort);
-  if (admissionYear !== PLAN_YEAR) notFound();
+  const programme = await load(code, cohort);
+  if (!programme) notFound();
 
   const handle = db();
-  const programme = await catalogByProgramme(handle, programCode, admissionYear);
-  if (!programme) notFound();
 
   const [courses, pools, sources, prerequisites] = await Promise.all([
     requiredCourses(handle, programme.catalogId),

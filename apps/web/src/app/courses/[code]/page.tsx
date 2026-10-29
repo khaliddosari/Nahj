@@ -1,4 +1,11 @@
-import { courseByCode, coursePrerequisites, courseSections, sourceFreshness, unlockedBy } from "@nahj/db";
+import {
+  courseByCode,
+  coursePrerequisites,
+  courseSections,
+  listProgrammes,
+  sourceFreshness,
+  unlockedBy,
+} from "@nahj/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -67,11 +74,12 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
   const handle = db();
   const course = await courseByCode(handle, decodeURIComponent(code));
   if (!course) notFound();
-  const [sources, rules, unlocks, terms] = await Promise.all([
+  const [sources, rules, unlocks, terms, programmes] = await Promise.all([
     sourceFreshness(handle),
     coursePrerequisites(handle, course.code).then(covered),
     unlockedBy(handle, course.code).then(covered),
     courseSections(handle, course.code),
+    listProgrammes(handle).then(covered),
   ]);
   const placements = covered(course.placements);
   const teaching = terms.map((term) => ({ term, campuses: byCampus(term.sections) }));
@@ -332,7 +340,7 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
 
       <Provenance
         source="banner_catalog"
-        capturedAt={null}
+        capturedAt={programmes.find((programme) => programme.capturedAt)?.capturedAt ?? null}
         note="موقع المقرر في الخطط مأخوذ من تقرير الخطط الدراسية الرسمي. ما لم يُسجَّل بعد مكتوب أعلاه كما هو."
       />
       {terms.map((term) => (

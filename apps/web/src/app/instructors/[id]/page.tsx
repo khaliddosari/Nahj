@@ -19,7 +19,14 @@ export function generateStaticParams() {
 
 // Kept out of search results: the page carries a named person's rating
 // republished from a site Nahj does not control. See robots.ts.
-export const metadata = { robots: { index: false, follow: true } };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const instructor = Number.isInteger(Number(id)) ? await instructorById(db(), Number(id)) : null;
+  return {
+    title: instructor?.nameAr ?? "مدرّس غير معروف",
+    robots: { index: false, follow: true },
+  };
+}
 
 export default async function InstructorPage({
   params,
