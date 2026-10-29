@@ -12,5 +12,10 @@ export default defineConfig({
       "apps/**/test/**/*.test.ts",
     ],
     exclude: ["**/node_modules/**", "packages/db/test/**"],
+    // The pipeline's command table imports its importers, and through them
+    // drizzle-orm, whose ESM cycle Node refuses to require(). The reason and
+    // the fix are the ones in packages/db/vitest.config.ts, and like there,
+    // only a clean install shows it.
+    server: { deps: { inline: [/drizzle-orm/] } },
   },
 });
