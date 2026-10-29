@@ -177,6 +177,8 @@ Build in this order, easiest to hardest, so you learn the shape of the domain on
    1447 export covers **six programmes**, bachelor and تجسير for CS, IS and IT, in 85 blocks
    and 482 course rows, all reconciling. It carries codes, titles, credits, levels and the
    elective pools with their choose-counts. It does **not** carry prerequisites; see 4.9.
+   Its titles are cut at the cell's edge, 18 of them mid-title, so where Banner's listing
+   prints the same title in full, Banner's is kept (CLAUDE.md, "A term is two files").
 
    `nahj plan import` writes it. `normalisePlan` turns those blocks into the rows migration
    003 wants, keyed on the programme and the admission year the page itself states. Every programme comes out the same

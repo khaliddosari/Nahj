@@ -263,7 +263,8 @@ packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        prerequisite parsing, reading Banner's prerequisite
                        table and the rulings on the rules it refuses,
                        eligibility, walking the prerequisite graph,
-                       Arabic name folding, scoring.
+                       Arabic name folding, telling a title a report
+                       cut short from a different one, scoring.
                        This is where correctness lives, and it carries the
                        tests to match.
 packages/db/           Drizzle schema, migrations, typed queries, the catalog,
@@ -464,6 +465,15 @@ it, and `is_current` is never set by a file. `course.title_ar` and `credits` sta
 set, with Banner's own hours beside them in `banner_credit_hours`, and every disagreement is
 reported for a person to settle. A section's instructor is a name as printed in `instructor_raw`;
 the importer never writes `instructor_id`.
+
+One kind of title is not a disagreement. The 1447 report cuts long titles at its cell's edge,
+mid-word as often as not (جغر1104 is "مدخل إلى النظم المعلومات الجغر"), and the PDF holds only
+what was painted, so the cut is the report's, not the parser's. Where a plan's title is the
+beginning of Banner's for the same code, `isClippedTitle` says so, Banner's full title is kept,
+and the import reports it as a completion; a later plan import leaves it whole rather than cutting
+it again. That is 18 courses in the 1447 report. A title that differs in any other way, as
+MATH1112's "التفاضل والتكامل التطبيقي ١" does from Banner's "حساب التفاضل والتكامل التطبيقي 1", is
+still the plan's and still reported.
 
 Banner's prerequisite table is a third file, made by a capture tool that also stays outside
 the repo, and `nahj banner prereqs` reads it. Its rules are per course, so the same rules reach

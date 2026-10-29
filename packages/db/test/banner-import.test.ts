@@ -146,6 +146,26 @@ describe.skipIf(!databaseUrl)("Banner importers", () => {
       expect(result.titleDisagreements).toEqual([]);
     });
 
+    // The 1447 report cuts long titles at its cell's edge. That is one title
+    // printed in part, not a second name, so Banner's full one is kept.
+    it("completes a title the plan's report cut short, and reports it as a completion", async () => {
+      await sql`INSERT INTO course (code, subject, number, title_ar, credits) VALUES ('TST1001', 'TST', '1001', 'مواضيع مختارة في الحوسبة السح', 3.0)`;
+      const result = await importBannerCatalog(connection.db, [courseDraft({ titleAr: "مواضيع مختارة في الحوسبة السحابية" })], OLD);
+      const [row] = await sql`SELECT title_ar FROM course WHERE code = 'TST1001'`;
+      expect(row!["title_ar"]).toBe("مواضيع مختارة في الحوسبة السحابية");
+      expect(result.titleDisagreements).toEqual([]);
+      expect(result.titleCompletions).toEqual([
+        { code: "TST1001", plan: "مواضيع مختارة في الحوسبة السح", banner: "مواضيع مختارة في الحوسبة السحابية" },
+      ]);
+    });
+
+    it("does not complete a title from an older capture than the one the course carries", async () => {
+      await importBannerCatalog(connection.db, [courseDraft({ titleAr: "مقرر" })], NEW);
+      await importBannerCatalog(connection.db, [courseDraft({ titleAr: "مقرر اختبار قديم" })], OLD);
+      const [row] = await sql`SELECT title_ar FROM course WHERE code = 'TST1001'`;
+      expect(row!["title_ar"]).toBe("مقرر");
+    });
+
     it("fills a title or credits the course did not have", async () => {
       await sql`INSERT INTO course (code, subject, number) VALUES ('TST1001', 'TST', '1001')`;
       await importBannerCatalog(connection.db, [courseDraft()], OLD);

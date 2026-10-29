@@ -11,12 +11,16 @@
  * and every disagreement is returned so a person can look at it: which of the
  * two is right is not something an import should decide.
  *
+ * A title the plan's report cut short is not a disagreement: the two sources
+ * print the same title, and only Banner prints all of it. That one takes
+ * Banner's in full and is returned as a completion. See `isClippedTitle`.
+ *
  * An older capture never overwrites a newer one. The comparison is on the term
  * code, which sorts the way terms happen, so importing 144820 and then 144810
  * leaves the later facts in place.
  */
 import type { BannerCourseDraft } from "@nahj/core";
-import { foldSourceText, normaliseDigits } from "@nahj/core";
+import { comparableTitle, isClippedTitle } from "@nahj/core";
 import { inArray, sql } from "drizzle-orm";
 
 import type { Database } from "./client.js";
@@ -41,12 +45,11 @@ export interface BannerCatalogImportResult {
   readonly keptNewer: number;
   readonly creditDisagreements: readonly Disagreement[];
   readonly titleDisagreements: readonly Disagreement[];
+  /** Plan titles the report cut short, now Banner's in full. */
+  readonly titleCompletions: readonly Disagreement[];
 }
 
 const CHUNK = 1000;
-
-// A plan prints ١ where Banner prints 1. That is one title, not two.
-const comparable = (title: string): string => normaliseDigits(foldSourceText(title)).replace(/\s+/g, " ").trim();
 
 export async function importBannerCatalog(
   db: Database,
@@ -58,6 +61,7 @@ export async function importBannerCatalog(
   let keptNewer = 0;
   const creditDisagreements: Disagreement[] = [];
   const titleDisagreements: Disagreement[] = [];
+  const titleCompletions: Disagreement[] = [];
 
   for (let at = 0; at < drafts.length; at += CHUNK) {
     const chunk = drafts.slice(at, at + CHUNK);
@@ -67,14 +71,20 @@ export async function importBannerCatalog(
       .from(course)
       .where(inArray(course.code, chunk.map((draft) => draft.code)));
     const known = new Map(existing.map((row) => [row.code, row]));
+    const completed: string[] = [];
     for (const draft of chunk) {
       const row = known.get(draft.code);
       if (!row) continue;
       if (row.credits !== null && draft.credits !== null && Number(row.credits) !== draft.credits) {
         creditDisagreements.push({ code: draft.code, plan: String(Number(row.credits)), banner: String(draft.credits) });
       }
-      if (row.titleAr !== null && draft.titleAr !== null && comparable(row.titleAr) !== comparable(draft.titleAr)) {
-        titleDisagreements.push({ code: draft.code, plan: row.titleAr, banner: draft.titleAr });
+      if (row.titleAr === null || draft.titleAr === null) continue;
+      const pair = { code: draft.code, plan: row.titleAr, banner: draft.titleAr };
+      if (isClippedTitle(row.titleAr, draft.titleAr)) {
+        completed.push(draft.code);
+        titleCompletions.push(pair);
+      } else if (comparableTitle(row.titleAr) !== comparableTitle(draft.titleAr)) {
+        titleDisagreements.push(pair);
       }
     }
 
@@ -100,7 +110,7 @@ export async function importBannerCatalog(
       .onConflictDoUpdate({
         target: course.code,
         set: {
-          titleAr: sql`COALESCE(${course.titleAr}, excluded.title_ar)`,
+          titleAr: sql`CASE WHEN ${inArray(course.code, completed)} THEN excluded.title_ar ELSE COALESCE(${course.titleAr}, excluded.title_ar) END`,
           credits: sql`COALESCE(${course.credits}, excluded.credits)`,
           collegeCode: sql`excluded.college_code`,
           collegeNameAr: sql`excluded.college_name_ar`,
@@ -123,5 +133,5 @@ export async function importBannerCatalog(
     keptNewer += chunk.length - rows.length;
   }
 
-  return { inserted, updated, keptNewer, creditDisagreements, titleDisagreements };
+  return { inserted, updated, keptNewer, creditDisagreements, titleDisagreements, titleCompletions };
 }

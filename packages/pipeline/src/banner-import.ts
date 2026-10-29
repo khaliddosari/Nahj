@@ -161,6 +161,7 @@ export async function bannerCourses(argv: readonly string[]): Promise<void> {
       rejected: draft.rejected.reduce((sum, entry) => sum + entry.count, 0),
       credit_disagreements: result.creditDisagreements.length,
       title_disagreements: result.titleDisagreements.length,
+      title_completions: result.titleCompletions.length,
       snapshots_written: snapshots.written,
     });
 
@@ -170,6 +171,10 @@ export async function bannerCourses(argv: readonly string[]): Promise<void> {
     if (result.creditDisagreements.length > 0) {
       console.log(`  ${result.creditDisagreements.length} courses where a plan and Banner state different credits (the plan's stand):`);
       for (const item of result.creditDisagreements.slice(0, 15)) console.log(`    ${item.code}  plan ${item.plan}, Banner ${item.banner}`);
+    }
+    if (result.titleCompletions.length > 0) {
+      console.log(`  ${result.titleCompletions.length} plan titles the report cut short now carry Banner's in full`);
+      for (const item of result.titleCompletions.slice(0, 5)) console.log(`    ${item.code}  plan ${JSON.stringify(item.plan)}, now ${JSON.stringify(item.banner)}`);
     }
     if (result.titleDisagreements.length > 0) {
       console.log(`  ${result.titleDisagreements.length} courses where a plan and Banner name the course differently (the plan's stands)`);

@@ -17,5 +17,6 @@ export * from "./graph.js";
 export * from "./plan.js";
 export * from "./syllabus.js";
 export * from "./text.js";
+export * from "./titles.js";
 export * from "./unirate.js";
 export * from "./unirate-rulings.js";

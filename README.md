@@ -49,7 +49,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 529 tests, no database, no network
+pnpm test                       # 538 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 

@@ -174,6 +174,9 @@ export async function planImport(argv: readonly string[]): Promise<void> {
           `${result.pools} pools over ${result.poolCourses} options` +
           `${snapshot.inserted ? "" : "  (content unchanged)"}`,
       );
+      if (result.fullTitlesKept.length > 0) {
+        results.push(`    ${result.fullTitlesKept.length} titles the report cuts short keep Banner's in full: ${result.fullTitlesKept.join(", ")}`);
+      }
       for (const skip of result.skipped) console.error(`  ! ${draft.programCode}: ${skip}`);
     }
 

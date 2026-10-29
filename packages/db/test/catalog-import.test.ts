@@ -98,6 +98,26 @@ describe.skipIf(!databaseUrl)("importCatalog", () => {
     expect(await counts(first.catalogId)).toEqual({ requirements: 1, pools: 1, members: 2 });
   });
 
+  // Banner completes a title the report cut short. A re-import of the same
+  // report must not cut it again.
+  it("keeps the full title of a course whose plan title is that one cut short", async () => {
+    await importCatalog(connection.db, draft(), OPTIONS);
+    await sql`UPDATE course SET title_ar = 'مقرر أول كامل' WHERE code = 'TST1001'`;
+    const again = await importCatalog(connection.db, draft(), OPTIONS);
+    const [row] = await sql`SELECT title_ar FROM course WHERE code = 'TST1001'`;
+    expect(row!["title_ar"]).toBe("مقرر أول كامل");
+    expect(again.fullTitlesKept).toEqual(["TST1001"]);
+  });
+
+  it("still writes its own title over one that is not that title in full", async () => {
+    await importCatalog(connection.db, draft(), OPTIONS);
+    await sql`UPDATE course SET title_ar = 'عنوان آخر' WHERE code = 'TST1001'`;
+    const again = await importCatalog(connection.db, draft(), OPTIONS);
+    const [row] = await sql`SELECT title_ar FROM course WHERE code = 'TST1001'`;
+    expect(row!["title_ar"]).toBe("مقرر أول");
+    expect(again.fullTitlesKept).toEqual([]);
+  });
+
   it("states the college rather than letting the column default to it", async () => {
     await importCatalog(connection.db, draft(), { ...OPTIONS, collegeCode: "COLLEGE-X" });
     const [row] = await sql`SELECT college_code FROM program WHERE code = ${draft().programCode}`;

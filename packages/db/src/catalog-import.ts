@@ -17,9 +17,13 @@
  * `catalog_requirement.kind` is NOT NULL, and the only alternatives to
  * skipping are inventing a kind or failing the whole import. It is returned
  * in `skipped` so the caller can refuse to call the import a success.
+ *
+ * A title the report cut short never overwrites the full one Banner gave the
+ * same course, or a re-import would cut it again. See `isClippedTitle`.
  */
 import type { CatalogDraft } from "@nahj/core";
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { isClippedTitle } from "@nahj/core";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import {
@@ -48,6 +52,8 @@ export interface CatalogImportResult {
   readonly poolCourses: number;
   /** Requirements that could not be written, with why. */
   readonly skipped: readonly string[];
+  /** Courses whose stored title is this plan's, uncut, and was left in place. */
+  readonly fullTitlesKept: readonly string[];
 }
 
 type Db = PostgresJsDatabase<Record<string, never>>;
@@ -97,8 +103,19 @@ export async function importCatalog(
 
   const catalogId = catalogRow!.id;
   const courseIds = new Map<string, number>();
+  const fullTitlesKept: string[] = [];
 
   if (draft.courses.length > 0) {
+    const stored = await db
+      .select({ code: course.code, titleAr: course.titleAr })
+      .from(course)
+      .where(inArray(course.code, draft.courses.map((item) => item.code)));
+    const titles = new Map(stored.map((row) => [row.code, row.titleAr]));
+    for (const item of draft.courses) {
+      const full = titles.get(item.code);
+      if (full && item.titleAr && isClippedTitle(item.titleAr, full)) fullTitlesKept.push(item.code);
+    }
+
     const rows = await db
       .insert(course)
       .values(
@@ -113,7 +130,7 @@ export async function importCatalog(
       .onConflictDoUpdate({
         target: course.code,
         set: {
-          titleAr: sql`excluded.title_ar`,
+          titleAr: sql`CASE WHEN ${inArray(course.code, fullTitlesKept)} THEN ${course.titleAr} ELSE excluded.title_ar END`,
           credits: sql`excluded.credits`,
           updatedAt: sql`now()`,
         },
@@ -223,5 +240,6 @@ export async function importCatalog(
     pools: draft.pools.length,
     poolCourses,
     skipped,
+    fullTitlesKept,
   };
 }
