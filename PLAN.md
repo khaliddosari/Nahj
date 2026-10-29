@@ -31,13 +31,15 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 - [ ] **OpenRouter** key. You have ~$20. §4.6 shows that this is not the binding constraint.
 - [ ] **A domain** (optional). `nahj.vercel.app` is fine for launch. A `.com` is ~$12/yr and is the only thing here that costs money.
 - [ ] **Email sending** for S5 magic links - Resend free tier (3k/month) or Postmark. Not needed until S5.
-- [ ] **A typeface the site may serve.** Thmanyah loads from a jsDelivr URL that carries the
+- [x] **A typeface the site may serve.** Thmanyah loads from a jsDelivr URL that carries the
   maker's GitHub handle, which the no-identity rule forbids, and the Thmanyah Font License
   embedded in the files forbids hosting them on any server or embedding them where a visitor
   can download them, so copying them into the site is not the fix. A substitute face is ruled
-  out too: Khalid keeps Thmanyah as the house skill loads it (2026-10-29). So this waits on
-  Thmanyah's written permission, or on Khalid accepting his handle in the font URL. Blocks
-  deploy.
+  out too: Khalid keeps Thmanyah as the house skill loads it (2026-10-29).
+
+  **Settled 2026-10-29: Khalid accepts his handle in the font URL** for launch, and CLAUDE.md
+  records it as the one exception to the no-identity rule. That does not settle the licence
+  question above; written permission from Thmanyah would.
 
 ### Local environment
 
