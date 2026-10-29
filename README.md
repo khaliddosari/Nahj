@@ -48,7 +48,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 527 tests, no database, no network
+pnpm test                       # 529 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -207,10 +207,12 @@ first of them means every student is eligible. So when a source lists a course b
 cannot be read, the course is stored as a rule that carries nothing anyone can satisfy,
 flagged for review, rather than as no rule.
 
-A course no source mentions has no rows at all, and every page reads zero rows as "not told",
-never as "none". That is the safe direction, and it understates the courses a source does say
-have none: Banner says so of CS1111, which the pages still call unrecorded and `/plan` calls
-uncertain, because nothing yet records which courses a source covered.
+A course no source mentions has no rows at all, and every page reads it as "not told", never as
+"none". Zero rows alone cannot say "none", so the Banner import also records which courses its
+capture covered, in `prerequisite_coverage`, and only a covered course with no rules reads as
+having none. CS1111 is one: Banner says it needs nothing, so its page says so and `/plan` shows
+it as available with nothing ticked. A schedule or syllabus "none" is not recorded yet, and still
+reads as not told.
 
 ### What a student may take is read in their browser
 

@@ -156,6 +156,8 @@ function CourseRow({
           لم تُسجَّل متطلباته في هذه الخطة، وهذا لا يعني أنه بلا متطلبات. تحقّق منها مع القسم قبل
           تسجيله.
         </p>
+      ) : groups.length === 0 ? (
+        <p className="mt-2 text-xs text-muted-foreground">لا متطلبات سابقة له بحسب المصدر.</p>
       ) : (
         <div className="mt-2">
           <p className="text-xs text-muted-foreground">

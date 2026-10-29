@@ -193,8 +193,10 @@ export interface CataloguePrerequisites {
   readonly programCode: string;
   readonly programNameAr: string;
   readonly admissionYear: number;
-  /** ANDed: every group must be satisfied. */
+  /** ANDed: every group must be satisfied. Empty only where `coveredBy` says a source stated none. */
   readonly groups: readonly PrerequisiteGroupRow[];
+  /** The source that stated this course's rules in this catalog, "none" included, where one is recorded. */
+  readonly coveredBy: string | null;
 }
 
 const OPTIONS_OF_GROUP = sql`
@@ -225,45 +227,63 @@ function groupRow(row: Record<string, unknown>): PrerequisiteGroupRow {
  * course under different rules.
  *
  * A catalog with no groups is absent from the result rather than present and
- * empty. The page must not render "no prerequisites" for a cohort nobody has
- * recorded any for, which is why the caller is told which catalogs hold the
- * course as well.
+ * empty, unless a source covered the course there, when it comes back with no
+ * groups and `coveredBy` naming the source that said "none". The page must not
+ * render "no prerequisites" for a cohort nobody has recorded any for, which is
+ * why the caller is told which catalogs hold the course as well.
  */
 export async function coursePrerequisites(
   db: Database,
   code: string,
 ): Promise<CataloguePrerequisites[]> {
-  const rows = await db.execute<Record<string, unknown>>(sql`
-    SELECT
-      cat.id AS catalog_id, p.code AS program_code, p.name_ar AS program_name_ar,
-      cat.admission_year,
-      g.id AS group_id, g.kind::text AS kind, g.min_completed_credits, g.min_level,
-      g.note_ar, g.needs_review, g.derived_from::text AS derived_from,
-      ${OPTIONS_OF_GROUP} AS options
-    FROM prerequisite_group g
-    JOIN course c ON c.id = g.course_id AND c.code = ${code}
-    JOIN catalog cat ON cat.id = g.catalog_id
-    JOIN program p ON p.id = cat.program_id
-    ORDER BY cat.admission_year DESC, p.code, g.id`);
+  const [rows, coverage] = await Promise.all([
+    db.execute<Record<string, unknown>>(sql`
+      SELECT
+        cat.id AS catalog_id, p.code AS program_code, p.name_ar AS program_name_ar,
+        cat.admission_year,
+        g.id AS group_id, g.kind::text AS kind, g.min_completed_credits, g.min_level,
+        g.note_ar, g.needs_review, g.derived_from::text AS derived_from,
+        ${OPTIONS_OF_GROUP} AS options
+      FROM prerequisite_group g
+      JOIN course c ON c.id = g.course_id AND c.code = ${code}
+      JOIN catalog cat ON cat.id = g.catalog_id
+      JOIN program p ON p.id = cat.program_id
+      ORDER BY cat.admission_year DESC, p.code, g.id`),
+    db.execute<Record<string, unknown>>(sql`
+      SELECT
+        cat.id AS catalog_id, p.code AS program_code, p.name_ar AS program_name_ar,
+        cat.admission_year, pc.derived_from::text AS covered_by
+      FROM prerequisite_coverage pc
+      JOIN course c ON c.id = pc.course_id AND c.code = ${code}
+      JOIN catalog cat ON cat.id = pc.catalog_id
+      JOIN program p ON p.id = cat.program_id`),
+  ]);
 
+  const coveredBy = new Map(coverage.map((row) => [Number(row["catalog_id"]), String(row["covered_by"])]));
   const byCatalog = new Map<number, CataloguePrerequisites>();
+  const entry = (row: Record<string, unknown>): CataloguePrerequisites => {
+    const catalogId = Number(row["catalog_id"]);
+    return {
+      catalogId,
+      programCode: String(row["program_code"]),
+      programNameAr: String(row["program_name_ar"]),
+      admissionYear: Number(row["admission_year"]),
+      groups: [],
+      coveredBy: coveredBy.get(catalogId) ?? null,
+    };
+  };
   for (const row of rows) {
     const catalogId = Number(row["catalog_id"]);
-    const group = groupRow(row);
-    const existing = byCatalog.get(catalogId);
-    if (existing) {
-      byCatalog.set(catalogId, { ...existing, groups: [...existing.groups, group] });
-    } else {
-      byCatalog.set(catalogId, {
-        catalogId,
-        programCode: String(row["program_code"]),
-        programNameAr: String(row["program_name_ar"]),
-        admissionYear: Number(row["admission_year"]),
-        groups: [group],
-      });
-    }
+    const existing = byCatalog.get(catalogId) ?? entry(row);
+    byCatalog.set(catalogId, { ...existing, groups: [...existing.groups, groupRow(row)] });
   }
-  return [...byCatalog.values()];
+  for (const row of coverage) {
+    const catalogId = Number(row["catalog_id"]);
+    if (!byCatalog.has(catalogId)) byCatalog.set(catalogId, entry(row));
+  }
+  return [...byCatalog.values()].sort(
+    (a, b) => b.admissionYear - a.admissionYear || a.programCode.localeCompare(b.programCode),
+  );
 }
 
 /** Courses that name this one as a prerequisite: what taking it opens up. */
@@ -342,30 +362,42 @@ export async function courseSections(db: Database, code: string): Promise<TermSe
 /**
  * Every rule one catalog holds, keyed by the course it constrains.
  *
- * A course with no rules recorded is absent rather than mapped to an empty
- * list. Zero rows cannot tell "the source said none" from "no source has
- * said", so the caller has to treat absence as the second, which is the only
- * reading that cannot overstate what a student may take.
+ * A course no source has covered is absent rather than mapped to an empty
+ * list, and the caller must read absence as "nobody has said", the only
+ * reading that cannot overstate what a student may take. An empty list is a
+ * source saying the course has none, which `prerequisite_coverage` records;
+ * zero groups alone could never say it.
  */
 export async function catalogPrerequisites(
   db: Database,
   catalogId: number,
 ): Promise<Map<string, PrerequisiteGroupRow[]>> {
-  const rows = await db.execute<Record<string, unknown>>(sql`
-    SELECT
-      c.code AS course_code,
-      g.id AS group_id, g.kind::text AS kind, g.min_completed_credits, g.min_level,
-      g.note_ar, g.needs_review, g.derived_from::text AS derived_from,
-      ${OPTIONS_OF_GROUP} AS options
-    FROM prerequisite_group g
-    JOIN course c ON c.id = g.course_id
-    WHERE g.catalog_id = ${catalogId}
-    ORDER BY c.code, g.id`);
+  const [rows, covered] = await Promise.all([
+    db.execute<Record<string, unknown>>(sql`
+      SELECT
+        c.code AS course_code,
+        g.id AS group_id, g.kind::text AS kind, g.min_completed_credits, g.min_level,
+        g.note_ar, g.needs_review, g.derived_from::text AS derived_from,
+        ${OPTIONS_OF_GROUP} AS options
+      FROM prerequisite_group g
+      JOIN course c ON c.id = g.course_id
+      WHERE g.catalog_id = ${catalogId}
+      ORDER BY c.code, g.id`),
+    db.execute<Record<string, unknown>>(sql`
+      SELECT c.code AS course_code
+      FROM prerequisite_coverage pc
+      JOIN course c ON c.id = pc.course_id
+      WHERE pc.catalog_id = ${catalogId}`),
+  ]);
 
   const byCourse = new Map<string, PrerequisiteGroupRow[]>();
   for (const row of rows) {
     const code = String(row["course_code"]);
     byCourse.set(code, [...(byCourse.get(code) ?? []), groupRow(row)]);
+  }
+  for (const row of covered) {
+    const code = String(row["course_code"]);
+    if (!byCourse.has(code)) byCourse.set(code, []);
   }
   return byCourse;
 }
@@ -400,6 +432,12 @@ export async function prerequisiteCapture(
         JOIN program p ON p.id = cat.program_id
         WHERE p.code = ${programCode} AND cat.admission_year = ${admissionYear}
           AND g.derived_from = 'banner_prerequisites'
+      ) OR EXISTS (
+        SELECT 1 FROM prerequisite_coverage pc
+        JOIN catalog cat ON cat.id = pc.catalog_id
+        JOIN program p ON p.id = cat.program_id
+        WHERE p.code = ${programCode} AND cat.admission_year = ${admissionYear}
+          AND pc.derived_from = 'banner_prerequisites'
       ) AS yes
     )
     SELECT key, source::text AS source, url, fetched_at

@@ -26,15 +26,16 @@ export function toRule(group: PrerequisiteGroupRow): RuleGroup {
 }
 
 /**
- * No rows is `null`, because zero rows cannot tell "the source said none" from
- * "no source has said", and only the second reading cannot overstate.
+ * Absent is `null`: no source has covered the course, and only that reading
+ * cannot overstate. An empty list is a source saying the course has none,
+ * which the database returns only for a course its coverage records.
  *
  * Corequisites are counted with the rest. They can be taken alongside the
  * course, so counting one as a prerequisite can understate what a student may
  * take and never overstates it. No 1447 catalog records one.
  */
 export function rulesFor(rows: readonly PrerequisiteGroupRow[] | null | undefined): RuleGroup[] | null {
-  return rows && rows.length > 0 ? rows.map(toRule) : null;
+  return rows ? rows.map(toRule) : null;
 }
 
 export type Tick = "passed" | "taking";

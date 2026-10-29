@@ -25,7 +25,14 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 
 import type { Database } from "./client.js";
 import type { SourceKindValue } from "./raw-layer.js";
-import { catalog, course, prerequisiteGroup, prerequisiteOption, program } from "./schema.js";
+import {
+  catalog,
+  course,
+  prerequisiteCoverage,
+  prerequisiteGroup,
+  prerequisiteOption,
+  program,
+} from "./schema.js";
 
 /**
  * Where a schedule sheet's capture is filed in the raw layer. One function,
@@ -55,13 +62,15 @@ export interface PrerequisiteImportResult {
 /**
  * `replaces` names courses whose rules this import states even where it
  * writes no group, as Banner does for a course it says has none. Their old
- * groups go too, so an older source's rule never outlives a newer "none".
+ * groups go too, so an older source's rule never outlives a newer "none", and
+ * each is recorded in `prerequisite_coverage` as observed at `observedAt`, so
+ * a reader can tell that "none" from a course no source has covered.
  *
  * Khalid's ruling of 2026-10-13: where Banner's prerequisite table and
  * another source both give a course's rules, Banner's stand. So an import
  * from any other source leaves a course alone whose rules in this catalog
- * came from Banner, and says so. A course Banner said has none leaves no row
- * to recognise it by, which no source disagreed with when this was written.
+ * came from Banner, and says so. A course Banner said has none has no group to
+ * show it, so its coverage row is what marks it.
  */
 export async function importPrerequisites(
   db: Database,
@@ -69,6 +78,7 @@ export async function importPrerequisites(
   groups: readonly PrerequisiteGroupDraft[],
   derivedFrom: SourceKindValue,
   replaces: readonly string[] = [],
+  observedAt: Date = new Date(),
 ): Promise<PrerequisiteImportResult> {
   const codes = new Set<string>(replaces);
   for (const group of groups) {
@@ -87,6 +97,7 @@ export async function importPrerequisites(
 
   const fromBanner = new Set<number>();
   if (derivedFrom !== "banner_prerequisites" && idByCode.size > 0) {
+    const ids = [...idByCode.values()];
     const held = await db
       .selectDistinct({ courseId: prerequisiteGroup.courseId })
       .from(prerequisiteGroup)
@@ -94,10 +105,20 @@ export async function importPrerequisites(
         and(
           eq(prerequisiteGroup.catalogId, catalogId),
           eq(prerequisiteGroup.derivedFrom, "banner_prerequisites"),
-          inArray(prerequisiteGroup.courseId, [...idByCode.values()]),
+          inArray(prerequisiteGroup.courseId, ids),
         ),
       );
-    for (const row of held) fromBanner.add(row.courseId);
+    const covered = await db
+      .select({ courseId: prerequisiteCoverage.courseId })
+      .from(prerequisiteCoverage)
+      .where(
+        and(
+          eq(prerequisiteCoverage.catalogId, catalogId),
+          eq(prerequisiteCoverage.derivedFrom, "banner_prerequisites"),
+          inArray(prerequisiteCoverage.courseId, ids),
+        ),
+      );
+    for (const row of [...held, ...covered]) fromBanner.add(row.courseId);
   }
   const keptFromBanner = new Set<string>();
 
@@ -185,6 +206,23 @@ export async function importPrerequisites(
       );
       optionCount += options.length;
     }
+  }
+
+  const coveredIds = [
+    ...new Set(
+      replaces
+        .map((code) => idByCode.get(code))
+        .filter((id): id is number => id !== undefined && !fromBanner.has(id)),
+    ),
+  ];
+  if (coveredIds.length > 0) {
+    await db
+      .insert(prerequisiteCoverage)
+      .values(coveredIds.map((courseId) => ({ catalogId, courseId, derivedFrom, observedAt })))
+      .onConflictDoUpdate({
+        target: [prerequisiteCoverage.catalogId, prerequisiteCoverage.courseId],
+        set: { derivedFrom: sql`excluded.derived_from`, observedAt: sql`excluded.observed_at` },
+      });
   }
 
   return {

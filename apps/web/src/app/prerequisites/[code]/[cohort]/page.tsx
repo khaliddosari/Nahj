@@ -146,11 +146,13 @@ export default async function PrerequisiteExplorer({
         position: walk.get(entry)!,
       });
       const speaks = (entry: string) =>
-        rules.has(entry) || (walk.get(entry)?.requiredBy.length ?? 0) > 0;
+        (rules.get(entry)?.length ?? 0) > 0 || (walk.get(entry)?.requiredBy.length ?? 0) > 0;
+      const silent = own.filter((entry) => !speaks(entry));
       return {
         ...section,
         rows: own.filter(speaks).map(course),
-        quiet: own.filter((entry) => !speaks(entry)),
+        none: silent.filter((entry) => rules.has(entry)),
+        quiet: silent.filter((entry) => !rules.has(entry)),
         repeated,
       };
     });
@@ -174,6 +176,7 @@ export default async function PrerequisiteExplorer({
           ))}
         </ul>
       ) : null}
+      <QuietCourses codes={section.none} none />
       <QuietCourses codes={section.quiet} />
       {section.repeated.length > 0 ? (
         <p className="mt-2 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
@@ -294,9 +297,9 @@ export default async function PrerequisiteExplorer({
         </div>
       )}
 
-      {rules.size > 0 ? (
+      {capture || [...rules.values()].some((groups) => groups.length > 0) ? (
         <Provenance
-          source={capture?.source ?? [...rules.values()][0]![0]!.derivedFrom}
+          source={capture?.source ?? [...rules.values()].flat()[0]!.derivedFrom}
           capturedAt={capture?.fetchedAt ?? null}
           url={capture?.url ?? null}
           note={

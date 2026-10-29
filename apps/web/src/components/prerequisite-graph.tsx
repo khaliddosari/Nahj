@@ -68,7 +68,9 @@ export function CourseRow({ course, hrefFor }: { course: ExplorerCourse; hrefFor
           <p className="text-xs text-muted-foreground">
             لم تُسجَّل متطلباته في هذه الخطة، وهذا لا يعني أنه بلا متطلبات.
           </p>
-        ) : groups.length > 0 ? (
+        ) : groups.length === 0 ? (
+          <p className="text-xs text-muted-foreground">لا متطلبات سابقة له بحسب المصدر.</p>
+        ) : (
           <div>
             <p className="text-xs text-muted-foreground">
               {groups.length > 1 ? "يتطلب كل ما يلي:" : "يتطلب:"}
@@ -79,7 +81,7 @@ export function CourseRow({ course, hrefFor }: { course: ExplorerCourse; hrefFor
               ))}
             </ul>
           </div>
-        ) : null}
+        )}
 
         {chain.length > 1 ? (
           <div>
@@ -130,17 +132,20 @@ export function CourseRow({ course, hrefFor }: { course: ExplorerCourse; hrefFor
 }
 
 /**
- * The courses with nothing to show: no rules recorded, and nothing in this
- * catalog names them. One line of chips rather than a row each, so the page
+ * The courses with nothing to show: nothing in this catalog names them, and
+ * either no rules are recorded or the source says there are none, which
+ * `none` tells apart. One line of chips rather than a row each, so the page
  * stays readable, and each chip still carries its code as an id so a link to
  * it lands somewhere.
  */
-export function QuietCourses({ codes }: { codes: readonly string[] }) {
+export function QuietCourses({ codes, none = false }: { codes: readonly string[]; none?: boolean }) {
   if (codes.length === 0) return null;
   return (
     <div className="mt-2 rounded-xl bg-muted/40 px-3 py-2">
       <p className="text-xs text-muted-foreground">
-        لم تُسجَّل متطلبات هذه المقررات في هذه الخطة، ولا يشترطها مقرر فيها:
+        {none
+          ? "لا متطلبات سابقة لهذه المقررات بحسب المصدر، ولا يشترطها مقرر فيها:"
+          : "لم تُسجَّل متطلبات هذه المقررات في هذه الخطة، ولا يشترطها مقرر فيها:"}
       </p>
       <ul className="mt-1 flex flex-wrap gap-1">
         {codes.map((code) => (

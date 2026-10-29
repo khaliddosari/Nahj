@@ -337,7 +337,14 @@ export async function bannerPrereqs(argv: readonly string[]): Promise<void> {
       }
 
       if (runId !== null) {
-        const result = await importPrerequisites(db, programme.catalogId, draft.groups, "banner_prerequisites", draft.covered);
+        const result = await importPrerequisites(
+          db,
+          programme.catalogId,
+          draft.groups,
+          "banner_prerequisites",
+          draft.covered,
+          captured.date,
+        );
         written += result.groups;
         flagged += result.needsReview;
         if (result.unresolved.length > 0) console.log(`    not in the course table, so flagged: ${result.unresolved.join(", ")}`);

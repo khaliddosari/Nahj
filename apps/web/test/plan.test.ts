@@ -83,15 +83,29 @@ describe("toRule", () => {
 });
 
 describe("rulesFor", () => {
-  it("reads no rows as unknown, never as no prerequisites", () => {
+  it("reads an absent rule set as unknown", () => {
     expect(rulesFor(undefined)).toBeNull();
     expect(rulesFor(null)).toBeNull();
-    expect(rulesFor([])).toBeNull();
+  });
+
+  // Only a course a source covered comes back from the database as an empty
+  // list, so an empty list is that source saying "none".
+  it("reads an empty rule set as no prerequisites", () => {
+    expect(rulesFor([])).toEqual([]);
   });
 
   it("counts a corequisite with the rest, which can understate and never overstates", () => {
     const reading = verdictsOf([row({ kind: "corequisite" })]);
     expect(reading.next).toBe("not_eligible");
+  });
+});
+
+describe("a course a source says has no prerequisites", () => {
+  it("is open with nothing ticked, and has no rule lines to mark", () => {
+    const reading = verdictsOf([]);
+    expect(reading.now).toBe("eligible");
+    expect(reading.next).toBe("eligible");
+    expect(reading.lines).toEqual([]);
   });
 });
 

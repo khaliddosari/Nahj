@@ -1,11 +1,11 @@
 /**
  * The reads the prerequisite explorer is built on, against a real Postgres.
  *
- * Two properties. A course with no rules must come back absent, never as an
- * empty list, because an empty list is the claim "the source said none" and
- * nothing in zero rows supports it. And the capture the provenance footer
- * names must be the one the importer filed, which only holds while both sides
- * spell its key the same way.
+ * Two properties. A course with no rules must come back absent, unless a
+ * source covered it and said "none", and only then as an empty list: an empty
+ * list is that claim, and zero rows alone never support it. And the capture
+ * the provenance footer names must be the one the importer filed, which only
+ * holds while both sides spell its key the same way.
  *
  * Needs DATABASE_URL. Not part of `pnpm test`, which stays DB-free.
  */
@@ -15,7 +15,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { importCatalog } from "../src/catalog-import.js";
 import { connect, type Connection } from "../src/client.js";
-import { catalogPrerequisites, prerequisiteCapture } from "../src/course-queries.js";
+import { catalogPrerequisites, coursePrerequisites, prerequisiteCapture } from "../src/course-queries.js";
 import { migrate } from "../src/migrate.js";
 import {
   importPrerequisites,
@@ -151,8 +151,9 @@ describe.skipIf(!databaseUrl)("prerequisite reads", () => {
   });
 
   // Banner writes no group for a course it says has none. Without `replaces`
-  // the sheet's older rule for it would survive the import.
-  it("drops an older source's rule for a course a newer import says has none", async () => {
+  // the sheet's older rule for it would survive the import, and without the
+  // coverage it records, "none" would read as "nobody has said".
+  it("replaces an older source's rule with a newer import's 'none', and reads it as none", async () => {
     const { catalogId } = await importCatalog(connection.db, catalogDraft, OPTIONS);
     await importPrerequisites(connection.db, catalogId, needs("TSG1002", "TSG1001"), "manual");
     await importPrerequisites(connection.db, catalogId, needs("TSG1003", "TSG1002"), "banner_prerequisites", [
@@ -161,8 +162,32 @@ describe.skipIf(!databaseUrl)("prerequisite reads", () => {
     ]);
 
     const rules = await catalogPrerequisites(connection.db, catalogId);
-    expect(rules.has("TSG1002")).toBe(false);
+    expect(rules.get("TSG1002")).toEqual([]);
     expect(rules.get("TSG1003")?.[0]?.derivedFrom).toBe("banner_prerequisites");
+    expect(rules.has("TSG1001")).toBe(false);
+  });
+
+  it("records when the source that said 'none' was captured", async () => {
+    const { catalogId } = await importCatalog(connection.db, catalogDraft, OPTIONS);
+    const captured = new Date("2026-10-11T00:00:00Z");
+    await importPrerequisites(connection.db, catalogId, [], "banner_prerequisites", ["TSG1001"], captured);
+
+    const [row] = await sql`
+      SELECT derived_from::text AS source, observed_at FROM prerequisite_coverage pc
+      JOIN course c ON c.id = pc.course_id WHERE pc.catalog_id = ${catalogId} AND c.code = 'TSG1001'`;
+    expect(row!["source"]).toBe("banner_prerequisites");
+    expect(new Date(row!["observed_at"] as string).toISOString()).toBe(captured.toISOString());
+  });
+
+  // The course page reads a course's rules across catalogs, and a "none" must
+  // reach it as a catalog with no groups and the source that said so.
+  it("gives a course Banner said has none as its catalog with no groups, naming Banner", async () => {
+    const { catalogId } = await importCatalog(connection.db, catalogDraft, OPTIONS);
+    await importPrerequisites(connection.db, catalogId, [], "banner_prerequisites", ["TSG1001"]);
+
+    const [catalogue] = await coursePrerequisites(connection.db, "TSG1001");
+    expect(catalogue).toMatchObject({ catalogId, groups: [], coveredBy: "banner_prerequisites" });
+    expect(await coursePrerequisites(connection.db, "TSG1003")).toEqual([]);
   });
 
   // Khalid's ruling of 2026-10-13: where Banner and another source both give
@@ -183,6 +208,17 @@ describe.skipIf(!databaseUrl)("prerequisite reads", () => {
       ["banner_prerequisites", "TSG1001"],
     ]);
     expect(rules.get("TSG1003")?.[0]?.derivedFrom).toBe("manual");
+  });
+
+  // The same ruling for a course Banner said has none, which has no group to
+  // recognise it by: before coverage was recorded, a later sheet overwrote it.
+  it("leaves a course Banner said has none alone when another source is imported after", async () => {
+    const { catalogId } = await importCatalog(connection.db, catalogDraft, OPTIONS);
+    await importPrerequisites(connection.db, catalogId, [], "banner_prerequisites", ["TSG1002"]);
+    const result = await importPrerequisites(connection.db, catalogId, needs("TSG1002", "TSG1001"), "manual");
+
+    expect(result.keptFromBanner).toEqual(["TSG1002"]);
+    expect((await catalogPrerequisites(connection.db, catalogId)).get("TSG1002")).toEqual([]);
   });
 
   // Banner's capture is filed per term and subject, not per catalog, so the

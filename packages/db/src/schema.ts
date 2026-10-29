@@ -19,6 +19,7 @@ import {
   pgEnum,
   pgTable,
   pgView,
+  primaryKey,
   serial,
   smallint,
   text,
@@ -214,6 +215,24 @@ export const prerequisiteOption = pgTable("prerequisite_option", {
     .references(() => course.id, { onDelete: "cascade" }),
   minGrade: text("min_grade"),
 });
+
+// 017. A source's statement that it gave a course's prerequisites in this
+// catalog, "none" included: a row with no groups means the course has none,
+// and no row means nobody has said.
+export const prerequisiteCoverage = pgTable(
+  "prerequisite_coverage",
+  {
+    catalogId: integer("catalog_id")
+      .notNull()
+      .references(() => catalog.id, { onDelete: "cascade" }),
+    courseId: integer("course_id")
+      .notNull()
+      .references(() => course.id, { onDelete: "cascade" }),
+    derivedFrom: sourceKind("derived_from").notNull(),
+    observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.catalogId, t.courseId] })],
+);
 
 // --- 009_course_profile_revision.sql --------------------------------------
 

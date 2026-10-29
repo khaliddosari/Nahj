@@ -95,7 +95,12 @@ export function PrerequisiteRules({
   catalogue: CataloguePrerequisites;
   courseCode: string;
 }) {
-  const sources = [...new Set(catalogue.groups.map((group) => group.derivedFrom))];
+  const sources =
+    catalogue.groups.length > 0
+      ? [...new Set(catalogue.groups.map((group) => group.derivedFrom))]
+      : catalogue.coveredBy
+        ? [catalogue.coveredBy]
+        : [];
 
   return (
     <div className="rounded-xl bg-muted/40 px-3 py-2">
@@ -114,7 +119,9 @@ export function PrerequisiteRules({
         </span>
       </div>
 
-      {catalogue.groups.length > 1 ? (
+      {catalogue.groups.length === 0 ? (
+        <p className="mt-1 text-sm">لا متطلبات سابقة لهذا المقرر في هذه الخطة.</p>
+      ) : catalogue.groups.length > 1 ? (
         <p className="mt-1 text-xs text-muted-foreground">
           كل السطور التالية مطلوبة معاً، لا واحد منها.
         </p>

@@ -618,8 +618,10 @@ To do, left open when Banner's prerequisite table became the source on 2026-10-1
 11. **IS1497's ruling may pair IS401 with the wrong course.** The ruling reads IS1290 as always
     required and lets IS401 stand in for IS1390. But Banner titles IS401 علاقات الأعمال, the
     same as IS1290, while IS1390 is ندوة, which suggests IS401 is IS1290's old number.
-12. **Whether to record which courses a source covered.** Banner states "none" for 41 of the
-    86 CS courses, and the pages still call them unrecorded, because zero rows cannot say which.
+12. **Settled 2026-10-29: which courses a source covered is recorded.** Khalid chose to keep
+    Banner's coverage, in `prerequisite_coverage`, so the 41 of the 86 CS courses Banner states
+    "none" for read as having none on every page and as available in `/plan`. A schedule or
+    syllabus "none" is not recorded yet and still reads as not recorded.
 
 ---
 

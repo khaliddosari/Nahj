@@ -121,7 +121,7 @@ caller choose. This is live rather than theoretical: the 1447 plan carries no pr
 column at all. Banner's own prerequisite table does, per course, and `nahj banner prereqs`
 writes it into every catalog that holds the course; anything no capture covers stays `null`.
 
-The database cannot hold that distinction, because both are no rows. So `normaliseSyllabus`,
+Zero group rows cannot hold that distinction, because both are no rows. So `normaliseSyllabus`,
 `normaliseSchedule` and `normaliseBannerPrerequisites` all write an unknown as a
 `prerequisite_group` carrying no options, no
 credit threshold and no level threshold, with `needs_review = true`. Nothing about it can be
@@ -129,15 +129,22 @@ satisfied, which is the point: the course stays out of every eligible list and s
 queue until a human looks. Never write a course's prerequisites as zero rows unless the source
 said there are none.
 
-The read side has the same blind spot, so every reader treats zero rows as `null`: the course
-page says nothing is recorded, `walkPrerequisites` marks any chain that reaches such a course
-as a floor, "at least", and `/plan` reads the course as uncertain however much a student ticks.
-That is the safe direction. It understates the 41 courses of the 1447 CS plan that Banner says
-have none, CS1111 among them. Every chain runs back to one of those, so all 45 chains in that
-explorer say "at least", and `/plan` shows all 41 as uncertain, the three level-1 courses
-included; with coverage recorded, neither would. Nothing yet records which courses a source
-covered, though the Banner import knows (`covered` on its draft) and throws it away. Whether to
-keep it is a change to what students are told, so it is Khalid's call.
+What zero rows cannot say, `prerequisite_coverage` does (migration 017, Khalid's ruling of
+2026-10-29). The Banner import records every course its capture covered, "none" included, and a
+reader returns an empty rule list only for a covered course: `catalogPrerequisites` maps it to
+`[]`, `coursePrerequisites` returns its catalog with no groups and `coveredBy` naming the source,
+and `/plan` reads it as available. A course nobody covered still has no rows and no coverage,
+and every reader still takes it as `null`, "not recorded", the safe direction. In the 1447 CS
+plan that opens the 41 courses Banner says need nothing, CS1111 and the other level-1 courses
+among them, so a student with nothing ticked sees 41 available rather than none. Only Banner
+records coverage so far: a schedule or syllabus "none" still reads as not recorded. And since a
+course Banner said has none has no group to mark it, the importers find it by its coverage row
+when they leave Banner's rules alone.
+
+`walkPrerequisites` still marks 41 of the 45 CS chains "at least". Where Banner offers an old
+plan's number beside the current one, as in CS1220 or CS125, the quickest way through runs via a
+course this catalog does not hold, so the chain is a floor; only one is long enough to show.
+Verdicts are unaffected, because `evaluate()` is satisfied by whichever option a student passed.
 
 **A rule can parse cleanly and still point nowhere.** The transit syllabi require CS 242,
 CS 364 and CS 393, none of which that document describes, and each is one digit from a real
@@ -355,9 +362,11 @@ pnpm nahj help                           # the command table, generated from it
 #                                        rules registration checks, into every
 #                                        catalog holding the course. Replaces
 #                                        what older sources said, "none"
-#                                        included, and flags a requirement the
-#                                        plan's own courses cannot meet. The
-#                                        dry run reads the catalogs to show it
+#                                        included, records which courses it
+#                                        covered so that "none" reads as none,
+#                                        and flags a requirement the plan's own
+#                                        courses cannot meet. The dry run reads
+#                                        the catalogs to show it
 #   nahj profile edit CS3320             versioned in course_profile_revision
 ```
 
