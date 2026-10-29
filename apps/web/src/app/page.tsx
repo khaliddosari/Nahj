@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { CohortNote } from "@/components/cohort";
 import { Panel } from "@/components/panel";
 
 export default function HomePage() {
@@ -11,10 +12,11 @@ export default function HomePage() {
           دليل غير رسمي وتطوعي يساعد طلاب كلية علوم الحاسب والمعلومات بجامعة الإمام محمد بن سعود
           الإسلامية على اختيار مقرراتهم الاختيارية.
         </p>
+        <CohortNote />
       </header>
 
       <div className="flex flex-col gap-5">
-        <Panel title="ابدأ من خطتك" caption="المتطلبات تختلف باختلاف البرنامج ودفعة القبول">
+        <Panel title="ابدأ من خطتك" caption="المتطلبات تختلف باختلاف البرنامج">
           <p className="text-sm text-muted-foreground">
             ستة برامج مستوردة من تقرير الخطط الدراسية الرسمي، لكل منها مقرراته ومجموعاته
             الاختيارية.

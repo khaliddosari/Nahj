@@ -102,7 +102,7 @@ export function PrerequisiteRules({
           {catalogue.programNameAr}
         </Link>
         <span className="text-xs text-muted-foreground">
-          {catalogue.programCode} · دفعة{" "}
+          {catalogue.programCode} · خطة{" "}
           <span dir="ltr" className="font-mono tabular-nums">
             {catalogue.admissionYear}
           </span>

@@ -12,18 +12,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { CohortNote } from "@/components/cohort";
 import { Empty, Panel, Pill } from "@/components/panel";
 import { Counted } from "@/components/counted";
 import { CourseRow, type ExplorerCourse, QuietCourses } from "@/components/prerequisite-graph";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
 import { COURSE } from "@/lib/arabic-count";
+import { COHORT, PLAN_YEAR } from "@/lib/cohort";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 async function load(code: string, cohort: string) {
   const admissionYear = Number(cohort);
-  if (!Number.isFinite(admissionYear)) return null;
+  if (admissionYear !== PLAN_YEAR) return null;
   return catalogByProgramme(db(), decodeURIComponent(code), admissionYear);
 }
 
@@ -37,7 +39,7 @@ export async function generateMetadata({
   if (!programme) return { title: "خطة غير معروفة" };
   return {
     title: `المتطلبات السابقة: ${programme.programNameAr} ${programme.admissionYear}`,
-    description: `ما يتطلبه كل مقرر في خطة ${programme.programNameAr} لدفعة ${programme.admissionYear}، وما ينتظره`,
+    description: `ما يتطلبه كل مقرر في خطة ${programme.programNameAr} لدفعة ${COHORT}، وما ينتظره`,
   };
 }
 
@@ -203,7 +205,7 @@ export default async function PrerequisiteExplorer({
 
       <header className="mb-6">
         <p className="text-xs text-muted-foreground">
-          {programme.programCode} · دفعة{" "}
+          {programme.programCode} · خطة{" "}
           <span dir="ltr" className="font-mono tabular-nums">{programme.admissionYear}</span>
         </p>
         <h1 className="font-brand text-3xl font-black">المتطلبات السابقة</h1>
@@ -217,15 +219,14 @@ export default async function PrerequisiteExplorer({
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
           لكل مقرر ما يتطلبه وما يشترطه. اضغط أي رمز للانتقال إلى سطره في هذه الصفحة، وهكذا تتبع
-          السلسلة من أولها إلى آخرها. هذه قواعد دفعة{" "}
-          <span dir="ltr" className="font-mono tabular-nums">{programme.admissionYear}</span>{" "}
-          وحدها: طالب دفعة أخرى تنطبق عليه قواعد أخرى.
+          السلسلة من أولها إلى آخرها.
         </p>
+        <CohortNote />
       </header>
 
       {rules.size === 0 ? (
         <Empty>
-          لم تُسجَّل المتطلبات السابقة لهذه الدفعة بعد. هذا لا يعني أن المقررات بلا متطلبات، بل أن
+          لم تُسجَّل المتطلبات السابقة لهذه الخطة بعد. هذا لا يعني أن المقررات بلا متطلبات، بل أن
           نهج لا يعرفها. راجع القسم قبل التسجيل.
         </Empty>
       ) : (

@@ -55,6 +55,9 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
   `syllabus import` give that cohort a catalog with its prerequisites. Which cohorts the
   transit plan governs is also needed before its syllabi can go anywhere.
 
+  **Deferred, 2026-10-29.** Khalid has scoped the site to the 1448 cohort for now, and 1448
+  reads the 1447 report already imported. These reports are what adding an older cohort needs.
+
 - [x] **Confirm the elective list.** Read off the 1447 CCIS plan by the parser in
   `packages/core/src/plan.ts`, which reconciles all 85 blocks against the totals the document
   states about itself. For CS the answer is not one list of 16. A CS student makes **six
@@ -81,6 +84,11 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
   the newest published plan to the incoming cohort, which today is 1447. So a 1448 student reads
   the 1447 catalog, and Nahj must not create an empty 1448 catalog and show them nothing. The
   older cohorts are still unconfirmed.
+
+  **Scoped instead, 2026-10-29.** Khalid has set the site to cover 1448 alone for now, so one set
+  of catalogs is shown, the 1447 one, and everyone admitted earlier, 1447 included, is told
+  their plan may differ and is not covered yet. Which older cohorts are live comes back when one
+  is added. The filter is `apps/web/src/lib/cohort.ts`; nothing stored changes.
 - [ ] **Confirm the four CCIS department SharePoint page URLs still resolve.** v1 hardcoded paths like `/AcademicDepts/Pages/kesm Olom alhaseb.aspx`. SharePoint page paths are edited by hand and move.
 - [ ] **Collect 3–5 real transcripts** (yours + friends', with permission) as parser fixtures. Redact names and IDs before they touch the repo. Needed for S6, useful earlier for understanding grade formats.
 - [ ] **Recruit the curators.** You need ≥ 3 students per elective who have taken it. Start asking *now*, in parallel with S0. This is the long-lead item and §6 argues it is the real project.
@@ -812,6 +820,10 @@ assigns a student the wrong prerequisite set - a P1 failure.
 ✅ **A + C.** `normalize plans --cohort 1447` takes the year explicitly and never guesses,
 because the SharePoint page shows the plan currently in force without saying which cohorts it
 applies to. That judgement stays with a human.
+
+While the site covers 1448 alone (2026-10-29) there is nothing for C to choose between, so
+every page of plan data states the cohort it covers instead of asking. The dropdown arrives
+with the second cohort.
 
 ---
 

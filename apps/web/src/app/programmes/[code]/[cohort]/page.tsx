@@ -8,10 +8,12 @@ import {
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CohortNote } from "@/components/cohort";
 import { Counted } from "@/components/counted";
 import { Empty, Panel, Pill } from "@/components/panel";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
 import { RULE } from "@/lib/arabic-count";
+import { PLAN_YEAR } from "@/lib/cohort";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -54,7 +56,7 @@ export default async function CatalogPage({
   const { code, cohort } = await params;
   const programCode = decodeURIComponent(code);
   const admissionYear = Number(cohort);
-  if (!Number.isFinite(admissionYear)) notFound();
+  if (admissionYear !== PLAN_YEAR) notFound();
 
   const handle = db();
   const programme = await catalogByProgramme(handle, programCode, admissionYear);
@@ -79,13 +81,11 @@ export default async function CatalogPage({
 
       <header className="mb-6">
         <p className="text-xs text-muted-foreground">
-          {programme.programCode} · دفعة{" "}
+          {programme.programCode} · خطة{" "}
           <span dir="ltr" className="font-mono tabular-nums">{programme.admissionYear}</span>
         </p>
         <h1 className="font-brand text-3xl font-black">{programme.programNameAr}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          المتطلبات مرتبطة بدفعة القبول: طالب دفعة أخرى تنطبق عليه خطة أخرى.
-        </p>
+        <CohortNote />
       </header>
 
       <div className="flex flex-col gap-5">
@@ -155,7 +155,7 @@ export default async function CatalogPage({
               in front of someone about to register. */}
           {prerequisites.groups === 0 ? (
             <Empty>
-              لم تُسجَّل المتطلبات السابقة لهذه الدفعة بعد. هذا لا يعني أن المقررات بلا متطلبات،
+              لم تُسجَّل المتطلبات السابقة لهذه الخطة بعد. هذا لا يعني أن المقررات بلا متطلبات،
               بل أن نهج لا يعرفها. راجع القسم قبل التسجيل.
             </Empty>
           ) : (

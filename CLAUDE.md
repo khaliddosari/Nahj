@@ -11,9 +11,19 @@ default a row to CCIS because CCIS is all we happen to display today. A default 
 asserts a college we never observed is a P2 violation, which is why `instructor.college_code`
 has no default (see migration 012).
 
+**1448 is where it starts too.** For now the site covers one cohort, students admitted in 1448
+(Khalid, 2026-10-29), who have no plan of their own and read the 1447 one. Everyone admitted
+earlier, 1447 included, is told their plan may differ and is not covered yet. It is the same
+kind of filter as CCIS, held in one place, `apps/web/src/lib/cohort.ts`: a plan page for any
+other year is a 404, and every list, the course search and the sitemap included, shows the
+1447 catalogs alone. Nothing stored assumes it. Catalogs keep the year their plan states, the
+importers keep `--cohort`, and adding a cohort later is an import and a wider filter, not a
+rewrite.
+
 Read `PRD.md` for what we are building and `PLAN.md` for why the decisions are what they are.
 This file is the short version you need in working memory. Where `PRD.md` lists non-CCIS
-colleges as out of scope, read it as "not in the first release", not "never".
+colleges or cohorts other than 1448 as out of scope, read it as "not in the first release",
+not "never".
 
 ---
 
@@ -234,7 +244,8 @@ zero.
 ```
 apps/web/              Next.js 15 App Router. RTL, Arabic-first, mobile-first.
                        Tailwind v4 with the navy glass theme. Provenance and
-                       freshness are shared components used on every page.
+                       freshness are shared components used on every page,
+                       and every page of plan data says which cohort it covers.
 packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        PDF geometry, plan-table, syllabus and schedule-sheet
                        reconstruction, catalog and prerequisite normalisation,

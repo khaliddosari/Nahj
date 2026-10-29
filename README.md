@@ -7,15 +7,15 @@ Unofficial, non-commercial, volunteer. Not affiliated with the university.
 
 **Stage: S1, partly, and most of S2.** The official plan report and the unirate capture are
 parsed, checked and imported: six catalogs, 165 courses, 31 elective pools, 3,738 instructors
-(714 from the first capture), Banner's course and section listings for term 144810, and the
-1447 CS prerequisite graph: 69 rules, none needing review. A level-7 CS student
-evaluates to 15 of the 19 departmental electives eligible, with the other four naming the
-course that blocks them. `/programmes`, `/courses` and `/instructors` render the catalog, a
-course page shows its prerequisites per cohort and what taking it unlocks, and
-`/prerequisites` walks a cohort's whole graph: what each course needs, the longest chain of
-courses behind it, and what waits on it. Every page has been checked at 360px. Nothing is
-deployed and the scrapers that need live endpoints are not written, so this is not yet a thing
-to send a student.
+(714 from the first capture), Banner's course and section listings for term 144810, and
+Banner's prerequisite table across all six catalogs: 356 rules, of which the 7 in each CS
+catalog and the 5 in each IS one are flagged, because no course of that plan meets them as
+written. `/programmes`, `/courses` and `/instructors` render the catalog, a course page shows
+its prerequisites per programme and what taking it unlocks, and `/prerequisites` walks a
+programme's whole graph: what each course needs, the longest chain of courses behind it, and
+what waits on it. The site covers one cohort for now, students admitted in 1448, who read the
+1447 plan. Every page has been checked at 360px. Nothing is deployed and the scrapers that
+need live endpoints are not written, so this is not yet a thing to send a student.
 
 ---
 
@@ -44,7 +44,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 498 tests, no database, no network
+pnpm test                       # 500 tests, no database, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -80,7 +80,8 @@ still reads with `pnpm nahj schedule read`. Where both give a course's rules, Ba
 The 1445 and transit plans take their prerequisites from the ABET syllabi instead, by
 `pnpm nahj syllabus import <file.pdf> --program <code> --cohort <year>`, which works the same
 way. It needs that cohort's plan imported first, and the 1444 and 1445 plan PDFs on disk are
-excerpts of their reports, so none is yet.
+excerpts of their reports, so none is yet. Either would also wait for the site to cover its
+cohort, which today is 1448 alone.
 
 Banner's own listings are the other source, and cover every college. Each term two files come
 from a hand-run scraper, a course listing and a section listing, and are imported courses first
@@ -159,6 +160,12 @@ data/course-profiles/  Field reference only; profiles live in the DB    (S3)
 They do **not** attach to courses. They attach to a `catalog`, and a catalog is the pair
 `(program, admission_year)`. A student admitted in 1444 and one admitted in 1447 take the same
 course under different rules, and a generic course catalog cannot express that.
+
+The site covers one cohort for now: students admitted in 1448, who have no plan of their own
+and read the 1447 one (Khalid, 2026-10-29). Everyone admitted earlier, 1447 included, is told
+their plan may differ and is not covered yet. That is a filter on what is shown, in
+`apps/web/src/lib/cohort.ts`, rather than a change to what is stored, so the model above stays
+whole and adding a cohort later is an import and a wider filter.
 
 Rules are stored as boolean expressions, because that is what they are:
 

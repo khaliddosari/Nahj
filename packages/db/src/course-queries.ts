@@ -54,6 +54,8 @@ export interface CourseDetail extends CourseRow {
 export interface CourseSearchOptions {
   readonly query?: string;
   readonly catalogId?: number;
+  /** Only courses a catalog of this year places, required or in a pool. */
+  readonly admissionYear?: number;
   /** 'elective' narrows to courses that sit in a pool rather than required. */
   readonly onlyElective?: boolean;
   readonly limit?: number;
@@ -66,6 +68,7 @@ export async function searchCourses(
   const limit = Math.min(options.limit ?? 50, 200);
   const query = (options.query ?? "").trim();
   const catalogId = options.catalogId ?? 0;
+  const admissionYear = options.admissionYear ?? 0;
   const onlyElective = options.onlyElective ?? false;
 
   const rows = await db.execute<Record<string, unknown>>(sql`
@@ -80,6 +83,17 @@ export async function searchCourses(
         OR EXISTS (SELECT 1 FROM elective_pool_course epc
                      JOIN elective_pool ep ON ep.id = epc.pool_id
                     WHERE epc.course_id = co.id AND ep.catalog_id = ${catalogId})
+      )
+      AND (
+        ${admissionYear} = 0
+        OR EXISTS (SELECT 1 FROM catalog_requirement r
+                     JOIN catalog c ON c.id = r.catalog_id
+                    WHERE r.course_id = co.id AND c.admission_year = ${admissionYear}
+                      AND ${onlyElective} = false)
+        OR EXISTS (SELECT 1 FROM elective_pool_course epc
+                     JOIN elective_pool ep ON ep.id = epc.pool_id
+                     JOIN catalog c ON c.id = ep.catalog_id
+                    WHERE epc.course_id = co.id AND c.admission_year = ${admissionYear})
       )
       AND (
         ${onlyElective} = false

@@ -1,6 +1,7 @@
 import { listProgrammes, searchCourses } from "@nahj/db";
 import type { MetadataRoute } from "next";
 
+import { covered, PLAN_YEAR } from "@/lib/cohort";
 import { db } from "@/lib/db";
 import { siteUrl } from "@/lib/site";
 
@@ -9,6 +10,8 @@ export const dynamic = "force-dynamic";
 /**
  * Built from what is in the database rather than from a hardcoded list, so a
  * plan imported next semester appears without anyone remembering to add it.
+ * Narrowed to the cohort the site covers, the way the pages are, because a
+ * plan page outside it is a 404.
  *
  * Instructor pages are deliberately absent, matching robots.ts. Listing a
  * page in a sitemap while telling crawlers not to index it is a contradiction
@@ -29,8 +32,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let courses: Awaited<ReturnType<typeof searchCourses>> = [];
   try {
     [programmes, courses] = await Promise.all([
-      listProgrammes(handle),
-      searchCourses(handle, { limit: 200 }),
+      listProgrammes(handle).then(covered),
+      searchCourses(handle, { admissionYear: PLAN_YEAR, limit: 200 }),
     ]);
   } catch {
     // A sitemap is not worth failing a page render over, and a build or a

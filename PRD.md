@@ -65,6 +65,11 @@ during a registration window that is open for about a week. Has 10 minutes and l
 Is going to cross-check whatever Nahj says against a group chat anyway, so Nahj must be
 *more* trustworthy than the group chat or it is worse than useless.
 
+For now Nahj covers one cohort, **students admitted in 1448** (Khalid, 2026-10-29), who read
+the 1447 plan. A 1448 student is in their first year, so the deciding student described above,
+at level 6 to 8 and choosing departmental electives this term, was admitted earlier and is not
+served yet.
+
 **Secondary - the contributing student.** Has finished a course and is willing to spend three
 minutes saying what it was like. This person is the entire product. Without them there is no
 data that does not already exist elsewhere.
@@ -106,6 +111,7 @@ These are testable rules, not slogans. Each one has an enforcement mechanism.
     rather than one from sixteen, the departmental pool being 3 of 19. Whether IST still
     exists and which pools Nahj advises on are both open, see PLAN §1.
 - Cohort-versioned prerequisite graph, browsable and explainable
+  - Shown for one cohort for now, students admitted in 1448, on the 1447 plan (§3).
 - Client-side "what can I take" - student ticks completed courses, gets eligibility, no account
 - Instructor pages with per-source ratings and teaching history
 - Student-submitted course reviews with moderation
@@ -119,6 +125,7 @@ These are testable rules, not slogans. Each one has an enforcement mechanism.
 - Transcript PDF upload (replaced at launch by the course ticker - see §8, S6)
 - RAG chatbot
 - Non-CCIS colleges
+- Cohorts other than 1448, 1447 included, until each one's plan is confirmed and imported
 - Non-elective (required) course planning
 - Anything that writes to the university's systems
 - Native mobile apps
@@ -390,7 +397,7 @@ issue (R7) that v1 lacked.
 | Box shared-link index (metadata only, no file download) | Course → materials links |
 | Course-specification PDF index from the programme page | Course → official spec PDF |
 | Banner prerequisite parser (`parseBannerPrerequisites`, pure) | Reads the rules registration itself checks off a course's Banner page, both sections, into ANDed requirements of ORed options, exactly, and removes only what that rewrite repeats. Names the eight subjects seen, reads a minimum of 60 as D, and applies Khalid's per-course rulings to the two rules that mix و and أو without brackets. Run over the 166 courses the 1447 plan names, it reads all of them: 121 with rules, 45 stating none, none unreadable. `nahj banner prereqs` writes them into every catalog holding the course, on Khalid's ruling of 2026-10-13 that they replace the schedule sheet: 356 requirements across the six 1447 catalogs, 24 flagged because no course of that plan meets them as written. The captures are made by hand, PLAN 4.9. |
-| ABET syllabus parser and importer (`nahj syllabus read` / `import`) | 80 courses across the 1445 and transit plans, with every line of a multi-line prerequisite kept. Anything unreadable is queued, never dropped. The importer is built and refuses without a catalog. None exists for 1445 or transit, because the 1444 and 1445 plan PDFs on disk are excerpts, pages 3 and 1-2 of six-page reports. |
+| ABET syllabus parser and importer (`nahj syllabus read` / `import`) | 80 courses across the 1445 and transit plans, with every line of a multi-line prerequisite kept. Anything unreadable is queued, never dropped. The importer is built and refuses without a catalog. None exists for 1445 or transit, because the 1444 and 1445 plan PDFs on disk are excerpts, pages 3 and 1-2 of six-page reports. Either would also wait for the site to cover its cohort, which today is 1448 alone. |
 | `pnpm db:status` - freshness, counts, storage, spend | Prints a readable table |
 | Weekly GH Actions workflow; opens an issue on failure | Manual `workflow_dispatch` run goes green |
 
@@ -410,15 +417,15 @@ graph, and N instructors matched across two rating sites.
 | Deliverable | Done when |
 |---|---|
 | Arabic-first RTL layout, mobile-first, Tailwind v4 | Renders correctly at 360px. Navy glass theme, logical properties throughout, numbers kept LTR and tabular. Checked: no page scrolls sideways at 360px, measured in headless Chromium, and below `sm` the header puts its links on a row of their own. |
-| `/` - what this is and the "unofficial" disclaimer | Done. Says what Nahj is, that it is unofficial and volunteer, and what it does and does not promise. It deliberately does not say who made it: nothing Nahj publishes identifies its maker. |
-| `/courses` - all electives per programme, filterable | Done. Filters by plan and by whether the course is an elective, which is the default because that is what a student is choosing. |
-| `/courses/[code]` - the course page | Shows where the course sits in every plan that lists it with the pool's choose-count, its prerequisites per cohort with a link to its row in that cohort's explorer, what taking it unlocks, and a provenance footer. Description, instructor history and reviews stay honest empty states until their sources exist. |
+| `/` - what this is and the "unofficial" disclaimer | Done. Says what Nahj is, that it is unofficial and volunteer, that it covers the 1448 cohort alone for now, and what it does and does not promise. It deliberately does not say who made it: nothing Nahj publishes identifies its maker. |
+| `/courses` - all electives per programme, filterable | Done. Filters by plan and by whether the course is an elective, which is the default because that is what a student is choosing. Lists only courses a 1447 catalog places, though the course table holds every college's. |
+| `/courses/[code]` - the course page | Shows where the course sits in every plan that lists it with the pool's choose-count, its prerequisites per programme with a link to its row in that programme's explorer, what taking it unlocks, and a provenance footer. Description, instructor history and reviews stay honest empty states until their sources exist. |
 | `/instructors/[id]` - per-source ratings side by side, courses taught | Done, apart from courses taught: the Banner sections are in, but each lists its instructor as a printed name, and linking a name to a person is a ruling for a human, so nothing yet says who teaches what. Never shows a blended number, says so on the page, and renders an unrated instructor as unrated rather than as zero. |
-| `/prerequisites` - cohort selector + prerequisite graph explorer | Done, as far as the data allows. The selector lists every catalog with its rule count, and tells a cohort newer than every plan to read the newest one. The explorer gives each course its rules, the longest chain of courses that must come before it, what names it, and how many courses cannot be taken without it, with every code linking to that course's own row. A chain that runs into a course with no recorded rules says "at least". Only بكا-عال حاسب 1447 has rules, so the 1444-versus-1447 contrast has nothing to show until a second cohort's are imported. |
-| `/programmes` and `/programmes/[code]/[cohort]` | Done. Six catalogs, their pools with choose-counts, their required courses by level, a provenance footer and a freshness banner. The prerequisite panel says outright that nothing is recorded rather than showing an empty list, and links to the explorer when something is. |
+| `/prerequisites` - programme list + prerequisite graph explorer | Done, as far as the data allows. The list shows the six 1447 catalogs, the plan the 1448 cohort reads, each with its rule count, and says the site covers 1448 alone. The explorer gives each course its rules, the longest chain of courses that must come before it, what names it, and how many courses cannot be taken without it, with every code linking to that course's own row. A chain that runs into a course with no recorded rules says "at least". All six catalogs hold Banner's rules. A cohort selector, and the 1444-versus-1447 contrast it would show, wait for a second cohort. |
+| `/programmes` and `/programmes/[code]/[cohort]` | Done. Six catalogs, the 1447 ones the 1448 cohort reads, with a plan page for any other year a 404. Their pools with choose-counts, their required courses by level, a provenance footer and a freshness banner. The prerequisite panel says outright that nothing is recorded rather than showing an empty list, and links to the explorer when something is. |
 | Freshness banner when any source is > 30 days stale | |
 | `/policy` - what Nahj is, and the removal policy | Done. Written before it is needed, per PLAN 4.19. The contact method is the one thing left blank. |
-| `robots.txt`, `sitemap.xml`, OG tags in Arabic | Done. The sitemap is built from the database, so a plan imported next semester appears without anyone remembering. Instructor pages carry `noindex` and are absent from the sitemap, while crawling stays open so the directive is actually read. |
+| `robots.txt`, `sitemap.xml`, OG tags in Arabic | Done. The sitemap is built from the database, so a plan imported next semester appears without anyone remembering, and lists only what the pages show: the 1448 cohort's plan and its 165 courses. Instructor pages carry `noindex` and are absent from the sitemap, while crawling stays open so the directive is actually read. |
 | Deployed on Vercel with the Neon connection | Public URL loads in under 2s on 3G |
 
 **Demo** Send the URL to five students in a group chat and watch what they click.

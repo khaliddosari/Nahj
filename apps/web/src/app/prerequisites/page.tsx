@@ -1,26 +1,30 @@
 import { listProgrammes, prerequisiteCounts, sourceFreshness } from "@nahj/db";
 import Link from "next/link";
 
+import { CohortNote } from "@/components/cohort";
 import { Counted } from "@/components/counted";
 import { Empty, Panel, Pill } from "@/components/panel";
 import { FreshnessBanner } from "@/components/provenance";
 import { RULE } from "@/lib/arabic-count";
+import { COHORT, covered } from "@/lib/cohort";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "المتطلبات السابقة",
-  description: "ما يتطلبه كل مقرر قبل تسجيله، لكل خطة ودفعة قبول",
+  description: `ما يتطلبه كل مقرر قبل تسجيله، في خطط دفعة ${COHORT}`,
 };
 
 export default async function PrerequisitesPage() {
   const handle = db();
-  const [programmes, sources] = await Promise.all([listProgrammes(handle), sourceFreshness(handle)]);
+  const [programmes, sources] = await Promise.all([
+    listProgrammes(handle).then(covered),
+    sourceFreshness(handle),
+  ]);
   const counts = await Promise.all(
     programmes.map((programme) => prerequisiteCounts(handle, programme.catalogId)),
   );
-  const newest = programmes.reduce((max, entry) => Math.max(max, entry.admissionYear), 0);
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:py-12">
@@ -29,21 +33,9 @@ export default async function PrerequisitesPage() {
       <header className="mb-6">
         <h1 className="font-brand text-3xl font-black">المتطلبات السابقة</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          القواعد مرتبطة بدفعة القبول: المقرر نفسه قد يتطلب شيئاً لدفعة ولا يتطلبه لأخرى. فاختر خطة
-          دفعتك أنت.
+          اختر برنامجك لترى ما يتطلبه كل مقرر في خطته.
         </p>
-        {/* Cohorts newer than every published plan read the newest one, which
-            is how the department assigns them. An older cohort is a different
-            case: its rules may differ, so it is told not to borrow these. */}
-        {newest > 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">
-            إن كانت دفعتك أحدث من{" "}
-            <span dir="ltr" className="font-mono tabular-nums">{newest}</span> فاقرأ خطة{" "}
-            <span dir="ltr" className="font-mono tabular-nums">{newest}</span>، فالقسم يطبّق أحدث
-            خطة منشورة على الدفعة الجديدة. وإن كانت أقدم ولم تجدها هنا فلا تعتمد على خطة دفعة
-            أخرى.
-          </p>
-        ) : null}
+        <CohortNote />
       </header>
 
       {programmes.length === 0 ? (
@@ -59,7 +51,7 @@ export default async function PrerequisitesPage() {
                 caption={programme.programCode}
                 aside={
                   <Pill tone="done">
-                    دفعة <span dir="ltr" className="font-mono tabular-nums">{programme.admissionYear}</span>
+                    خطة <span dir="ltr" className="font-mono tabular-nums">{programme.admissionYear}</span>
                   </Pill>
                 }
               >

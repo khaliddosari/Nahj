@@ -2,9 +2,11 @@ import { courseByCode, coursePrerequisites, sourceFreshness, unlockedBy } from "
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CohortNote } from "@/components/cohort";
 import { Empty, Panel, Pill } from "@/components/panel";
 import { PrerequisiteRules } from "@/components/prerequisites";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
+import { covered, PLAN_YEAR } from "@/lib/cohort";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -34,22 +36,23 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
   if (!course) notFound();
   const [sources, rules, unlocks] = await Promise.all([
     sourceFreshness(handle),
-    coursePrerequisites(handle, course.code),
-    unlockedBy(handle, course.code),
+    coursePrerequisites(handle, course.code).then(covered),
+    unlockedBy(handle, course.code).then(covered),
   ]);
+  const placements = covered(course.placements);
   // A catalog holding the course but carrying no rules is the honest gap: it
   // is not "no prerequisites", it is nobody having recorded any for that
   // cohort, and the two must not render the same.
   const withRules = new Set(rules.map((entry) => entry.catalogId));
-  const withoutRules = course.placements
+  const withoutRules = placements
     .filter((placement) => !withRules.has(placement.catalogId))
     .filter(
       (placement, index, all) =>
         all.findIndex((other) => other.catalogId === placement.catalogId) === index,
     );
 
-  const required = course.placements.filter((placement) => placement.poolNameAr === null);
-  const optional = course.placements.filter((placement) => placement.poolNameAr !== null);
+  const required = placements.filter((placement) => placement.poolNameAr === null);
+  const optional = placements.filter((placement) => placement.poolNameAr !== null);
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:py-12">
@@ -72,6 +75,7 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
             </>
           )}
         </p>
+        <CohortNote />
       </header>
 
       <div className="flex flex-col gap-5">
@@ -79,8 +83,11 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
           title="أين يقع هذا المقرر"
           caption="المقرر نفسه قد يكون إجبارياً في خطة واختيارياً في أخرى"
         >
-          {course.placements.length === 0 ? (
-            <Empty>هذا المقرر غير مدرج في أي خطة مستوردة.</Empty>
+          {placements.length === 0 ? (
+            <Empty>
+              هذا المقرر غير مدرج في خطة{" "}
+              <span dir="ltr" className="font-mono tabular-nums">{PLAN_YEAR}</span> لأي برنامج.
+            </Empty>
           ) : (
             <div className="flex flex-col gap-4">
               {optional.length > 0 ? (
@@ -99,7 +106,7 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
                           {placement.programNameAr}
                         </Link>
                         <span className="text-xs text-muted-foreground">
-                          {placement.programCode} · دفعة{" "}
+                          {placement.programCode} · خطة{" "}
                           <span dir="ltr" className="font-mono tabular-nums">
                             {placement.admissionYear}
                           </span>
@@ -138,7 +145,7 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
                           {placement.programNameAr}
                         </Link>
                         <span className="text-xs text-muted-foreground">
-                          {placement.programCode} · دفعة{" "}
+                          {placement.programCode} · خطة{" "}
                           <span dir="ltr" className="font-mono tabular-nums">
                             {placement.admissionYear}
                           </span>
@@ -167,7 +174,7 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
 
         <Panel
           title="المتطلبات السابقة"
-          caption="تختلف باختلاف الدفعة، فاقرأ سطر دفعتك أنت"
+          caption="قد تختلف باختلاف البرنامج، فاقرأ سطر برنامجك أنت"
         >
           {/* P1. A catalog with no recorded rules is listed separately rather
               than rendered as an empty requirement list: "nobody told us" and

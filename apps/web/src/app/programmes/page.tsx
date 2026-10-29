@@ -1,21 +1,23 @@
 import { listProgrammes, sourceFreshness } from "@nahj/db";
 import Link from "next/link";
 
+import { CohortNote } from "@/components/cohort";
 import { Empty, Panel, Pill } from "@/components/panel";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
+import { COHORT, covered } from "@/lib/cohort";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "الخطط الدراسية",
-  description: "الخطط الدراسية المتاحة، مجمّعة حسب البرنامج ودفعة القبول",
+  description: `خطط برامج الكلية الدراسية كما يطبّقها القسم على دفعة ${COHORT}`,
 };
 
 export default async function ProgrammesPage() {
   const handle = db();
   const [programmes, sources] = await Promise.all([
-    listProgrammes(handle),
+    listProgrammes(handle).then(covered),
     sourceFreshness(handle),
   ]);
 
@@ -29,8 +31,9 @@ export default async function ProgrammesPage() {
         <p className="text-xs text-muted-foreground">كلية علوم الحاسب والمعلومات</p>
         <h1 className="font-brand text-3xl font-black">الخطط الدراسية</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          المتطلبات والمقررات الاختيارية تختلف باختلاف البرنامج ودفعة القبول، فاختر خطتك.
+          المتطلبات والمقررات الاختيارية تختلف باختلاف البرنامج، فاختر برنامجك.
         </p>
+        <CohortNote />
       </header>
 
       {programmes.length === 0 ? (
@@ -44,7 +47,7 @@ export default async function ProgrammesPage() {
               caption={programme.programCode}
               aside={
                 <Pill tone="done">
-                  دفعة <span dir="ltr" className="font-mono tabular-nums">{programme.admissionYear}</span>
+                  خطة <span dir="ltr" className="font-mono tabular-nums">{programme.admissionYear}</span>
                 </Pill>
               }
             >

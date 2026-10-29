@@ -1,15 +1,17 @@
 import { listProgrammes, searchCourses, sourceFreshness } from "@nahj/db";
 import Link from "next/link";
 
+import { CohortNote } from "@/components/cohort";
 import { Empty, Panel, Pill } from "@/components/panel";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
+import { COHORT, covered, PLAN_YEAR } from "@/lib/cohort";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "المقررات",
-  description: "المقررات المدرجة في الخطط، وأيها اختياري",
+  description: `المقررات المدرجة في خطط دفعة ${COHORT}، وأيها اختياري`,
 };
 
 export default async function CoursesPage({
@@ -24,8 +26,8 @@ export default async function CoursesPage({
 
   const handle = db();
   const [courses, programmes, sources] = await Promise.all([
-    searchCourses(handle, { query: q, catalogId, onlyElective, limit: 200 }),
-    listProgrammes(handle),
+    searchCourses(handle, { query: q, catalogId, admissionYear: PLAN_YEAR, onlyElective, limit: 200 }),
+    listProgrammes(handle).then(covered),
     sourceFreshness(handle),
   ]);
 
@@ -38,6 +40,7 @@ export default async function CoursesPage({
         <p className="mt-1 max-w-prose text-sm text-muted-foreground">
           المقرر الواحد قد يكون إجبارياً في خطة واختيارياً في أخرى، فاختر خطتك لترى وضعه فيها.
         </p>
+        <CohortNote />
       </header>
 
       <form className="mb-5 flex flex-wrap items-end gap-3" action="/courses">
