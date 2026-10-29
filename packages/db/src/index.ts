@@ -48,10 +48,13 @@ export {
   instructorById,
   instructorDepartments,
   instructorsOnSource,
+  instructorTeaching,
   searchInstructors,
   type InstructorListRow,
   type InstructorProfile,
   type InstructorRatingRow,
+  type TaughtCourse,
+  type TermTeaching,
 } from "./instructor-queries.js";
 export {
   catalogPrerequisites,

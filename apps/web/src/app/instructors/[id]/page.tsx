@@ -1,9 +1,12 @@
-import { instructorById, sourceFreshness } from "@nahj/db";
+import { instructorById, instructorTeaching, sourceFreshness } from "@nahj/db";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Counted } from "@/components/counted";
 import { Empty, Panel } from "@/components/panel";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
 import { RatingList } from "@/components/ratings";
+import { SECTION } from "@/lib/arabic-count";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +27,10 @@ export default async function InstructorPage({
   const handle = db();
   const instructor = await instructorById(handle, instructorId);
   if (!instructor) notFound();
-  const sources = await sourceFreshness(handle);
+  const [sources, teaching] = await Promise.all([
+    sourceFreshness(handle),
+    instructorTeaching(handle, instructorId),
+  ]);
 
   const observed = instructor.ratings.find((rating) => rating.observedAt)?.observedAt ?? null;
 
@@ -75,21 +81,80 @@ export default async function InstructorPage({
           </Panel>
         ) : null}
 
-        <Panel title="المقررات التي يدرّسها" caption="من بيانات الشعب لكل فصل">
-          {/* Sections come from Banner, which is captured by hand and has not
-              been imported yet. An empty list here would read as "teaches
-              nothing". */}
-          <Empty>
-            لم تُستورد بيانات الشعب بعد، فلا يعرف نهج ما الذي يدرّسه هذا المدرّس ولا في أي فصل.
-          </Empty>
+        <Panel title="المقررات التي يدرّسها" caption="من قائمة شعب كل فصل في بانر">
+          {teaching.length === 0 ? (
+            <Empty>
+              لم تُستورد بيانات الشعب بعد، فلا يعرف نهج ما الذي يدرّسه هذا المدرّس ولا في أي فصل.
+            </Empty>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {teaching.map((term) => (
+                <div key={term.termCode}>
+                  <h3 className="mb-1 text-sm font-semibold">{term.termNameAr ?? term.termCode}</h3>
+                  {term.courses.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      لا شعبة في قائمة هذا الفصل مرتبطة بهذه الصفحة، ولا يعني ذلك أن صاحبها لا يدرّس
+                      فيه.
+                    </p>
+                  ) : (
+                    <ul className="flex flex-col text-sm">
+                      {term.courses.map((course) => (
+                        <li key={course.code} className="border-b border-border/50 py-2 last:border-0">
+                          <Link
+                            href={`/courses/${encodeURIComponent(course.code)}`}
+                            className="flex items-baseline gap-3"
+                          >
+                            <span
+                              dir="ltr"
+                              className="w-24 shrink-0 text-start font-mono text-xs tabular-nums text-primary"
+                            >
+                              {course.code}
+                            </span>
+                            <span className="min-w-0 flex-1">{course.titleAr ?? course.code}</span>
+                          </Link>
+                          <p className="mt-0.5 text-xs text-muted-foreground sm:ps-27">
+                            <Counted count={course.sections} noun={SECTION} />
+                            {course.campuses.length > 0 ? ` · ${course.campuses.join("، ")}` : null}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+              <p className="text-xs text-muted-foreground">
+                تظهر هنا الشعب التي رُبط اسمها الأول بهذه الصفحة. شعبة يأتي فيها هذا الاسم بعد اسم
+                آخر لا تظهر، لأن الربط لم يشملها.
+              </p>
+            </div>
+          )}
         </Panel>
       </div>
 
-      <Provenance
-        source="unirate"
-        capturedAt={observed}
-        note="نهج يعرض ما نشرته المصادر ولا يضيف تقييماً من عنده. لطلب إزالة هذه الصفحة، انظر صفحة السياسة والإزالة."
-      />
+      {/* Linking Banner's sections made people of names no rating site lists,
+          and their pages must not credit one. */}
+      {instructor.ratings.length > 0 ? (
+        <Provenance
+          source="unirate"
+          capturedAt={observed}
+          note="نهج يعرض ما نشرته المصادر ولا يضيف تقييماً من عنده."
+        />
+      ) : null}
+      {teaching.map((term) => (
+        <Provenance
+          key={term.termCode}
+          source="banner_sections"
+          capturedAt={term.capturedAt}
+          note={`شعب ${term.termNameAr ?? term.termCode} من قائمة بانر، نُسخت يدوياً واستُوردت كملف مؤرّخ.`}
+        />
+      ))}
+      <p className="mt-3 text-xs text-muted-foreground">
+        لطلب إزالة هذه الصفحة، انظر{" "}
+        <Link className="underline underline-offset-2" href="/policy">
+          صفحة السياسة والإزالة
+        </Link>
+        .
+      </p>
     </main>
   );
 }

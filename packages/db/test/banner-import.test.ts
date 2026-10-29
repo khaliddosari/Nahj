@@ -18,6 +18,7 @@ import { importBannerCatalog } from "../src/banner-catalog-import.js";
 import { importBannerSections } from "../src/banner-sections-import.js";
 import { connect, type Connection } from "../src/client.js";
 import { courseSections } from "../src/course-queries.js";
+import { instructorTeaching } from "../src/instructor-queries.js";
 import { migrate } from "../src/migrate.js";
 
 const databaseUrl = process.env["DATABASE_URL"];
@@ -302,6 +303,45 @@ describe.skipIf(!databaseUrl)("Banner importers", () => {
       await importBannerSections(connection.db, [sectionDraft()], { term, capturedAt: OLD.capturedAt });
       const captured = (await courseSections(connection.db, "TST1002")).find((entry) => entry.termCode === "999910");
       expect(captured?.sections).toEqual([]);
+    });
+  });
+
+  describe("instructorTeaching", () => {
+    const term = bannerTerm("999910", "الفصل الدراسي الأول 9999");
+
+    beforeEach(async () => {
+      await importBannerCatalog(connection.db, [courseDraft()], OLD);
+    });
+
+    it("counts a person's sections per course from the links made on first-listed names, and no other", async () => {
+      await importBannerSections(
+        connection.db,
+        [
+          sectionDraft(),
+          sectionDraft({ crn: "90002", campus: "حرم الاختبار -طلاب", gender: "male" }),
+          sectionDraft({ crn: "90003", instructorRaw: "اسم آخر | اسم تجريبي" }),
+        ],
+        { term, capturedAt: OLD.capturedAt },
+      );
+      const [person] = await sql`INSERT INTO instructor (canonical_name_ar, normalized_key) VALUES ('اسم تجريبي', 'test-person') RETURNING id`;
+      await sql`UPDATE section SET instructor_id = ${person!["id"]} WHERE crn IN ('90001', '90002')`;
+
+      const captured = (await instructorTeaching(connection.db, person!["id"] as number)).find(
+        (entry) => entry.termCode === "999910",
+      );
+      expect(captured?.capturedAt).toEqual(OLD.capturedAt);
+      expect(captured?.courses).toHaveLength(1);
+      expect(captured!.courses[0]).toMatchObject({ code: "TST1001", titleAr: "مقرر اختبار", sections: 2 });
+      expect([...captured!.courses[0]!.campuses].sort()).toEqual(["حرم الاختبار -طالبات", "حرم الاختبار -طلاب"].sort());
+    });
+
+    it("gives a captured term with nothing linked to the person, with no courses", async () => {
+      await importBannerSections(connection.db, [sectionDraft()], { term, capturedAt: OLD.capturedAt });
+      const [person] = await sql`INSERT INTO instructor (canonical_name_ar, normalized_key) VALUES ('اسم تجريبي', 'test-person') RETURNING id`;
+      const captured = (await instructorTeaching(connection.db, person!["id"] as number)).find(
+        (entry) => entry.termCode === "999910",
+      );
+      expect(captured?.courses).toEqual([]);
     });
   });
 });

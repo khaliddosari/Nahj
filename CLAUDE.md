@@ -507,7 +507,8 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
   anything else waits for him. Term 144810's sections were linked this way once, by SQL files
   kept outside the repo, not by a command; a later term's sections stay unlinked until it is
   done again. The course page links only the first-listed name, the one the ruling covers, and
-  shows every other name as printed, even one that matches a linked person.
+  shows every other name as printed, even one that matches a linked person; an instructor's
+  page likewise lists only the sections linked to them.
 - Promoting a course profile from `llm_draft` to `human_reviewed`
 - Anything involving contacting the university, a professor, or another site's maintainer
 - Anything that changes what a student is told they are eligible for

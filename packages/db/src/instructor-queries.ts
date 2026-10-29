@@ -160,6 +160,59 @@ export async function instructorById(
   };
 }
 
+export interface TaughtCourse {
+  readonly code: string;
+  readonly titleAr: string | null;
+  readonly sections: number;
+  /** As printed, the campuses those sections sit at. */
+  readonly campuses: readonly string[];
+}
+
+export interface TermTeaching {
+  readonly termCode: string;
+  readonly termNameAr: string | null;
+  /** When the term's section listing was captured. */
+  readonly capturedAt: Date | null;
+  readonly courses: readonly TaughtCourse[];
+}
+
+/**
+ * What a person teaches in every term whose section listing is captured,
+ * newest first, from the sections whose first-listed name was ruled to be
+ * them. A section where they are a later name is not counted, because no
+ * ruling covers that name, so a term with no courses means nothing is linked,
+ * not that they teach nothing.
+ */
+export async function instructorTeaching(db: Database, instructorId: number): Promise<TermTeaching[]> {
+  const rows = await db.execute<Record<string, unknown>>(sql`
+    SELECT
+      t.code AS term_code, t.name_ar AS term_name_ar, t.sections_synced_at,
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object(
+          'code', taught.code, 'titleAr', taught.title_ar,
+          'sections', taught.sections, 'campuses', taught.campuses
+        ) ORDER BY taught.sections DESC, taught.code)
+        FROM (
+          SELECT c.code, c.title_ar, count(*)::int AS sections,
+            COALESCE(array_agg(DISTINCT s.campus) FILTER (WHERE s.campus IS NOT NULL), '{}') AS campuses
+          FROM section s
+          JOIN course c ON c.id = s.course_id
+          WHERE s.term_code = t.code AND s.instructor_id = ${instructorId}
+          GROUP BY c.code, c.title_ar
+        ) taught
+      ), '[]'::jsonb) AS courses
+    FROM term t
+    WHERE t.sections_synced_at IS NOT NULL
+    ORDER BY t.code DESC`);
+
+  return rows.map((row) => ({
+    termCode: String(row["term_code"]),
+    termNameAr: row["term_name_ar"] === null ? null : String(row["term_name_ar"]),
+    capturedAt: row["sections_synced_at"] ? new Date(String(row["sections_synced_at"])) : null,
+    courses: (row["courses"] as TermTeaching["courses"]) ?? [],
+  }));
+}
+
 /**
  * How many people a source lists, rated or not. People rather than profiles,
  * because unirate holds several pages for some of them.
