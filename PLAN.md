@@ -25,7 +25,7 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 
 ### Accounts and access
 
-- [ ] **Neon** account, project created, `DATABASE_URL` copied. No card needed. 512 MB, compute scales to zero after 5 min idle.
+- [x] **Neon** account, project created, `DATABASE_URL` copied. No card needed. 1 GB per project on the free plan, compute scales to zero after 5 min idle. Done 2026-10-29: project `nahj` in AWS Frankfurt on Postgres 18, linked with `neon init`, which wrote `DATABASE_URL` into `.env` and keeps its link in `.neon`. Not yet loaded.
 - [ ] **Vercel** Hobby account, linked to `khaliddosari/Nahj`. ⚠️ Vercel Hobby cannot connect to repos owned by a **GitHub organisation**. Keep the repo under your personal account.
 - [ ] **GitHub secrets** set on the repo: `DATABASE_URL`, `OPENROUTER_API_KEY`. Repo variable: `USER_AGENT`.
 - [ ] **OpenRouter** key. You have ~$20. §4.6 shows that this is not the binding constraint.

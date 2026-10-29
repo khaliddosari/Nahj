@@ -31,3 +31,4 @@ banner_endpoints.json
 # Transcripts, if any ever touch disk during local debugging.
 transcripts/
 *.transcript.pdf
+.neon
