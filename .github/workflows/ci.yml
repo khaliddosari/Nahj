@@ -49,8 +49,12 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
+      # The home page and the plan and prerequisite lists are prerendered from
+      # the database at build, so the build needs a migrated one, even empty.
       - name: Build
-        run: pnpm build
+        env:
+          DATABASE_URL: postgresql://nahj:nahj@localhost:5432/nahj
+        run: pnpm db:migrate && pnpm build
 
       - name: Schema drift
         env:

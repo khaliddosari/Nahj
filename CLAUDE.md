@@ -285,7 +285,8 @@ pnpm typecheck                           # tsc --noEmit across the workspace
 pnpm db:migrate                          # apply pending migrations
 pnpm db:status                           # freshness, counts, storage, churn, LLM spend
 pnpm lint
-pnpm build                               # typecheck the packages, next build the web app
+pnpm build                               # typecheck the packages, next build the web app;
+                                         # needs DATABASE_URL, since three pages prerender
 pnpm nahj help                           # the command table, generated from it
 
 # Declared in packages/pipeline/src/commands.ts. `nahj help` is generated from
@@ -400,6 +401,13 @@ genuinely unstructured: transcripts, messy announcement PDFs, and free-form reas
 **Store raw first, parse second.** Every scraper writes a content-hashed snapshot before
 anything is normalised, so a parser bug is fixed by re-running normalisation rather than
 re-scraping the university.
+
+**Pages are held for an hour.** Every page but the two searches is cached with
+`revalidate = 3600`, and the searches hold their reads through `apps/web/src/lib/cached.ts`, so
+an import reaches the site within the hour. Never catch a failed read into a fallback on a
+cached page: a rebuild that throws leaves the last good page in place, while one that catches
+caches the fallback for the hour. The data cache stores JSON, so a Date read through it comes
+back a string and has to be turned back into one.
 
 **Arabic needs care.** Normalise alef variants (ا أ إ آ), ya/alef-maqsura (ي ى), ta marbuta
 (ة ه), tatweel, tashkeel, and Arabic-Indic digits (٠-٩) - once, at the boundary, in one tested

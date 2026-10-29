@@ -9,7 +9,13 @@ import { RatingList } from "@/components/ratings";
 import { SECTION } from "@/lib/arabic-count";
 import { db } from "@/lib/db";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+
+// Empty, so each page is built on its first visit and then held, and the
+// build never needs the database for it.
+export function generateStaticParams() {
+  return [];
+}
 
 // Kept out of search results: the page carries a named person's rating
 // republished from a site Nahj does not control. See robots.ts.

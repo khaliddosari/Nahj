@@ -1,11 +1,8 @@
-import { instructorDepartments, searchInstructors, sourceFreshness } from "@nahj/db";
 import Link from "next/link";
 
 import { Empty, Panel, Pill } from "@/components/panel";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
-import { db } from "@/lib/db";
-
-export const dynamic = "force-dynamic";
+import { cachedDepartments, cachedInstructors, cachedSourceFreshness } from "@/lib/cached";
 
 export const metadata = {
   title: "المدرّسون",
@@ -21,11 +18,10 @@ export default async function InstructorsPage({
   searchParams: Promise<{ q?: string; dept?: string }>;
 }) {
   const { q = "", dept = "" } = await searchParams;
-  const handle = db();
   const [instructors, departments, sources] = await Promise.all([
-    searchInstructors(handle, { query: q, department: dept, limit: 40 }),
-    instructorDepartments(handle),
-    sourceFreshness(handle),
+    cachedInstructors({ query: q, department: dept, limit: 40 }),
+    cachedDepartments(),
+    cachedSourceFreshness(),
   ]);
 
   const observed = instructors.flatMap((i) => i.ratings).find((r) => r.observedAt)?.observedAt ?? null;

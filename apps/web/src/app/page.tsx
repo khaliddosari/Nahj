@@ -7,22 +7,12 @@ import { Panel } from "@/components/panel";
 import { INSTRUCTOR } from "@/lib/arabic-count";
 import { db } from "@/lib/db";
 
-export const dynamic = "force-dynamic";
-
-/**
- * The one page that says what Nahj is and is not, so it does not fail over a
- * figure on one panel: without a database it says the same thing unnumbered.
- */
-async function unirateInstructors(): Promise<number | null> {
-  try {
-    return await instructorsOnSource(db(), "unirate");
-  } catch {
-    return null;
-  }
-}
+// No fallback for a failed read: a rebuild that throws leaves the last good
+// page in the cache, while one that caught the error would cache a worse one.
+export const revalidate = 3600;
 
 export default async function HomePage() {
-  const instructors = await unirateInstructors();
+  const instructors = await instructorsOnSource(db(), "unirate");
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:py-12">
@@ -55,13 +45,8 @@ export default async function HomePage() {
               "لم تُستورد تقييمات unirate بعد."
             ) : (
               <>
-                تقييمات{" "}
-                {instructors === null ? (
-                  "المدرّسين"
-                ) : (
-                  <Counted count={instructors} noun={INSTRUCTOR} grammaticalCase="oblique" />
-                )}{" "}
-                من unirate، بأرقام مصدرها نفسها. من لم يقيّمه أحد يظهر كذلك، لا بصفر.
+                تقييمات <Counted count={instructors} noun={INSTRUCTOR} grammaticalCase="oblique" /> من
+                unirate، بأرقام مصدرها نفسها. من لم يقيّمه أحد يظهر كذلك، لا بصفر.
               </>
             )}
           </p>

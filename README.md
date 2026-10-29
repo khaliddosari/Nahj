@@ -95,8 +95,11 @@ pnpm nahj banner sections sections_144810.json --term 144810
 ```
 
 Then `pnpm dev` and open `/programmes`. The pages read from the database, so they need
-`DATABASE_URL`; the production build does not, because every page that touches data is
-rendered on demand.
+`DATABASE_URL`, and so does the production build: the home page and the plan and
+prerequisite lists are built from it. In production every page is then held for an hour and
+rebuilt in the background, apart from the two search pages, which render per request and hold
+their reads for the hour instead. A visit costs the database nothing while its page is held,
+so an import reaches the site within the hour, or at once with a redeploy.
 
 `docker-compose.yml` is only for local work. Skip it if you already have Postgres on
 port 5432, and point `DATABASE_URL` at that instead.
@@ -130,8 +133,8 @@ unchecked items there come first.
 
 3. **Vercel.** Import the repository with Root Directory `apps/web`; Vercel finds the pnpm
    workspace above it and runs `next build`. Set `DATABASE_URL` to the same pooled string and
-   `SITE_URL` to the production address, both for Production, and put the function region
-   next to Neon's.
+   `SITE_URL` to the production address, for Production and Preview alike, since every build
+   reads the database, and put the function region next to Neon's.
 4. **Push.** Every push to `main` deploys.
 5. **Check** that `/robots.txt` and `/sitemap.xml` name the production address rather than
    localhost, and that `/prerequisites` lists the programmes.

@@ -12,7 +12,13 @@ import { covered, PLAN_YEAR } from "@/lib/cohort";
 import { db } from "@/lib/db";
 import { byCampus, type Teacher } from "@/lib/sections";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+
+// Empty, so each page is built on its first visit and then held, and the
+// build never needs the database for it.
+export function generateStaticParams() {
+  return [];
+}
 
 const POOL_KIND_NAMES: Record<string, string> = {
   university_required: "متطلب جامعة",

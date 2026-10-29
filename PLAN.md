@@ -413,6 +413,15 @@ arrive a few per day at peak. There is no collaborative editing, no presence, no
 ✅ **A.** One Postgres. If a page feels stale, the fix is a shorter `revalidate` value, not a
 new database.
 
+**Built 2026-10-29**, because the site is expected to draw heavy traffic. Every page but the two
+searches carries `revalidate = 3600`: the home page and the plan and prerequisite lists are
+prerendered at build, the course, instructor, plan and explorer pages on their first visit, and
+each is rebuilt in the background at most hourly. The searches read their query string, so
+they render per request and hold their reads in Next's data cache for the same hour. A visit
+therefore costs the database nothing while its page is held, an import shows within the hour,
+and a rebuild that fails leaves the last good page in place. The cost is that the build now
+needs the database, which CI migrates for it.
+
 **On Neon vs Supabase specifically:** Neon's free tier scales *compute* to zero after 5 minutes
 idle. Supabase's free tier **pauses the whole project** after a week of inactivity - and a
 weekly cron sits exactly on that boundary. If you want Supabase for Auth and RLS (a real

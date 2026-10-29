@@ -1,13 +1,10 @@
-import { listProgrammes, searchCourses, sourceFreshness } from "@nahj/db";
 import Link from "next/link";
 
 import { CohortNote } from "@/components/cohort";
 import { Empty, Panel, Pill } from "@/components/panel";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
+import { cachedCourses, cachedProgrammes, cachedSourceFreshness } from "@/lib/cached";
 import { COHORT, covered, PLAN_YEAR } from "@/lib/cohort";
-import { db } from "@/lib/db";
-
-export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "المقررات",
@@ -24,11 +21,10 @@ export default async function CoursesPage({
   // Electives are what a student is here to choose, so that is the default.
   const onlyElective = electives !== "0";
 
-  const handle = db();
   const [courses, programmes, sources] = await Promise.all([
-    searchCourses(handle, { query: q, catalogId, admissionYear: PLAN_YEAR, onlyElective, limit: 200 }),
-    listProgrammes(handle).then(covered),
-    sourceFreshness(handle),
+    cachedCourses({ query: q, catalogId, admissionYear: PLAN_YEAR, onlyElective, limit: 200 }),
+    cachedProgrammes().then(covered),
+    cachedSourceFreshness(),
   ]);
 
   return (
