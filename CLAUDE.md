@@ -17,7 +17,8 @@ on an admission year any more. The تجسير programmes are dropped. Prerequisi
 department, even where Banner's rule for a course the departments share is the same in all
 three. When the university publishes a new plan it replaces that department's current one, and
 the old plan is kept whole as history, never edited. The database moves from Postgres on Neon
-to Cloudflare D1, and Khalid has the final say on its design and every schema in it.
+to Turso (libSQL, which is SQLite), and Khalid has the final say on its design and every schema
+in it.
 
 None of this is built yet. The code still runs the cohort model: catalogs keyed on
 `(program, admission_year)`, the `--cohort` flags, the `[cohort]` routes, and
@@ -408,8 +409,8 @@ tracking), `instructor_alias` (the human review queue for name matching).
 Editing an applied migration breaks the checksum and the next `db:migrate` refuses to run,
 days later, somewhere else. Hook-blocked.
 
-**The 17 Postgres migrations need Khalid's review.** `001` to `017` predate the move to D1 and
-will never run against it. Whether they are retired, archived or kept beside a new SQLite
+**The 17 Postgres migrations need Khalid's review.** `001` to `017` predate the move to Turso
+and will never run against it. Whether they are retired, archived or kept beside a new SQLite
 series is his to decide (2026-12-06). Until he does, leave them where they are and untouched:
 the rule above still holds for them.
 
@@ -508,7 +509,8 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 |---|---|
 | TypeScript everywhere, not Python + TS | One unpaid maintainer. See PLAN §4.1. |
 | No LangChain | Three LLM call sites. A framework is a maintenance tax here. PLAN §4.6. |
-| Cloudflare D1 for the database, on Workers Paid ($5 a month), replacing Neon | Khalid, 2026-12-06. How the site and the CLI reach it is still open, and until the port lands the code still runs on Postgres. PLAN §4.5 records the Neon reasoning this replaces. |
+| $0 a month, on Vercel and Next.js | Khalid, 2026-12-06. The site must take heavy traffic through caching and Vercel's scaling, and an import must show on the site as soon as it lands. Vercel and Next.js are fixed; anything else, the database included, is chosen to meet that for free. Not built yet: pages are still held for an hour. |
+| Turso for the database, on its free plan, replacing Neon | Khalid, 2026-12-06, after weighing Cloudflare D1, Supabase and staying on Neon. It is SQLite (libSQL), reached over HTTP from Vercel's functions and from the CLI. A free database is archived after 10 days with no activity, so something must query it every few days: the weekly scrape, or a keep-alive job. Until the port lands the code still runs on Postgres. PLAN §4.5 records the Neon reasoning this replaces. |
 | GitHub Actions, not Vercel Cron | Vercel Hobby caps function duration at 60s; a full scrape exceeds it. PLAN §4.13. |
 | No realtime database | Nothing here is realtime. Plans change yearly, sections per semester. PLAN §4.5. |
 | Banner is captured by Khalid, never by Nahj | SAML + RSA two-step on every login, no unauthenticated endpoint. Khalid signs in and the listings arrive as dated files from a scraper he runs outside this repo, so no login state ever enters it. PLAN §4.2. |
