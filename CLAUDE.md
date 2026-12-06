@@ -11,19 +11,23 @@ default a row to CCIS because CCIS is all we happen to display today. A default 
 asserts a college we never observed is a P2 violation, which is why `instructor.college_code`
 has no default (see migration 012).
 
-**1448 is where it starts too.** For now the site covers one cohort, students admitted in 1448
-(Khalid, 2026-10-29), who have no plan of their own and read the 1447 one. Everyone admitted
-earlier, 1447 included, is told their plan may differ and is not covered yet. It is the same
-kind of filter as CCIS, held in one place, `apps/web/src/lib/cohort.ts`: a plan page for any
-other year is a 404, and every list, the course search and the sitemap included, shows the
-1447 catalogs alone. Nothing stored assumes it. Catalogs keep the year their plan states, the
-importers keep `--cohort`, and adding a cohort later is an import and a wider filter, not a
-rewrite.
+**No cohorts: three departments, each with its own plan.** Khalid's ruling of 2026-12-06: CS,
+IS and IT each have their own set of courses, prerequisites and electives, and nothing is keyed
+on an admission year any more. The تجسير programmes are dropped. Prerequisites are stored per
+department, even where Banner's rule for a course the departments share is the same in all
+three. When the university publishes a new plan it replaces that department's current one, and
+the old plan is kept whole as history, never edited. The database moves from Postgres on Neon
+to Cloudflare D1, and Khalid has the final say on its design and every schema in it.
+
+None of this is built yet. The code still runs the cohort model: catalogs keyed on
+`(program, admission_year)`, the `--cohort` flags, the `[cohort]` routes, and
+`apps/web/src/lib/cohort.ts` showing students admitted in 1448 the 1447 catalogs. So do
+`PRD.md` 7.1, `PLAN.md` 4.5 and 4.16, and the README's "Prerequisites are versioned by cohort".
+Read those as describing what exists until the rework replaces them, not as decisions to defend.
 
 Read `PRD.md` for what we are building and `PLAN.md` for why the decisions are what they are.
 This file is the short version you need in working memory. Where `PRD.md` lists non-CCIS
-colleges or cohorts other than 1448 as out of scope, read it as "not in the first release",
-not "never".
+colleges as out of scope, read it as "not in the first release", not "never".
 
 ---
 
@@ -404,6 +408,11 @@ tracking), `instructor_alias` (the human review queue for name matching).
 Editing an applied migration breaks the checksum and the next `db:migrate` refuses to run,
 days later, somewhere else. Hook-blocked.
 
+**The 17 Postgres migrations need Khalid's review.** `001` to `017` predate the move to D1 and
+will never run against it. Whether they are retired, archived or kept beside a new SQLite
+series is his to decide (2026-12-06). Until he does, leave them where they are and untouched:
+the rule above still holds for them.
+
 **Write the test first for anything in `packages/core`.** Not dogma - those functions have
 exactly one correct answer and the tests are cheaper than the bug. For the scorer specifically,
 the golden set of ten student profiles is written before the implementation.
@@ -499,7 +508,7 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 |---|---|
 | TypeScript everywhere, not Python + TS | One unpaid maintainer. See PLAN §4.1. |
 | No LangChain | Three LLM call sites. A framework is a maintenance tax here. PLAN §4.6. |
-| Neon, not Supabase, for the database | Supabase's free tier *pauses the project* after a week idle; our cron is weekly. PLAN §4.5. |
+| Cloudflare D1 for the database, on Workers Paid ($5 a month), replacing Neon | Khalid, 2026-12-06. How the site and the CLI reach it is still open, and until the port lands the code still runs on Postgres. PLAN §4.5 records the Neon reasoning this replaces. |
 | GitHub Actions, not Vercel Cron | Vercel Hobby caps function duration at 60s; a full scrape exceeds it. PLAN §4.13. |
 | No realtime database | Nothing here is realtime. Plans change yearly, sections per semester. PLAN §4.5. |
 | Banner is captured by Khalid, never by Nahj | SAML + RSA two-step on every login, no unauthenticated endpoint. Khalid signs in and the listings arrive as dated files from a scraper he runs outside this repo, so no login state ever enters it. PLAN §4.2. |
@@ -514,6 +523,7 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 
 ## What to hand back to Khalid rather than decide
 
+- The database design and every schema in it (2026-12-06): draft and propose, never decide
 - Elective scorer weights - they encode a judgement about what "good for this student" means
 - Whether a flagged prerequisite rule is correct - read it, do not guess it. The readings he
   has given for rules Banner prints without brackets live in `BANNER_RULINGS`, one course at a
