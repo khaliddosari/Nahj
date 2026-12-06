@@ -276,7 +276,10 @@ packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
 packages/db/           Drizzle schema, migrations, typed queries, the catalog,
                        instructor and Banner course, section and prerequisite
                        importers.
-                       One source of truth.
+                       One source of truth. `turso/` holds the
+                       SQLite schema drafted for Turso, awaiting
+                       Khalid's review, and tests that run it on
+                       libSQL in memory.
 packages/pipeline/     Scrapers and normalisers. CLI run by GitHub Actions.
 packages/llm/          Thin OpenRouter client + typed model registry + output schemas.
 course_profile table   Hand-curated, one row per course. THE PRODUCT. Written only by
@@ -295,7 +298,8 @@ Pass data in, get a result out.
 
 ```bash
 pnpm dev                                 # Next.js dev server
-pnpm test                                # all unit tests, no DB, no network
+pnpm test                                # all unit tests, no DB server, no network;
+                                         # the Turso draft's run libSQL in memory
 pnpm test:db                             # schema drift, importers, prerequisite reads; needs
                                          # DATABASE_URL and a live Postgres. packages/db/test is
                                          # excluded from pnpm test wholesale, so none leaks in.
@@ -535,7 +539,8 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 
 ## What to hand back to Khalid rather than decide
 
-- The database design and every schema in it (2026-12-06): draft and propose, never decide
+- The database design and every schema in it (2026-12-06): draft and propose, never decide.
+  The draft is `packages/db/turso/`, and its README ends with the questions still open
 - Elective scorer weights - they encode a judgement about what "good for this student" means
 - Whether a flagged prerequisite rule is correct - read it, do not guess it. The readings he
   has given for rules Banner prints without brackets live in `BANNER_RULINGS`, one course at a

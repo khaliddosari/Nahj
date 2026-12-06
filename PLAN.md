@@ -1112,8 +1112,9 @@ A step that waits on Khalid does not start until he says so.
 3. **Run in Frankfurt.** *Done 2026-12-06*, Khalid's choice over Mumbai: Turso's database goes in
    `aws-eu-central-1`, and Vercel's functions run in `fra1`, set in `apps/web/vercel.json`.
    Neon's project is in Frankfurt too, so the setting helps before the move as well as after it.
-4. **Draft the SQLite schema.** *In progress.* It goes in `packages/db/turso/`, with tests that
-   run it on libSQL, and Khalid decides it.
+4. **Draft the SQLite schema.** *Drafted 2026-12-06; waits on Khalid's review.*
+   `packages/db/turso/` holds it, tests that run it on libSQL in memory, and a README with what
+   it decides and the three questions only Khalid can answer.
 5. **Show an import on the site at once.** *In progress.* An import tells the deployed site, which
    rebuilds its held pages on their next visit instead of within the hour.
 6. **Keep the database from being archived.** *In progress.* Turso archives a free database after
