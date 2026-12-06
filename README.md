@@ -187,7 +187,7 @@ preview deployments should stay behind its deployment protection, which is on by
 apps/web/              Next.js 15 App Router, RTL and Arabic-first, Tailwind v4
 packages/core/         PURE: no DB, no network, no LLM. Where correctness lives.
 packages/db/           Drizzle schema, numbered SQL migrations, migrator, importer;
-                       turso/ is the SQLite schema drafted for review
+                       turso/ is the approved SQLite schema, not yet applied
 packages/pipeline/     Scrapers, normalisers and the nahj CLI             (S1)
 packages/llm/          Thin OpenRouter client + typed model registry
 data/course-profiles/  Field reference only; profiles live in the DB    (S3)
@@ -337,7 +337,7 @@ pnpm lint
 
 Tests concentrate on the parts that must never be wrong: prerequisite parsing, eligibility
 evaluation and the plan page's mapping into it, Arabic name folding, and the source-text fold
-every Arabic source passes through. The Turso draft's own tests load it into libSQL in memory and
+every Arabic source passes through. The Turso schema's own tests load it into libSQL in memory and
 check what it promises: plan history, one current plan per department, and ratings kept per
 profile. CI additionally applies the migrations to a real Postgres
 and asserts the Drizzle schema has not drifted from the SQL.

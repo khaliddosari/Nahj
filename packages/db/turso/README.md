@@ -1,10 +1,10 @@
-# The Turso schema, drafted for review
+# The Turso schema
 
-**Status: a draft, 2026-12-06, awaiting Khalid's review.** Nothing applies it and nothing reads
-it: the code still runs on Postgres. Once approved, `schema.sql` becomes the first migration of
-the SQLite series, wherever Khalid decides that series and the 17 Postgres migrations live.
-`pnpm test` runs `test/schema.test.ts`, which loads the draft into libSQL in memory and checks
-every promise below.
+**Status: approved by Khalid, 2026-12-07.** Drafted 2026-12-06. Nothing applies it and nothing
+reads it yet: the code still runs on Postgres until the port (PLAN §9). `schema.sql` becomes the
+first migration of the SQLite series, and the 17 Postgres migrations are archived once the site
+runs on Turso. `pnpm test` runs `test/schema.test.ts`, which loads the schema into libSQL in
+memory and checks every promise below.
 
 ## What it changes
 
@@ -60,10 +60,12 @@ Indel ratio, applied to the candidates the index returns.
   `course_review_summary`, `course_profile_current`, `raw_snapshot_current`). Each comes back
   with its first reader.
 - `unaccent` and `pgcrypto`, which nothing used.
+- Course slides and anything an agent reads to suggest courses. Khalid plans a separate vector
+  or document database for them (2026-12-07), not designed yet (PLAN §9).
 
 ## Checked, and still to check
 
-Checked on libSQL 3.45.1, through `@libsql/client` 0.18.0: the draft loads, every table is
+Checked on libSQL 3.45.1, through `@libsql/client` 0.18.0: the schema loads, every table is
 STRICT, the trigram index finds Arabic substrings, and libSQL opens a connection with foreign
 keys on.
 
@@ -73,13 +75,14 @@ and the client switches them off only inside its own `migrate()`. The first quer
 database is `PRAGMA foreign_keys`. If it answers 0, the port cannot lean on `ON DELETE CASCADE`,
 and every write must end by checking `pragma_foreign_key_check` before it commits.
 
-## Questions for Khalid
+## Ruled, 2026-12-07
 
-1. **Department keys.** Banner's department code as the key, with CS, IS and IT as short codes.
-   Or a code of our own?
-2. **What counts as a new plan.** Proposed: a report with a later stated year supersedes the
-   current plan, and one with the same year refreshes it in place. Or is every changed report a
-   new plan?
-3. **Rule changes while a plan is current.** Proposed: a newer Banner capture replaces the old
-   rules, as today, and the raw snapshot keeps the old capture. Or should a changed rule stay
-   queryable as history too?
+- **Department keys** are Banner's department codes, with CS, IS and IT as short codes.
+- **A rule that changes while a plan is current is overwritten**, as today. The raw snapshot
+  keeps the old capture, and there is no table of past rules.
+
+## Still open for Khalid
+
+**What counts as a new plan.** Proposed: a report with a later stated year supersedes the
+current plan, and one with the same year refreshes it in place, except that a same-year report
+that adds or drops courses stops and asks. Or is every changed report a new plan?

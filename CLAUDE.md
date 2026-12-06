@@ -279,9 +279,9 @@ packages/db/           Drizzle schema, migrations, typed queries, the catalog,
                        instructor and Banner course, section and prerequisite
                        importers.
                        One source of truth. `turso/` holds the
-                       SQLite schema drafted for Turso, awaiting
-                       Khalid's review, and tests that run it on
-                       libSQL in memory.
+                       SQLite schema for Turso, approved by
+                       Khalid on 2026-12-07 and not yet applied,
+                       and tests that run it on libSQL in memory.
 packages/pipeline/     Scrapers and normalisers. CLI run by GitHub Actions.
 packages/llm/          Thin OpenRouter client + typed model registry + output schemas.
 course_profile table   Hand-curated, one row per course. THE PRODUCT. Written only by
@@ -301,7 +301,7 @@ Pass data in, get a result out.
 ```bash
 pnpm dev                                 # Next.js dev server
 pnpm test                                # all unit tests, no DB server, no network;
-                                         # the Turso draft's run libSQL in memory
+                                         # the Turso schema's run libSQL in memory
 pnpm test:db                             # schema drift, importers, prerequisite reads; needs
                                          # DATABASE_URL and a live Postgres. packages/db/test is
                                          # excluded from pnpm test wholesale, so none leaks in.
@@ -422,10 +422,10 @@ tracking), `instructor_alias` (the human review queue for name matching).
 Editing an applied migration breaks the checksum and the next `db:migrate` refuses to run,
 days later, somewhere else. Hook-blocked.
 
-**The 17 Postgres migrations need Khalid's review.** `001` to `017` predate the move to Turso
-and will never run against it. Whether they are retired, archived or kept beside a new SQLite
-series is his to decide (2026-12-06). Until he does, leave them where they are and untouched:
-the rule above still holds for them.
+**The 17 Postgres migrations get archived once the site runs on Turso** (Khalid, 2026-12-07).
+`001` to `017` predate the move and will never run against it. Until the site is on Turso the
+code still needs them, so leave them where they are and untouched: the rule above still holds
+for them.
 
 **Write the test first for anything in `packages/core`.** Not dogma - those functions have
 exactly one correct answer and the tests are cheaper than the bug. For the scorer specifically,
@@ -450,14 +450,14 @@ cached page: a rebuild that throws leaves the last good page in place, while one
 caches the fallback for the hour. The data cache stores JSON, so a Date read through it comes
 back a string and has to be turned back into one.
 
-**Link prefetching is off everywhere, and needs Khalid's review.** Next prefetches every link
+**Link prefetching is off everywhere.** Next prefetches every link
 that scrolls into view, one CDN request each, and Vercel's free plan allows 1,000,000 of those a
 month, after which the site is locked for 30 days. By a rough estimate, with the course and
 instructor lists and the prerequisite graph prefetching, 5,000 students would spend that in a
 registration week. So every link goes through `apps/web/src/components/link.tsx`, which sets
 `prefetch={false}` and takes no `prefetch` of its own, and importing `next/link` anywhere else is
-a lint error (Khalid, 2026-12-06). A page is fetched when its link is tapped instead. Whether to
-bring prefetching back for the top navigation, or start it on touch for the lists, is his call.
+a lint error (Khalid, 2026-12-06). A page is fetched when its link is tapped instead. It stays
+off for now, and he will decide later whether some links get it back (2026-12-07).
 
 **Arabic needs care.** Normalise alef variants (ا أ إ آ), ya/alef-maqsura (ي ى), ta marbuta
 (ة ه), tatweel, tashkeel, and Arabic-Indic digits (٠-٩) - once, at the boundary, in one tested
@@ -539,7 +539,7 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 | Turso for the database, on its free plan, replacing Neon | Khalid, 2026-12-06, after weighing Cloudflare D1, Supabase and staying on Neon. It is SQLite (libSQL), reached over HTTP from Vercel's functions and from the CLI, and it lives in Frankfurt (`aws-eu-central-1`), where Vercel's functions run too (`fra1`, set in `apps/web/vercel.json`; Khalid, 2026-12-06). A free database is archived after 10 days with no activity and stays so until someone unarchives it, so `.github/workflows/keep-alive.yml` reads one row every three days with a read-only token, once its two secrets are set. Until the port lands the code still runs on Postgres. PLAN §4.5 records the Neon reasoning this replaces. |
 | GitHub Actions, not Vercel Cron | Vercel Hobby caps function duration at 60s; a full scrape exceeds it. PLAN §4.13. |
 | No realtime database | Nothing here is realtime. Plans change yearly, sections per semester. PLAN §4.5. |
-| Banner is captured by Khalid, never by Nahj | SAML + RSA two-step on every login, no unauthenticated endpoint. Khalid signs in and the listings arrive as dated files from a scraper he runs outside this repo, so no login state ever enters it. PLAN §4.2. |
+| Banner is captured by Khalid, never by Nahj | SAML + RSA two-step on every login, no unauthenticated endpoint. Khalid signs in and the listings arrive as dated files from a scraper he runs outside this repo, so no login state ever enters it. The capture tools are external, and Nahj gets no capture command (Khalid, 2026-12-07). PLAN §4.2. |
 | Blackboard is never scraped | robots.txt, SSO, lecturer-owned material. Official course spec PDFs are the substitute. |
 | Auth ships at S5, not S1 | The core product does not need an account. PRD P7. |
 | `deepseek-v4-flash` and `-v4-pro` are text-only | Vision needs a separate model with `vision: true` in the registry. PLAN §4.3. |
@@ -552,7 +552,8 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 ## What to hand back to Khalid rather than decide
 
 - The database design and every schema in it (2026-12-06): draft and propose, never decide.
-  The draft is `packages/db/turso/`, and its README ends with the questions still open
+  `packages/db/turso/` holds the schema he approved on 2026-12-07, a change to it is still
+  his, and its README ends with the question still open
 - Elective scorer weights - they encode a judgement about what "good for this student" means
 - Whether a flagged prerequisite rule is correct - read it, do not guess it. The readings he
   has given for rules Banner prints without brackets live in `BANNER_RULINGS`, one course at a

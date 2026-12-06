@@ -1,5 +1,5 @@
--- Draft for Khalid's review, 2026-12-06. Nothing applies or reads this yet;
--- README.md beside it says what it decides and what it asks.
+-- Approved by Khalid, 2026-12-07. Nothing applies or reads this yet; README.md
+-- beside it says what it decides and what is still open.
 --
 -- SQLite as libSQL runs it on Turso (3.45.1). Every table is STRICT, so a value
 -- of the wrong type is refused instead of stored. Times are INTEGER milliseconds

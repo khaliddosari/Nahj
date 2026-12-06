@@ -131,6 +131,10 @@ These are testable rules, not slogans. Each one has an enforcement mechanism.
 - Native mobile apps
 - Course materials hosting (we index and link to Box; we do not host)
 
+Planned and not yet designed (Khalid, 2026-12-07): a vector or document database of course
+slides that an agent reads to give an informed suggestion (PLAN §9). Where the slides come from
+is open, and Blackboard stays out (below).
+
 ### Explicitly never
 
 - Scraping Blackboard (`lms.imamu.edu.sa`). Disallowed in `robots.txt`, behind SSO, and the

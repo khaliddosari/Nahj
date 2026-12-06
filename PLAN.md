@@ -66,8 +66,8 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 
 - [x] **Confirm the elective list.** Read off the 1447 CCIS plan by the parser in
   `packages/core/src/plan.ts`, which reconciles all 85 blocks against the totals the document
-  states about itself. For CS the answer is not one list of 16. A CS student makes **six
-  separate choices**, picking 11 courses out of 50:
+  states about itself. For CS the answer is not one list of 16. A CS student makes **seven
+  separate choices**, picking 14 courses out of 54:
 
   | Pool | Choose | Of | Credits |
   |---|---|---|---|
@@ -586,8 +586,8 @@ Two things that were open are answered:
   several other cookies, and Banner answered a request carrying only one with its login page.
   Khalid captured these through a session he signed in to himself, partly through a browser pane
   and partly with a small tool he gave that session to, held in memory and never stored. The tool
-  is not in the repo, because it uses a session and P4 says nothing automated does. Whether it, or
-  a `nahj banner capture`, belongs here is still his call.
+  is not in the repo, because it uses a session and P4 says nothing automated does. **Ruled
+  2026-12-07: it stays external**, and Nahj gets no `nahj banner capture` command, only the files.
 - **What 60 means.** 60 is a D, which simply means passed (Khalid, 2026-10-12: his statement, not
   a university document). `evaluate()` already counts a course only if it was passed, and
   `gradePoints("60")` is null, so the parser carries `minGradeLetter: "D"` beside the printed 60.
@@ -1112,14 +1112,14 @@ A step that waits on Khalid does not start until he says so.
 
 1. **Record the rulings.** *Done 2026-12-06*, in CLAUDE.md, the README and this section.
 2. **Turn link prefetching off everywhere.** *Done 2026-12-06*, so a registration week cannot
-   spend the free plan's million CDN requests (CLAUDE.md, "Link prefetching"). *Waits on Khalid*
-   for whether the top navigation gets it back, or the lists start it on touch.
+   spend the free plan's million CDN requests (CLAUDE.md, "Link prefetching"). It stays off for
+   now, and Khalid will decide later whether some links get it back (2026-12-07).
 3. **Run in Frankfurt.** *Done 2026-12-06*, Khalid's choice over Mumbai: Turso's database goes in
    `aws-eu-central-1`, and Vercel's functions run in `fra1`, set in `apps/web/vercel.json`.
    Neon's project is in Frankfurt too, so the setting helps before the move as well as after it.
-4. **Draft the SQLite schema.** *Drafted 2026-12-06; waits on Khalid's review.*
+4. **Draft the SQLite schema.** *Drafted 2026-12-06, approved by Khalid 2026-12-07.*
    `packages/db/turso/` holds it, tests that run it on libSQL in memory, and a README with what
-   it decides and the three questions only Khalid can answer.
+   it decides, what he has ruled and the one question still open.
 5. **Show an import on the site at once.** *Done 2026-12-06.* Every command that writes tells the
    deployed site through `/api/revalidate`, and `nahj site refresh` does it after a write no
    command made. Each held page is rebuilt on its next visit, and the hourly hold stays as the
@@ -1142,8 +1142,14 @@ A step that waits on Khalid does not start until he says so.
    its current plan, and every page reads each department's current plan.
 10. **Load Turso and deploy.** *Waits on 9.* README "Deploying" is rewritten for Turso: the
     imports from Khalid's machine, then Vercel.
-11. **Settle the 17 Postgres migrations.** *Waits on Khalid*: retired, archived, or kept beside
-    the SQLite series.
+11. **Archive the 17 Postgres migrations.** *Waits on 10.* Khalid's choice of 2026-12-07 over
+    deleting them or keeping them beside the SQLite series.
+
+**Outside the rework, not designed yet.** Khalid plans a vector or document database holding
+course slides, which an agent reads to give an informed suggestion (2026-12-07), so slides are
+not in the Turso schema. It sits under P5 and P8 and the $0 budget like every other model call.
+Where the slides come from has to be settled first: they are usually the lecturer's own, which
+is one reason Blackboard is never scraped.
 
 ---
 
