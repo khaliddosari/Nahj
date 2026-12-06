@@ -3,6 +3,7 @@
  * source of truth for what exists; this file only routes and reports.
  */
 import { COMMANDS, helpText, resolve } from "./commands.js";
+import { refreshAfterWrite } from "./site-refresh.js";
 
 async function main(argv: readonly string[]): Promise<number> {
   if (argv.length === 0 || argv[0] === "help" || argv[0] === "--help" || argv[0] === "-h") {
@@ -26,6 +27,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   await command.run(rest);
+  if (command.writes && !rest.includes("--dry-run")) await refreshAfterWrite();
   return 0;
 }
 

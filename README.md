@@ -53,7 +53,7 @@ docker compose up -d --wait     # Postgres 16, the same image CI uses
 
 pnpm db:migrate                 # apply schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 560 tests, no database server, no network
+pnpm test                       # 569 tests, no database server, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -107,7 +107,10 @@ Then `pnpm dev` and open `/programmes`. The pages read from the database, so the
 `/programmes`, `/prerequisites` and `/plan` are built from it. In production every page is then
 held for an hour and rebuilt in the background, apart from the two search pages, which render
 per request and hold their reads for the hour instead. A visit costs the database nothing while
-its page is held, so an import reaches the site within the hour, or at once with a redeploy.
+its page is held. An import still shows at once: every command that writes tells the site, which
+rebuilds each page on its next visit, whenever `SITE_URL` and `REVALIDATE_SECRET` name the
+deployed site, and the hour brings it round otherwise. After a write no command made, such as
+the SQL files below, `pnpm nahj site refresh` tells the site the same way.
 
 `docker-compose.yml` is only for local work. Skip it if you already have Postgres on
 port 5432, and point `DATABASE_URL` at that instead.
@@ -157,13 +160,21 @@ unchecked items there come first.
    Without them every name on the course and instructor pages shows as printed, linked to no one.
 
 3. **Vercel.** Import the repository with Root Directory `apps/web`; Vercel finds the pnpm
-   workspace above it and runs `next build`. Set `DATABASE_URL` to the same pooled string and
-   `SITE_URL` to the production address, for Production and Preview alike, since every build
-   reads the database. Functions run in Frankfurt (`fra1`), which `apps/web/vercel.json` sets:
-   Neon's project is there, and Turso's database will be.
+   workspace above it and runs `next build`. Set `DATABASE_URL` to the same pooled string,
+   `SITE_URL` to the production address and `REVALIDATE_SECRET` to a long random string, for
+   Production and Preview alike, since every build reads the database. Functions run in
+   Frankfurt (`fra1`), which `apps/web/vercel.json` sets: Neon's project is there, and Turso's
+   database will be.
 4. **Push.** Every push to `main` deploys.
 5. **Check** that `/robots.txt` and `/sitemap.xml` name the production address rather than
    localhost, and that `/prerequisites` lists the programmes.
+
+From then on an import names the site as well as the database, so the site shows it at once:
+
+```bash
+DATABASE_URL='postgresql://...' SITE_URL='https://...' REVALIDATE_SECRET='...' \
+  pnpm nahj banner sections sections_144810.json --term 144810
+```
 
 Share only the production address. Vercel's per-deployment URLs carry the account name, and
 preview deployments should stay behind its deployment protection, which is on by default.

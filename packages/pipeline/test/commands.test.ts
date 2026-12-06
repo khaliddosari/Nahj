@@ -15,6 +15,11 @@ describe("command table", () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
+  it("names the commands that only read, since every other one tells the site it wrote", () => {
+    const readers = COMMANDS.filter((command) => !command.writes).map((command) => command.name);
+    expect(readers).toEqual(["plan read", "schedule read", "syllabus read", "review", "site refresh"]);
+  });
+
   it("gives every unbuilt command a stage to wait on", () => {
     for (const command of COMMANDS) {
       if (!command.run) expect(command.stage).toMatch(/^S\d$/);

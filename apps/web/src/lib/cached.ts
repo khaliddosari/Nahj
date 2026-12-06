@@ -12,11 +12,13 @@ import {
 import { unstable_cache } from "next/cache";
 
 import { db } from "./db";
+import { DATA_TAG } from "./revalidate";
 
 /**
  * Reads for the two search pages. Reading the query string makes a page
  * render on every request, so the route cache that holds every other page
- * for an hour cannot hold these, and their reads are held for the same hour.
+ * for an hour cannot hold these, and their reads are held for the same hour,
+ * or until an import clears them through DATA_TAG.
  *
  * The data cache stores JSON, which turns a Date into a string. Each read
  * below turns it back, because a page handed the string throws the first
@@ -26,18 +28,20 @@ const HOUR = 3600;
 
 const asDate = (value: Date | string | null): Date | null => (value === null ? null : new Date(value));
 
-const freshness = unstable_cache(() => sourceFreshness(db()), ["source-freshness"], { revalidate: HOUR });
-const programmes = unstable_cache(() => listProgrammes(db()), ["programmes"], { revalidate: HOUR });
-const departments = unstable_cache(() => instructorDepartments(db()), ["instructor-departments"], {
-  revalidate: HOUR,
-});
-const courses = unstable_cache((options: CourseSearchOptions) => searchCourses(db(), options), ["course-search"], {
-  revalidate: HOUR,
-});
+const HELD = { revalidate: HOUR, tags: [DATA_TAG] };
+
+const freshness = unstable_cache(() => sourceFreshness(db()), ["source-freshness"], HELD);
+const programmes = unstable_cache(() => listProgrammes(db()), ["programmes"], HELD);
+const departments = unstable_cache(() => instructorDepartments(db()), ["instructor-departments"], HELD);
+const courses = unstable_cache(
+  (options: CourseSearchOptions) => searchCourses(db(), options),
+  ["course-search"],
+  HELD,
+);
 const instructors = unstable_cache(
   (options: { query?: string; department?: string; limit?: number }) => searchInstructors(db(), options),
   ["instructor-search"],
-  { revalidate: HOUR },
+  HELD,
 );
 
 export async function cachedSourceFreshness(): Promise<SourceFreshness[]> {

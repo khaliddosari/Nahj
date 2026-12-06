@@ -15,6 +15,7 @@ import { planRead } from "./plan-read.js";
 import { review } from "./review.js";
 import { scheduleImport } from "./schedule-import.js";
 import { scheduleRead } from "./schedule-read.js";
+import { siteRefresh } from "./site-refresh.js";
 import { syllabusImport } from "./syllabus-import.js";
 import { syllabusRead } from "./syllabus-read.js";
 import { unirateImport } from "./unirate-import.js";
@@ -24,6 +25,8 @@ export interface Command {
   readonly args: string;
   readonly summary: string;
   readonly stage: string;
+  /** A command that writes tells the deployed site afterwards, unless it was a dry run. */
+  readonly writes: boolean;
   readonly run: ((argv: readonly string[]) => Promise<void>) | null;
 }
 
@@ -33,6 +36,7 @@ export const COMMANDS: readonly Command[] = [
     args: "<file.pdf> [--verbose]",
     summary: "Parse a plan capture and check it against the totals it states. Touches no database.",
     stage: "S1",
+    writes: false,
     run: planRead,
   },
   {
@@ -40,6 +44,7 @@ export const COMMANDS: readonly Command[] = [
     args: "<file.pdf> --cohort <year> [--program <code>] [--dry-run]",
     summary: "Import a plan capture that reconciles. Cohort is given and checked against the page.",
     stage: "S1",
+    writes: true,
     run: planImport,
   },
   {
@@ -47,6 +52,7 @@ export const COMMANDS: readonly Command[] = [
     args: "<file.xlsx> [--sheet <name>] [--verbose]",
     summary: "Parse a two-semester schedule sheet, the department's 1447 CS prerequisites.",
     stage: "S1",
+    writes: false,
     run: scheduleRead,
   },
   {
@@ -54,6 +60,7 @@ export const COMMANDS: readonly Command[] = [
     args: "<file.xlsx> --program <code> --cohort <year> [--sheet <name>] [--dry-run]",
     summary: "Import a schedule sheet's prerequisites into a catalog that already exists.",
     stage: "S1",
+    writes: true,
     run: scheduleImport,
   },
   {
@@ -61,6 +68,7 @@ export const COMMANDS: readonly Command[] = [
     args: "<file.pdf> [--verbose]",
     summary: "Parse an ABET course-syllabus capture. Prerequisites for 1445 and transit.",
     stage: "S1",
+    writes: false,
     run: syllabusRead,
   },
   {
@@ -68,6 +76,7 @@ export const COMMANDS: readonly Command[] = [
     args: "<file.pdf> --program <code> --cohort <year> [--dry-run]",
     summary: "Import ABET syllabus prerequisites into a catalog that already exists.",
     stage: "S1",
+    writes: true,
     run: syllabusImport,
   },
   {
@@ -75,6 +84,7 @@ export const COMMANDS: readonly Command[] = [
     args: "all|plans|qeeem|box",
     summary: "Run a scraper. Writes a content-hashed snapshot before anything is normalised.",
     stage: "S1",
+    writes: true,
     run: null,
   },
   {
@@ -82,6 +92,7 @@ export const COMMANDS: readonly Command[] = [
     args: "<file.json> [--captured <date>] [--dry-run]",
     summary: "Import a hand-run unirate capture, like Banner. Nothing here logs in.",
     stage: "S1",
+    writes: true,
     run: unirateImport,
   },
   {
@@ -89,6 +100,7 @@ export const COMMANDS: readonly Command[] = [
     args: "--cohort <year>",
     summary: "Turn plan snapshots into catalog rows for one cohort.",
     stage: "S1",
+    writes: true,
     run: null,
   },
   {
@@ -96,6 +108,7 @@ export const COMMANDS: readonly Command[] = [
     args: "<courses.json> --term <code> [--captured <date>] [--dry-run]",
     summary: "Import a hand-captured Banner course listing, every college. Nothing logs in.",
     stage: "S1",
+    writes: true,
     run: bannerCourses,
   },
   {
@@ -103,6 +116,7 @@ export const COMMANDS: readonly Command[] = [
     args: "<sections.json> --term <code> [--captured <date>] [--dry-run]",
     summary: "Import a hand-captured Banner section listing. Staff ids and emails are dropped first.",
     stage: "S1",
+    writes: true,
     run: bannerSections,
   },
   {
@@ -110,6 +124,7 @@ export const COMMANDS: readonly Command[] = [
     args: "<prerequisites.json> --term <code> [--captured <date>] [--dry-run]",
     summary: "Import Banner's prerequisite table into every catalog holding the course. Nothing logs in.",
     stage: "S1",
+    writes: true,
     run: bannerPrereqs,
   },
   {
@@ -117,6 +132,7 @@ export const COMMANDS: readonly Command[] = [
     args: "instructors|prereqs",
     summary: "Print a human review queue with the context needed to decide. Read-only.",
     stage: "S1",
+    writes: false,
     run: review,
   },
   {
@@ -124,7 +140,16 @@ export const COMMANDS: readonly Command[] = [
     args: "<course-code>",
     summary: "Edit a course profile. Every write is versioned in course_profile_revision.",
     stage: "S3",
+    writes: true,
     run: null,
+  },
+  {
+    name: "site refresh",
+    args: "",
+    summary: "Tell the deployed site the database changed, after a write no import made.",
+    stage: "S2",
+    writes: false,
+    run: siteRefresh,
   },
 ];
 

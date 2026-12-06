@@ -263,6 +263,8 @@ apps/web/              Next.js 15 App Router. RTL, Arabic-first, mobile-first.
                        `/plan` is the one client component: a student's ticks
                        stay in the browser, so the page is held like any
                        other, and every verdict on it is core's.
+                       `/api/revalidate` is the one route that is not a
+                       page: an import's word that the database changed.
 packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        PDF geometry, plan-table, syllabus and schedule-sheet
                        reconstruction, catalog and prerequisite normalisation,
@@ -379,6 +381,11 @@ pnpm nahj help                           # the command table, generated from it
 #                                        courses cannot meet. The dry run reads
 #                                        the catalogs to show it
 #   nahj profile edit CS3320             versioned in course_profile_revision
+#   nahj site refresh                    built: tells the deployed site the
+#                                        database changed, as every command
+#                                        that writes already does when it is
+#                                        not a dry run. For a write no command
+#                                        made, such as a term's SQL files
 ```
 
 Workspace package names are `@nahj/core`, `@nahj/db`, `@nahj/pipeline`, `@nahj/llm`, and
@@ -401,6 +408,7 @@ These are the variables that change behaviour:
 | `USER_AGENT` | Sent on every scraper request. A bare product token: no name, no handle, no repo link, no contact address. Nothing Nahj sends another site identifies Khalid or routes back to him, and that holds for every header on every outbound request. PLAN §4.8. |
 | `REQUEST_DELAY_SECONDS` | ≥ 1.5. qeeem and unirate are volunteer projects too. |
 | `SITE_URL` | Where the site is served from, used by `robots.txt`, the sitemap and canonical URLs. Not `NEXT_PUBLIC_`: Next inlines those at build time, and a runtime-only address would publish a sitemap link to localhost. |
+| `REVALIDATE_SECRET` | Held by the site and passed to the CLI, long and random. Every command that writes, and `nahj site refresh`, posts it to `SITE_URL`'s `/api/revalidate`. A site without one refuses every caller; a CLI without one tells no one, says so, and leaves the pages to the hour. A failed refresh never fails the import before it. |
 
 Operational tables you will see in queries: `scrape_run` (one row per pipeline run, with
 status and stats), `raw_snapshot` (append-only, content-hash deduped), `llm_call` (cost
@@ -431,9 +439,13 @@ genuinely unstructured: transcripts, messy announcement PDFs, and free-form reas
 anything is normalised, so a parser bug is fixed by re-running normalisation rather than
 re-scraping the university.
 
-**Pages are held for an hour.** Every page but the two searches is cached with
-`revalidate = 3600`, and the searches hold their reads through `apps/web/src/lib/cached.ts`, so
-an import reaches the site within the hour. Never catch a failed read into a fallback on a
+**Pages are held for an hour, or until an import says otherwise.** Every page but the two
+searches is cached with `revalidate = 3600`, and the searches hold their reads through
+`apps/web/src/lib/cached.ts` under one tag. Every command that writes then tells the site, by
+posting `REVALIDATE_SECRET` to `/api/revalidate`, which marks every page and read stale, so an
+import shows on each page's next visit. The hour stays as the backstop: it is what still
+rebuilds the staleness banner when nothing is imported for a month, and what brings the site
+round when an import could not reach it. Never catch a failed read into a fallback on a
 cached page: a rebuild that throws leaves the last good page in place, while one that catches
 caches the fallback for the hour. The data cache stores JSON, so a Date read through it comes
 back a string and has to be turned back into one.
@@ -523,7 +535,7 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 |---|---|
 | TypeScript everywhere, not Python + TS | One unpaid maintainer. See PLAN §4.1. |
 | No LangChain | Three LLM call sites. A framework is a maintenance tax here. PLAN §4.6. |
-| $0 a month, on Vercel and Next.js | Khalid, 2026-12-06. The site must take heavy traffic through caching and Vercel's scaling, and an import must show on the site as soon as it lands. Vercel and Next.js are fixed; anything else, the database included, is chosen to meet that for free. Not built yet: pages are still held for an hour. |
+| $0 a month, on Vercel and Next.js | Khalid, 2026-12-06. The site must take heavy traffic through caching and Vercel's scaling, and an import must show on the site as soon as it lands. Vercel and Next.js are fixed; anything else, the database included, is chosen to meet that for free. An import shows at once: it tells the site, which rebuilds each page on its next visit (2026-12-06). |
 | Turso for the database, on its free plan, replacing Neon | Khalid, 2026-12-06, after weighing Cloudflare D1, Supabase and staying on Neon. It is SQLite (libSQL), reached over HTTP from Vercel's functions and from the CLI, and it lives in Frankfurt (`aws-eu-central-1`), where Vercel's functions run too (`fra1`, set in `apps/web/vercel.json`; Khalid, 2026-12-06). A free database is archived after 10 days with no activity, so something must query it every few days: the weekly scrape, or a keep-alive job. Until the port lands the code still runs on Postgres. PLAN §4.5 records the Neon reasoning this replaces. |
 | GitHub Actions, not Vercel Cron | Vercel Hobby caps function duration at 60s; a full scrape exceeds it. PLAN §4.13. |
 | No realtime database | Nothing here is realtime. Plans change yearly, sections per semester. PLAN §4.5. |

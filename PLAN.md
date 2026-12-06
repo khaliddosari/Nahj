@@ -417,7 +417,7 @@ arrive a few per day at peak. There is no collaborative editing, no presence, no
 | **D. Postgres OLTP + a separate analytics DB** | Clean separation | You have maybe 50k rows. One database. |
 
 ✅ **A.** One Postgres. If a page feels stale, the fix is a shorter `revalidate` value, not a
-new database.
+new database, and since 2026-12-06 an import tells the site itself (below).
 
 **Built 2026-10-29**, because the site is expected to draw heavy traffic. Every page but the two
 searches carries `revalidate = 3600`: the home page and the lists at `/programmes`,
@@ -428,6 +428,11 @@ they render per request and hold their reads in Next's data cache for the same h
 therefore costs the database nothing while its page is held, an import shows within the hour,
 and a rebuild that fails leaves the last good page in place. The cost is that the build now
 needs the database, which CI migrates for it.
+
+**Since 2026-12-06 an import shows at once**, because Khalid requires it (§9). Every command that
+writes posts a shared secret to `/api/revalidate`, which marks every held page and read stale, so
+each is rebuilt on its next visit. The hour stays, as the backstop for an import that could not
+reach the site and for the staleness banner, which reads the clock when a page is rebuilt.
 
 **On Neon vs Supabase specifically:** Neon's free tier scales *compute* to zero after 5 minutes
 idle. Supabase's free tier **pauses the whole project** after a week of inactivity - and a
@@ -1115,8 +1120,10 @@ A step that waits on Khalid does not start until he says so.
 4. **Draft the SQLite schema.** *Drafted 2026-12-06; waits on Khalid's review.*
    `packages/db/turso/` holds it, tests that run it on libSQL in memory, and a README with what
    it decides and the three questions only Khalid can answer.
-5. **Show an import on the site at once.** *In progress.* An import tells the deployed site, which
-   rebuilds its held pages on their next visit instead of within the hour.
+5. **Show an import on the site at once.** *Done 2026-12-06.* Every command that writes tells the
+   deployed site through `/api/revalidate`, and `nahj site refresh` does it after a write no
+   command made. Each held page is rebuilt on its next visit, and the hourly hold stays as the
+   backstop that keeps the staleness banner honest.
 6. **Keep the database from being archived.** *In progress.* Turso archives a free database after
    10 days with no queries, and only a person can bring it back, so a GitHub Actions job reads one
    row every few days.
