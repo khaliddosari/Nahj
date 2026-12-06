@@ -29,7 +29,7 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 - [x] **Neon** account, project created, `DATABASE_URL` copied. No card needed. 1 GB per project on the free plan, compute scales to zero after 5 min idle. Done 2026-10-29: project `nahj` in AWS Frankfurt on Postgres 18, linked with `neon init`, which wrote `DATABASE_URL` into `.env` and keeps its link in `.neon`. Not yet loaded.
 - [ ] **Turso** account, replacing Neon (§9). A group in `aws-eu-central-1`, Frankfurt, beside Vercel's functions, then the database and two tokens: read-only for Vercel and the keep-alive job, full access for imports, kept on your machine. Free plan: 5 GB, 500M rows read and 10M written a month, and a database idle for 10 days is archived until someone unarchives it.
 - [ ] **Vercel** Hobby account, linked to `khaliddosari/Nahj`. ⚠️ Vercel Hobby cannot connect to repos owned by a **GitHub organisation**. Keep the repo under your personal account.
-- [ ] **GitHub secrets** set on the repo: `DATABASE_URL`, `OPENROUTER_API_KEY`. Repo variable: `USER_AGENT`.
+- [ ] **GitHub secrets** set on the repo: `DATABASE_URL`, `OPENROUTER_API_KEY`. Repo variable: `USER_AGENT`. Once Turso exists, `TURSO_DATABASE_URL` and `TURSO_READ_TOKEN` (the read-only token) as well, which the keep-alive job reads.
 - [ ] **OpenRouter** key. You have ~$20. §4.6 shows that this is not the binding constraint.
 - [ ] **A domain** (optional). `nahj.vercel.app` is fine for launch. A `.com` is ~$12/yr and is the only thing here that costs money.
 - [ ] **Email sending** for S5 magic links - Resend free tier (3k/month) or Postmark. Not needed until S5.
@@ -1124,12 +1124,16 @@ A step that waits on Khalid does not start until he says so.
    deployed site through `/api/revalidate`, and `nahj site refresh` does it after a write no
    command made. Each held page is rebuilt on its next visit, and the hourly hold stays as the
    backstop that keeps the staleness banner honest.
-6. **Keep the database from being archived.** *In progress.* Turso archives a free database after
-   10 days with no queries, and only a person can bring it back, so a GitHub Actions job reads one
-   row every few days.
+6. **Keep the database from being archived.** *Done 2026-12-06.* Turso archives a free database
+   after 10 days with no queries, and only a person can bring it back, so
+   `.github/workflows/keep-alive.yml` reads one row every three days. Until its two secrets are
+   set it reports that there is nothing to keep awake. GitHub turns off a public repository's
+   schedules after 60 days without a commit, so a long quiet spell needs a commit or a manual run.
 7. **Create the Turso database.** *Waits on Khalid*, whose account it is: a group in
    `aws-eu-central-1`, the database, and two tokens. A read-only one serves Vercel and the
-   keep-alive, since the site never writes; a full one stays on his machine for imports.
+   keep-alive, since the site never writes; a full one stays on his machine for imports. Then
+   the keep-alive's secrets go on the repo (§1), and `PRAGMA foreign_keys` is the first query
+   (`packages/db/turso/README.md`).
 8. **Port `packages/db` to libSQL.** *Waits on 4 and 7.* `postgres` gives way to `@libsql/client`
    and every query to the SQLite dialect, the migrator and `db:status` included, and `test:db`
    runs against a local libSQL file, so CI no longer needs a Postgres service.

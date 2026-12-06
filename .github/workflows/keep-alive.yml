@@ -1,0 +1,45 @@
+name: Keep Turso awake
+
+# Turso archives a free database after 10 days with no queries, and only a
+# person can bring it back, with `turso group unarchive`. One read every three
+# days keeps it live with a week to spare for a run that is late or fails.
+# Until the database and its secrets exist there is nothing to keep awake, and
+# the job says so. The token is read-only: this job never writes.
+
+on:
+  schedule:
+    - cron: "23 3 */3 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read one row
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
+        run: |
+          if [ -z "$TURSO_DATABASE_URL" ] || [ -z "$TURSO_READ_TOKEN" ]; then
+            echo "::notice::No Turso database is configured yet, so there is nothing to keep awake."
+            exit 0
+          fi
+          # Turso hands out libsql:// addresses; its HTTP API is the same host over https.
+          endpoint="https://${TURSO_DATABASE_URL#*://}/v2/pipeline"
+          body='{"requests":[{"type":"execute","stmt":{"sql":"SELECT name FROM sqlite_schema LIMIT 1"}},{"type":"close"}]}'
+          if ! response=$(curl --silent --show-error --fail-with-body --max-time 30 \
+              --header "Authorization: Bearer $TURSO_READ_TOKEN" \
+              --header "Content-Type: application/json" \
+              --data "$body" "$endpoint"); then
+            echo "::error::Turso did not answer: $response"
+            exit 1
+          fi
+          # A statement that fails still comes back 200, with the error inside.
+          if printf '%s' "$response" | grep -q '"type":"error"'; then
+            echo "::error::Turso answered with an error: $response"
+            exit 1
+          fi
+          echo "Turso answered."
