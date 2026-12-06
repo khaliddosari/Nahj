@@ -22,6 +22,10 @@ out. The site covers one cohort for now, students admitted in 1448, who read the
 1447 plan. Every page has been checked at 360px. Nothing is deployed and the scrapers that
 need live endpoints are not written, so this is not yet a thing to send a student.
 
+**In progress since 2026-12-06** (PLAN §9): three departments with a plan each replace cohorts,
+and Turso replaces Neon. Until that lands, what follows describes the cohort model the code
+still runs.
+
 ---
 
 ## What problem this solves
@@ -155,7 +159,8 @@ unchecked items there come first.
 3. **Vercel.** Import the repository with Root Directory `apps/web`; Vercel finds the pnpm
    workspace above it and runs `next build`. Set `DATABASE_URL` to the same pooled string and
    `SITE_URL` to the production address, for Production and Preview alike, since every build
-   reads the database, and put the function region next to Neon's.
+   reads the database. Functions run in Frankfurt (`fra1`), which `apps/web/vercel.json` sets:
+   Neon's project is there, and Turso's database will be.
 4. **Push.** Every push to `main` deploys.
 5. **Check** that `/robots.txt` and `/sitemap.xml` name the production address rather than
    localhost, and that `/prerequisites` lists the programmes.

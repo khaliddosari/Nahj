@@ -16,6 +16,7 @@
 - **§5** is caveats - things that will bite and have no clean fix.
 - **§6** is the sanity check. Read it before §3. It argues against parts of this plan.
 - **§7** is off-ramps and kill criteria.
+- **§9** is the rework begun on 2026-12-06, step by step, with where each step stands.
 
 ---
 
@@ -26,6 +27,7 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 ### Accounts and access
 
 - [x] **Neon** account, project created, `DATABASE_URL` copied. No card needed. 1 GB per project on the free plan, compute scales to zero after 5 min idle. Done 2026-10-29: project `nahj` in AWS Frankfurt on Postgres 18, linked with `neon init`, which wrote `DATABASE_URL` into `.env` and keeps its link in `.neon`. Not yet loaded.
+- [ ] **Turso** account, replacing Neon (§9). A group in `aws-eu-central-1`, Frankfurt, beside Vercel's functions, then the database and two tokens: read-only for Vercel and the keep-alive job, full access for imports, kept on your machine. Free plan: 5 GB, 500M rows read and 10M written a month, and a database idle for 10 days is archived until someone unarchives it.
 - [ ] **Vercel** Hobby account, linked to `khaliddosari/Nahj`. ⚠️ Vercel Hobby cannot connect to repos owned by a **GitHub organisation**. Keep the repo under your personal account.
 - [ ] **GitHub secrets** set on the repo: `DATABASE_URL`, `OPENROUTER_API_KEY`. Repo variable: `USER_AGENT`.
 - [ ] **OpenRouter** key. You have ~$20. §4.6 shows that this is not the binding constraint.
@@ -1092,6 +1094,44 @@ Decide these now, while you are not emotionally invested in sunk cost.
 4. Start asking students for elective write-ups. This is the long-lead item and it has nothing
    to do with code.
 5. Install `.claude/settings.json` and `CLAUDE.md`, then begin S0.
+
+---
+
+## 9. The rework, in progress
+
+Started 2026-12-06, from Khalid's rulings that day: no cohorts, three departments (CS, IS, IT)
+each with its own plan, prerequisites and electives, a new plan superseding the old one and the
+old one kept whole as history, Turso in place of Neon, and $0 a month on Vercel and Next.js.
+CLAUDE.md records the rulings; this is the order they are built in, and where each step stands.
+A step that waits on Khalid does not start until he says so.
+
+1. **Record the rulings.** *Done 2026-12-06*, in CLAUDE.md, the README and this section.
+2. **Turn link prefetching off everywhere.** *Done 2026-12-06*, so a registration week cannot
+   spend the free plan's million CDN requests (CLAUDE.md, "Link prefetching"). *Waits on Khalid*
+   for whether the top navigation gets it back, or the lists start it on touch.
+3. **Run in Frankfurt.** *Done 2026-12-06*, Khalid's choice over Mumbai: Turso's database goes in
+   `aws-eu-central-1`, and Vercel's functions run in `fra1`, set in `apps/web/vercel.json`.
+   Neon's project is in Frankfurt too, so the setting helps before the move as well as after it.
+4. **Draft the SQLite schema.** *In progress.* It goes in `packages/db/turso/`, with tests that
+   run it on libSQL, and Khalid decides it.
+5. **Show an import on the site at once.** *In progress.* An import tells the deployed site, which
+   rebuilds its held pages on their next visit instead of within the hour.
+6. **Keep the database from being archived.** *In progress.* Turso archives a free database after
+   10 days with no queries, and only a person can bring it back, so a GitHub Actions job reads one
+   row every few days.
+7. **Create the Turso database.** *Waits on Khalid*, whose account it is: a group in
+   `aws-eu-central-1`, the database, and two tokens. A read-only one serves Vercel and the
+   keep-alive, since the site never writes; a full one stays on his machine for imports.
+8. **Port `packages/db` to libSQL.** *Waits on 4 and 7.* `postgres` gives way to `@libsql/client`
+   and every query to the SQLite dialect, the migrator and `db:status` included, and `test:db`
+   runs against a local libSQL file, so CI no longer needs a Postgres service.
+9. **Replace cohorts with departments.** *Waits on 8.* The `--cohort` flags, the `[cohort]`
+   routes and `apps/web/src/lib/cohort.ts` go. A plan import names a department and supersedes
+   its current plan, and every page reads each department's current plan.
+10. **Load Turso and deploy.** *Waits on 9.* README "Deploying" is rewritten for Turso: the
+    imports from Khalid's machine, then Vercel.
+11. **Settle the 17 Postgres migrations.** *Waits on Khalid*: retired, archived, or kept beside
+    the SQLite series.
 
 ---
 

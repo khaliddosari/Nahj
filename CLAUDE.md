@@ -20,7 +20,8 @@ the old plan is kept whole as history, never edited. The database moves from Pos
 to Turso (libSQL, which is SQLite), and Khalid has the final say on its design and every schema
 in it.
 
-None of this is built yet. The code still runs the cohort model: catalogs keyed on
+This is in progress, step by step in `PLAN.md` §9, which says what each step waits on. Until
+the rework lands, the code still runs the cohort model: catalogs keyed on
 `(program, admission_year)`, the `--cohort` flags, the `[cohort]` routes, and
 `apps/web/src/lib/cohort.ts` showing students admitted in 1448 the 1447 catalogs. So do
 `PRD.md` 7.1, `PLAN.md` 4.5 and 4.16, and the README's "Prerequisites are versioned by cohort".
@@ -519,7 +520,7 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 | TypeScript everywhere, not Python + TS | One unpaid maintainer. See PLAN §4.1. |
 | No LangChain | Three LLM call sites. A framework is a maintenance tax here. PLAN §4.6. |
 | $0 a month, on Vercel and Next.js | Khalid, 2026-12-06. The site must take heavy traffic through caching and Vercel's scaling, and an import must show on the site as soon as it lands. Vercel and Next.js are fixed; anything else, the database included, is chosen to meet that for free. Not built yet: pages are still held for an hour. |
-| Turso for the database, on its free plan, replacing Neon | Khalid, 2026-12-06, after weighing Cloudflare D1, Supabase and staying on Neon. It is SQLite (libSQL), reached over HTTP from Vercel's functions and from the CLI. A free database is archived after 10 days with no activity, so something must query it every few days: the weekly scrape, or a keep-alive job. Until the port lands the code still runs on Postgres. PLAN §4.5 records the Neon reasoning this replaces. |
+| Turso for the database, on its free plan, replacing Neon | Khalid, 2026-12-06, after weighing Cloudflare D1, Supabase and staying on Neon. It is SQLite (libSQL), reached over HTTP from Vercel's functions and from the CLI, and it lives in Frankfurt (`aws-eu-central-1`), where Vercel's functions run too (`fra1`, set in `apps/web/vercel.json`; Khalid, 2026-12-06). A free database is archived after 10 days with no activity, so something must query it every few days: the weekly scrape, or a keep-alive job. Until the port lands the code still runs on Postgres. PLAN §4.5 records the Neon reasoning this replaces. |
 | GitHub Actions, not Vercel Cron | Vercel Hobby caps function duration at 60s; a full scrape exceeds it. PLAN §4.13. |
 | No realtime database | Nothing here is realtime. Plans change yearly, sections per semester. PLAN §4.5. |
 | Banner is captured by Khalid, never by Nahj | SAML + RSA two-step on every login, no unauthenticated endpoint. Khalid signs in and the listings arrive as dated files from a scraper he runs outside this repo, so no login state ever enters it. PLAN §4.2. |
