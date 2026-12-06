@@ -40,4 +40,24 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Link prefetching is off site-wide, pending Khalid's review (CLAUDE.md).
+    // Every link goes through the one component that turns it off, so a direct
+    // import of next/link cannot quietly turn it back on for part of the site.
+    files: ["apps/web/src/**/*.{ts,tsx}"],
+    ignores: ["apps/web/src/components/link.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "next/link",
+              message: "Import Link from @/components/link, which keeps prefetching off.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

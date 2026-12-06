@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { COHORT } from "@/lib/cohort";
 import { SITE_NAME, siteUrl } from "@/lib/site";

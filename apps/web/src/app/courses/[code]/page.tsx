@@ -6,7 +6,7 @@ import {
   sourceFreshness,
   unlockedBy,
 } from "@nahj/db";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 
 import { CohortNote } from "@/components/cohort";

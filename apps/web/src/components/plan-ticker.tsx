@@ -2,7 +2,7 @@
 
 import type { RuleGroup, Verdict } from "@nahj/core";
 import type { PrerequisiteGroupRow } from "@nahj/db";
-import Link from "next/link";
+import Link from "@/components/link";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { COURSE } from "@/lib/arabic-count";

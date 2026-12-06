@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 
 import { Empty, Panel, Pill } from "@/components/panel";
 import { FreshnessBanner, Provenance } from "@/components/provenance";

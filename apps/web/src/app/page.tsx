@@ -1,5 +1,5 @@
 import { instructorsOnSource } from "@nahj/db";
-import Link from "next/link";
+import Link from "@/components/link";
 
 import { CohortNote } from "@/components/cohort";
 import { Counted } from "@/components/counted";

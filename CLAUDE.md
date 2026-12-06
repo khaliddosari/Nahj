@@ -433,6 +433,15 @@ cached page: a rebuild that throws leaves the last good page in place, while one
 caches the fallback for the hour. The data cache stores JSON, so a Date read through it comes
 back a string and has to be turned back into one.
 
+**Link prefetching is off everywhere, and needs Khalid's review.** Next prefetches every link
+that scrolls into view, one CDN request each, and Vercel's free plan allows 1,000,000 of those a
+month, after which the site is locked for 30 days. By a rough estimate, with the course and
+instructor lists and the prerequisite graph prefetching, 5,000 students would spend that in a
+registration week. So every link goes through `apps/web/src/components/link.tsx`, which sets
+`prefetch={false}` and takes no `prefetch` of its own, and importing `next/link` anywhere else is
+a lint error (Khalid, 2026-12-06). A page is fetched when its link is tapped instead. Whether to
+bring prefetching back for the top navigation, or start it on touch for the lists, is his call.
+
 **Arabic needs care.** Normalise alef variants (ا أ إ آ), ya/alef-maqsura (ي ى), ta marbuta
 (ة ه), tatweel, tashkeel, and Arabic-Indic digits (٠-٩) - once, at the boundary, in one tested
 function. Course codes arrive as `عال 1110`, `عال١١١٠`, `حاسب 140` and `CS1110` and are the
