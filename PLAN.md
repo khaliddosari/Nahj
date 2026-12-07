@@ -1210,11 +1210,18 @@ A step that waits on Khalid does not start until he says so.
    تجسير programmes. Ruled later that day: a student's ticks carry over to their department's
    next plan. They are kept per department in the browser, and a tick on a course the new plan
    does not list is set aside, neither counted nor thrown away.
-10. **Load Turso and deploy.** *Next.* The imports from Khalid's machine, then Vercel, as README
-    "Deploying" now describes. Term 144810's two instructor-linking SQL files are Postgres SQL,
-    so they are redone for SQLite before they can run. The 144810 prerequisite capture is a file
-    again (2026-12-07), all 166 courses, rebuilt from the raw snapshots the old database holds:
-    a query in Neon's SQL editor, saved as the importer reads it.
+10. **Load Turso and deploy.** *Loaded 2026-12-07; Vercel is next*, as README "Deploying"
+    describes. Term 144810's two instructor-linking SQL files are Postgres SQL, so they are redone
+    for SQLite before they can run, and until then no section is linked to an instructor. The
+    144810 prerequisite capture is a file again (2026-12-07), all 166 courses, rebuilt from the
+    raw snapshots the old database holds: a query in Neon's SQL editor, saved as the importer
+    reads it.
+
+    On Khalid's word, the load records the plan report, the two Banner listings and the full
+    unirate run as captured on 2026-12-07, the day they were loaded. They were taken earlier: the
+    report was generated on 2026-07-02, and the old database dates the course listing
+    2026-10-11T22:24:02Z, the section listing 2026-10-11T22:44:17Z and the unirate run
+    2026-10-12T03:12:08Z. The prerequisite capture and the August one kept their own dates.
 11. **Archive the 17 Postgres migrations.** *Waits on 10.* Khalid's choice of 2026-12-07 over
     deleting them or keeping them beside the SQLite series. `docker-compose.yml`, the local
     Postgres nothing reads now, is his to retire at the same time.

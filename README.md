@@ -20,7 +20,8 @@ endpoints are not written, so this is not yet a thing to send a student.
 
 **Moved to Turso and to departments, 2026-12-07** (PLAN §9). CS, IS and IT each have their own
 plan, the site shows each department's current one, and the code speaks libSQL. The Turso
-database holds nothing yet, and loading it is the next step.
+database was loaded that day with the three 1447 plans, term 144810's courses, sections and
+prerequisites, and both unirate captures. Deploying is next.
 
 ---
 
