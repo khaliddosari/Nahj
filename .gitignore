@@ -28,6 +28,11 @@ unirate_data/
 .banner_session.json
 banner_endpoints.json
 
+# A local copy of the database, from a file: TURSO_DATABASE_URL, with the
+# files SQLite keeps beside it. It can hold everything Turso does.
+*.db
+*.db-*
+
 # Transcripts, if any ever touch disk during local debugging.
 transcripts/
 *.transcript.pdf

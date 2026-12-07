@@ -420,6 +420,10 @@ arrive a few per day at peak. There is no collaborative editing, no presence, no
 ✅ **A.** One Postgres. If a page feels stale, the fix is a shorter `revalidate` value, not a
 new database, and since 2026-12-06 an import tells the site itself (below).
 
+**Since 2026-12-07 the one database is Turso**, SQLite over HTTP, on Khalid's ruling of
+2026-12-06 (§9). The reasoning against a second, realtime database holds unchanged; the Neon
+paragraph at the end of this section is history.
+
 **Built 2026-10-29**, because the site is expected to draw heavy traffic. Every page but the two
 searches carries `revalidate = 3600`: the home page and the lists at `/programmes`,
 `/prerequisites` and `/plan` are prerendered at build, the course, instructor, plan, explorer
@@ -852,6 +856,11 @@ While the site covers 1448 alone (2026-10-29) there is nothing for C to choose b
 every page of plan data states the cohort it covers instead of asking. The dropdown arrives
 with the second cohort.
 
+**Superseded 2026-12-06** (§9): nothing is keyed on an admission year any more. A plan belongs
+to a department, its stated year labels the edition and is never a key, and `nahj plan import`
+takes `--year` and checks it against the page, for the reason C gave. A student picks a
+department, not a cohort.
+
 ---
 
 ### 4.17 - Bus factor is 1
@@ -1137,17 +1146,32 @@ A step that waits on Khalid does not start until he says so.
    stays on Khalid's machine for imports. Turso refuses a write from the read-only one,
    `PRAGMA foreign_keys` answers 1 (`packages/db/turso/README.md`), and the keep-alive's first
    run passed.
-8. **Port `packages/db` to libSQL.** *Next.* `postgres` gives way to `@libsql/client`
-   and every query to the SQLite dialect, the migrator and `db:status` included, and `test:db`
-   runs against a local libSQL file, so CI no longer needs a Postgres service.
-9. **Replace cohorts with departments.** *Waits on 8.* The `--cohort` flags, the `[cohort]`
-   routes and `apps/web/src/lib/cohort.ts` go. A plan import names a department, and every page
-   reads each department's current plan. What the import does with a report was ruled on
+8. **Port `packages/db` to libSQL.** *Done 2026-12-07.* `@libsql/client` replaces `postgres`
+   and Drizzle, and every query is SQLite, `db:status` included. The migrator runs
+   `packages/db/turso/migrations/`, whose first file is the approved schema, unchanged but for its
+   header comment. Every database suite runs on libSQL in memory inside `pnpm test`, so `test:db`
+   and CI's Postgres service are gone, and CI migrates an empty file on the runner to build
+   against. A relative `file:` address names a file at the repo root, so one address is one
+   database whichever package opens it. Nothing has been written to the Turso database.
+9. **Replace cohorts with departments.** *Done 2026-12-07*, together with 8, since the approved
+   schema has no cohort to port to. `--cohort` became `--year`, `--program` became
+   `--department`, the routes are `/programmes/CS`, `/prerequisites/CS` and `/plan/CS` (a
+   lower-case address redirects), `/courses` filters on `?department=`, and
+   `apps/web/src/lib/cohort.ts` is gone. Every page reads each department's current plan, names
+   its year, and tells a student on an older plan that theirs may differ. `nahj banner prereqs`
+   writes into every current plan holding the course. The importer does what was ruled on
    2026-12-07: a later stated year supersedes the current plan, the same year updates it in place,
-   and a same-year report that adds or drops courses stops and asks. Whether a student's ticks
-   carry over to a new plan is not decided, and is asked here.
-10. **Load Turso and deploy.** *Waits on 9.* README "Deploying" is rewritten for Turso: the
-    imports from Khalid's machine, then Vercel.
+   and a same-year report that adds or drops courses stops unless `--update` says to replace the
+   list, which deletes the dropped courses' rules with them. Which department a report's
+   programme belongs to is `packages/core/src/departments.ts`, and a plan import refuses until
+   Khalid gives the codes there: Banner's code for the college and for each department, and the
+   programme codes the report prints for the IS and IT plans. A student's ticks are kept per
+   plan, so a new plan starts with nothing ticked. Whether they should carry over is still
+   his to decide.
+10. **Load Turso and deploy.** *Next, and waits on the codes above.* The imports from Khalid's
+    machine, then Vercel, as README "Deploying" now describes. Term 144810's two
+    instructor-linking SQL files are Postgres SQL, so they are redone for SQLite before they can
+    run.
 11. **Archive the 17 Postgres migrations.** *Waits on 10.* Khalid's choice of 2026-12-07 over
     deleting them or keeping them beside the SQLite series.
 

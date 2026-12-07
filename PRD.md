@@ -45,7 +45,7 @@ it does not get built.
 | Q4 | "Who usually teaches this course?" | Instructor history per course per term | Yes |
 | Q5 | "Who are the best professors regardless of course?" | Instructor pages with per-source ratings, never blended | Yes |
 | Q6 | "What is *actually* taught in this course?" | Curated course profile + official course spec + Box materials index | Yes |
-| Q7 | "What are the prerequisites for my cohort?" | Cohort-versioned prerequisite graph | Yes - must never be wrong |
+| Q7 | "What are the prerequisites in my department?" | Each department's own prerequisite graph | Yes - must never be wrong |
 | Q8 | "Am I eligible right now?" | Eligibility evaluation against completed courses | Yes - must never be wrong |
 | Q9 | "Which electives are actually offered this semester?" | Section data per term | Yes, when Banner capture is fresh |
 | Q10 | "Was this course renamed / discontinued?" | Course code history and aliases | Yes |
@@ -65,10 +65,10 @@ during a registration window that is open for about a week. Has 10 minutes and l
 Is going to cross-check whatever Nahj says against a group chat anyway, so Nahj must be
 *more* trustworthy than the group chat or it is worse than useless.
 
-For now Nahj covers one cohort, **students admitted in 1448** (Khalid, 2026-10-29), who read
-the 1447 plan. A 1448 student is in their first year, so the deciding student described above,
-at level 6 to 8 and choosing departmental electives this term, was admitted earlier and is not
-served yet.
+Nahj shows each department's current plan, today the 1447 one, and nothing is keyed on an
+admission year (Khalid, 2026-12-06). Whether a student admitted earlier is held to an older plan
+is not known, so every page of plan data names the plan's year and tells a student on an older
+plan that theirs may differ, rather than claiming either way.
 
 **Secondary - the contributing student.** Has finished a course and is willing to spend three
 minutes saying what it was like. This person is the entire product. Without them there is no
@@ -109,8 +109,8 @@ These are testable rules, not slogans. Each one has an enforcement mechanism.
   - Every pool counts, the university ones included, and each elective gets a profile (Khalid,
     2026-12-07). This first read "16 for CS", which did not survive the 1447 plan: a CS student
     makes seven separate choices out of 54 courses, see PLAN §1.
-- Cohort-versioned prerequisite graph, browsable and explainable
-  - Shown for one cohort for now, students admitted in 1448, on the 1447 plan (§3).
+- Each department's prerequisite graph, browsable and explainable
+  - From its current plan, today the 1447 one (§3).
 - Client-side "what can I take" - student ticks completed courses, gets eligibility, no account
 - Instructor pages with per-source ratings and teaching history
 - Student-submitted course reviews with moderation
@@ -124,7 +124,7 @@ These are testable rules, not slogans. Each one has an enforcement mechanism.
 - Transcript PDF upload (replaced at launch by the course ticker - see §8, S6)
 - RAG chatbot
 - Non-CCIS colleges
-- Cohorts other than 1448, 1447 included, until each one's plan is confirmed and imported
+- A department's superseded plans, which are kept whole as history and not shown
 - Non-elective (required) course planning
 - Anything that writes to the university's systems
 - Native mobile apps
@@ -153,9 +153,11 @@ than a wasteful one, plus an explicit list of what survives.
 
 ### What v1 got right and v2 keeps (as design, re-implemented)
 
-1. **Cohort-versioned catalogs.** Prerequisites attach to `(program, admission_year)`, not to
-   courses. A 1444 student and a 1447 student take the same course under different rules. Any
-   schema that attaches prerequisites to a course is wrong for this domain.
+1. **Prerequisites attach to a plan, not to a course.** v1 keyed them on
+   `(program, admission_year)`. Since 2026-12-06 a plan belongs to a department, CS, IS and IT
+   each have their own, and a new plan supersedes the old one, which is kept whole. The same
+   course can carry different rules in two plans, so any schema that attaches prerequisites to a
+   course is still wrong for this domain.
 2. **Prerequisites as boolean expressions.** AND-groups of OR-options, with credit-hour and
    level thresholds as their own clause shape. `(CS140 or CS141) and MATH201 and 90 hours` is
    three groups.
@@ -177,7 +179,7 @@ than a wasteful one, plus an explicit list of what survives.
 
 | # | Problem in v1 | Consequence | v2 answer |
 |---|---|---|---|
-| R1 | **Two runtimes with no contract.** A Python pipeline and a hypothetical Next.js app sharing a Postgres by convention. | Schema drift, duplicated query logic, two dependency trees, two CIs, two deploy targets - for one unpaid maintainer. | Single TypeScript monorepo. Types flow from the Drizzle schema into React components at compile time. |
+| R1 | **Two runtimes with no contract.** A Python pipeline and a hypothetical Next.js app sharing a Postgres by convention. | Schema drift, duplicated query logic, two dependency trees, two CIs, two deploy targets - for one unpaid maintainer. | Single TypeScript monorepo. The typed queries in `packages/db` carry their row types into React components at compile time. |
 | R2 | **100% pipeline, 0% product.** The thing students use does not exist. | Ten thousand lines that produce nothing a student can open. | Product-first staging. A browsable site exists at S2, before any recommendation logic. |
 | R3 | **The valuable data is empty.** `course_profile` is the moat and it is an empty table. Everything that *was* scraped (professor ratings) is already available on qeeem and unirate. | Nahj offers nothing that a student cannot already get. | S3 is a data-acquisition stage with a named human process, not a code stage. |
 | R4 | **The recommendation is unevaluable.** One LLM call, no golden set, no regression test. | No way to know if it is helpful or actively harmful. | Deterministic scorer produces the *ranking*; LLM writes only the *prose*. The ranking is unit-tested against a golden set. |
@@ -195,12 +197,12 @@ than a wasteful one, plus an explicit list of what survives.
    unirate.xyz          │          │                          │
    qeeem.com            ├─► raw ──►│  · prereq parser         │
    Box index            │  snapshot│  · eligibility evaluator │
-   Course spec PDFs   ──┘  (jsonb, │  · Arabic name folding   │
+   Course spec PDFs   ──┘  (JSON,  │  · Arabic name folding   │
                            hashed) │  · elective scorer       │
    Banner ─► manual pull ──┘       │  · Hijri/Gregorian terms │
                                    └───────────┬──────────────┘
                                                │
-        packages/db  ◄── Drizzle schema ───────┤
+        packages/db  ◄── SQL schema ───────────┤
              │           (one source of truth) │
              │                                 │
              ├──────────────► apps/web (Next.js, RTL, Arabic-first)
@@ -220,14 +222,14 @@ than a wasteful one, plus an explicit list of what survives.
 | Language | TypeScript, Node 22 | One language for a solo maintainer beats the best-tool-per-job when the maintainer is unpaid. See PLAN §4.1 for the Python and hybrid options. |
 | Web | Next.js 15 App Router, React 19 | You already know it. RSC means most pages are a SQL query rendered on the server, no client state. |
 | Styling | Tailwind v4 | `dir="rtl"` plus logical properties handles Arabic correctly with no bidi hacks. |
-| ORM | Drizzle | SQL-first: migrations are readable `.sql` you review, not generated magic. Types are inferred from the schema. |
-| DB | Postgres on Neon (free) | Scales compute to zero after 5 min idle rather than *pausing the project* the way Supabase's free tier does after a week. A weekly cron sits exactly on that boundary. 512 MB. |
+| Database client | `@libsql/client`, with queries written in SQL | Migrations are readable `.sql` you review, not generated magic. Drizzle was the ORM on Postgres and went with it on 2026-12-07. |
+| DB | Turso (libSQL, which is SQLite) on its free plan, in Frankfurt | Khalid, 2026-12-06, over Cloudflare D1, Supabase and staying on Neon (PLAN §9). It archives a database after 10 days without a query, so a scheduled job reads one row every three days. |
 | Scheduler | GitHub Actions cron | Free, unlimited frequency, has secrets, opens an issue on failure. Vercel Hobby caps function duration at 60s, which a full scrape will exceed. |
 | Scraping | `undici` + `cheerio`; no browser automation | Banner sections are exported by hand; qeeem's JSON endpoint is found once with browser devtools, then fetched directly. |
 | Auth | Auth.js v5, email magic link | Stage S5. No passwords to leak, and the university email domain is a natural student gate. |
-| Tests | Vitest, plus Postgres service container in CI | |
+| Tests | Vitest; the database suites run on libSQL in memory | |
 | Monorepo | pnpm workspaces | Turborepo/Nx is overhead at four packages. |
-| Deploy | Vercel Hobby (web) + Neon (db) + GH Actions (pipeline) | Hobby forbids connecting to *organisation*-owned Git repos. `khaliddosari/Nahj` is a personal repo, so this is fine - but do not move it into an org. |
+| Deploy | Vercel Hobby (web) + Turso (db) + GH Actions (pipeline) | Hobby forbids connecting to *organisation*-owned Git repos. `khaliddosari/Nahj` is a personal repo, so this is fine - but do not move it into an org. |
 
 **Cost at launch: $0/month** plus whatever OpenRouter credit is consumed by explanation text,
 which is capped in code and can be set to zero without breaking the product.
@@ -236,20 +238,27 @@ which is capped in code and can be set to zero without breaking the product.
 
 ## 7. Data model - the load-bearing parts
 
-Full DDL lives in `packages/db/schema.ts`. These four decisions are the ones that are
+Full DDL lives in `packages/db/turso/migrations/`. These four decisions are the ones that are
 expensive to change later, so they are specified here.
 
-### 7.1 Catalog is `(program, admission_year)`
+### 7.1 A plan belongs to a department
 
 ```
-program ──< catalog ──< catalog_requirement >── course
+department ──< plan ──< plan_course >── course
                 │
+                ├──< elective_pool ──< elective_pool_course >── course
                 └──< prerequisite_group ──< prerequisite_option >── course
 ```
 
-A `catalog_requirement` row carries `kind` (`university_required`, `college_required`,
+Until 2026-12-06 this was a catalog keyed on `(program, admission_year)`. Khalid ruled then that
+CS, IS and IT each have their own plan and that nothing is keyed on an admission year (PLAN §9).
+A department has one current plan; a new one supersedes it, and the old one is kept whole as
+history, which the database refuses to edit. A plan's stated year labels the edition and is
+never a key.
+
+A `plan_course` row carries `kind` (`university_required`, `college_required`,
 `program_required`, `program_elective`, `free_elective`) and `level`. Electives are the courses
-of a catalog's elective pools (`elective_pool`), whatever kind a pool is, so the list is derived
+of a plan's elective pools (`elective_pool`), whatever kind a pool is, so the list is derived
 rather than hardcoded.
 
 ### 7.2 Prerequisites are boolean expressions with provenance
@@ -272,12 +281,13 @@ in the row, not in a log.
 ### 7.3 Ratings are per-source and never merged
 
 ```
-instructor_rating (instructor_id, source, score, raw_score, raw_scale, review_count, url, observed_at)
+instructor_rating (instructor_id, source, external_id, score_percent, raw_score, raw_scale, review_count, url, observed_at)
 ```
 
-Append-only, one row per observation. The "current" view is
-`DISTINCT ON (instructor_id, source, external_id)`: a source can hold more than one profile
-for one person, and keying on the source alone hid one of them arbitrarily. Migration 014.
+Append-only, one row per observation. The "current" view keeps the newest row per
+`(instructor_id, source, external_id)`: a source can hold more than one profile for one person,
+and keying on the source alone hid one of them arbitrarily. Postgres migration 014 made it so,
+and the SQLite schema keeps it.
 There is deliberately no `overall_score` column. P3.
 
 ### 7.4 `course_profile` is the moat
@@ -309,7 +319,7 @@ is instead bought directly with a companion table:
 
 ```
 course_profile_revision (id, course_profile_id, changed_by, changed_at,
-                          diff jsonb, reason)
+                          diff JSON, reason)
 ```
 
 Every write to `course_profile` inserts a revision row first. Nothing is overwritten silently,
@@ -377,6 +387,10 @@ point for the schema *design*. Translate them into `packages/db/schema.ts` delib
 not copy them - this is the moment to fix `course_profile.review_state` and the model-registry
 issue (R7) that v1 lacked.
 
+**Since 2026-12-07** the database is Turso and the schema is numbered SQL migrations under
+`packages/db/turso/migrations/`, without Drizzle. The rows above record S0 as it was done, on
+Postgres.
+
 ---
 
 ### S1 - Ingest and normalise the factual layer
@@ -389,10 +403,10 @@ issue (R7) that v1 lacked.
 | `Source` base class: throttle, retry, content-hash dedupe, run bookkeeping | A source that returns identical content twice writes one snapshot. Dedupe and run bookkeeping are in `packages/db/src/raw-layer.ts` and proven by the plan import: a second run of the same capture writes 0 of 6 snapshots. |
 | SharePoint plan scraper (4 department pages + bachelor programme page) | Snapshots exist for CS, IS, IT, IST |
 | Banner plan report parser (`nahj plan read`) | Every block in a capture reconciles against the totals it states. The 1447 export holds six programmes, bachelor and تجسير for CS, IS and IT, and no IST. |
-| Catalog normaliser (`normalisePlan`, pure) | Blocks become `course`, `catalog_requirement` and `elective_pool` rows keyed on the programme and admission year the page states. Each programme's 46-course total reconciles independently of the per-block check. |
+| Plan normaliser (`normalisePlan`, pure) | Blocks become a plan's `course`, `plan_course` and `elective_pool` rows, for the programme the page states and labelled with the year it states, which is never a key. Each programme's 46-course total reconciles independently of the per-block check. |
 | Schedule-sheet parser and importer (`nahj schedule read` / `import`) | The 1447 CS prerequisite source until Banner's table replaced it on 2026-10-13. 53 courses, 69 requirements, all resolving to courses the sheet lists, none needing review. Covers بكا-عال حاسب only. A later import leaves a course whose rules came from Banner alone. |
 | Prerequisite normalisers (`normaliseSyllabus`, `normaliseSchedule`, pure) | Courses become `prerequisite_group` and `prerequisite_option` rows. A course whose prerequisites were never recorded gets a group that nothing can satisfy, flagged for review, rather than no rows at all. |
-| Plan normaliser → `course`, `catalog`, `catalog_requirement`, prerequisite graph | Done for everything the plan carries: `pnpm nahj plan import <file> --cohort 1447` writes 6 programmes, 165 courses, 216 requirements and 31 pools over 266 options, idempotently. The plan carries no prerequisites, so the graph comes from Banner's prerequisite table instead, by `nahj banner prereqs`. |
+| Plan import → `course`, `plan`, `plan_course`, elective pools | Done for everything the plan carries. On Postgres, `--cohort 1447` wrote 6 programmes, 165 courses, 216 requirements and 31 pools over 266 options, idempotently. Since 2026-12-07 `pnpm nahj plan import <file> --year 1447` writes each department's own programme as that department's plan, skips the تجسير ones, and refuses until `packages/core/src/departments.ts` holds the department's Banner codes. The plan carries no prerequisites, so the graph comes from Banner's prerequisite table instead, by `nahj banner prereqs`. |
 | Prerequisite parser with the Arabic shapes | ≥ 40 unit tests, and **every** unparseable string lands in `needs_review`, none dropped |
 | Arabic subject-code alias map (`عال` → `CS`, `نال` → `IS`, `تال` → `IT`, …) | Round-trips in tests, and every prefix is one seen in a real plan |
 | unirate importer + normaliser (`nahj unirate import`) | Done. The first hand capture gave 714 instructors over 59 departments, 589 rated, 125 stored as no score rather than as zero, 9 non-people excluded; all 9 extra pages of 8 shared names were merged onto their person, 4 by the department rule and 5 on Khalid's ruling. The newer scraper's full run, 2026-10-12, reads through an adapter for its bare-array format: 3,911 profiles, 12 of them not people, 3,738 instructors after merging 161 duplicate pages, 97 in a matching department and 64 that share a name with someone in another department, on Khalid's ruling of 2026-10-13 that a name in two departments is one person filed under the department with the most reviews; 3,231 rated and 507 stored as no score, and nothing left for review. Zero-width characters the scraper copied into departments are removed first, because they would stop two pages of one person merging. No row asserts a college. |
@@ -400,8 +414,8 @@ issue (R7) that v1 lacked.
 | Instructor identity matching with the first/last-token guard | Test: `محمد العتيبي` does **not** match `محمد الشمري` |
 | Box shared-link index (metadata only, no file download) | Course → materials links |
 | Course-specification PDF index from the programme page | Course → official spec PDF |
-| Banner prerequisite parser (`parseBannerPrerequisites`, pure) | Reads the rules registration itself checks off a course's Banner page, both sections, into ANDed requirements of ORed options, exactly, and removes only what that rewrite repeats. Names the eight subjects seen, reads a minimum of 60 as D, and applies Khalid's per-course rulings to the two rules that mix و and أو without brackets. Run over the 166 courses the 1447 plan names, it reads all of them: 121 with rules, 45 stating none, none unreadable. `nahj banner prereqs` writes them into every catalog holding the course, on Khalid's ruling of 2026-10-13 that they replace the schedule sheet: 356 requirements across the six 1447 catalogs, 24 flagged because no course of that plan meets them as written. The captures are made by hand, PLAN 4.9. |
-| ABET syllabus parser and importer (`nahj syllabus read` / `import`) | 80 courses across the 1445 and transit plans, with every line of a multi-line prerequisite kept. Anything unreadable is queued, never dropped. The importer is built and refuses without a catalog. None exists for 1445 or transit, because the 1444 and 1445 plan PDFs on disk are excerpts, pages 3 and 1-2 of six-page reports. Either would also wait for the site to cover its cohort, which today is 1448 alone. |
+| Banner prerequisite parser (`parseBannerPrerequisites`, pure) | Reads the rules registration itself checks off a course's Banner page, both sections, into ANDed requirements of ORed options, exactly, and removes only what that rewrite repeats. Names the eight subjects seen, reads a minimum of 60 as D, and applies Khalid's per-course rulings to the two rules that mix و and أو without brackets. Run over the 166 courses the 1447 plan names, it reads all of them: 121 with rules, 45 stating none, none unreadable. `nahj banner prereqs` writes them into every current plan holding the course, on Khalid's ruling of 2026-10-13 that they replace the schedule sheet. Across the six 1447 catalogs on Postgres that was 356 requirements, 24 flagged because no course of that plan meets them as written. The captures are made by hand, PLAN 4.9. |
+| ABET syllabus parser and importer (`nahj syllabus read` / `import`) | 80 courses across the 1445 and transit plans, with every line of a multi-line prerequisite kept. Anything unreadable is queued, never dropped. The importer is built and writes only into a department's current plan of the year it is given, so it has nowhere to write: the transit programmes are dropped (2026-12-06), and a 1445 plan would be history, which is never edited. |
 | `pnpm db:status` - freshness, counts, storage, spend | Prints a readable table |
 | Weekly GH Actions workflow; opens an issue on failure | Manual `workflow_dispatch` run goes green |
 
@@ -421,17 +435,17 @@ graph, and N instructors matched across two rating sites.
 | Deliverable | Done when |
 |---|---|
 | Arabic-first RTL layout, mobile-first, Tailwind v4 | Renders correctly at 360px. Navy glass theme, logical properties throughout, numbers kept LTR and tabular. Checked: no page scrolls sideways at 360px, measured in headless Chromium, and below `sm` the header puts its links on a row of their own. |
-| `/` - what this is and the "unofficial" disclaimer | Done. Says what Nahj is, that it is unofficial and volunteer, that it covers the 1448 cohort alone for now, and what it does and does not promise. It deliberately does not say who made it: nothing Nahj publishes identifies its maker. |
-| `/courses` - all electives per programme, filterable | Done. Filters by plan and by whether the course is an elective, which is the default because that is what a student is choosing. Lists only courses a 1447 catalog places, though the course table holds every college's. |
-| `/courses/[code]` - the course page | Shows where the course sits in every plan that lists it with the pool's choose-count, its prerequisites per programme with a link to its row in that programme's explorer, what taking it unlocks, who teaches it in each term whose section listing is captured, and a provenance footer for each source. Teaching is grouped by campus, which is where Banner tells the male and female sections apart; a section's first-listed name links to its instructor page where it was ruled to be that person, every other name is shown as printed, and a term whose listing names none of the course's sections says so. Description and reviews stay honest empty states until their sources exist. |
+| `/` - what this is and the "unofficial" disclaimer | Done. Says what Nahj is, that it is unofficial and volunteer, that it shows each department's current plan, and what it does and does not promise. It deliberately does not say who made it: nothing Nahj publishes identifies its maker. |
+| `/courses` - all electives per department, filterable | Done. Filters by department and by whether the course is an elective, which is the default because that is what a student is choosing. Lists only courses a current plan places, though the course table holds every college's. |
+| `/courses/[code]` - the course page | Shows where the course sits in every plan that lists it with the pool's choose-count, its prerequisites per department's plan with a link to its row in that plan's explorer, what taking it unlocks, who teaches it in each term whose section listing is captured, and a provenance footer for each source. Teaching is grouped by campus, which is where Banner tells the male and female sections apart; a section's first-listed name links to its instructor page where it was ruled to be that person, every other name is shown as printed, and a term whose listing names none of the course's sections says so. Description and reviews stay honest empty states until their sources exist. |
 | `/instructors/[id]` - per-source ratings side by side, courses taught | Done. Courses taught come from each captured term's sections whose first-listed name was ruled to be the person, with section counts and campuses; a section where they are a later name is not counted, the page says so, and a term with nothing linked is not read as teaching nothing. A person known only from Banner's sections credits no rating site. Never shows a blended number, says so on the page, and renders an unrated instructor as unrated rather than as zero. |
-| `/prerequisites` - programme list + prerequisite graph explorer | Done, as far as the data allows. The list shows the six 1447 catalogs, the plan the 1448 cohort reads, each with its rule count, and says the site covers 1448 alone. The explorer gives each course its rules, the longest chain of courses that must come before it, what names it, and how many courses cannot be taken without it, with every code linking to that course's own row. A chain that runs into a course with no recorded rules says "at least". All six catalogs hold Banner's rules. A cohort selector, and the 1444-versus-1447 contrast it would show, wait for a second cohort. |
-| `/plan` - what can I take next term, pulled forward from S4 | Done for eligibility, because a 1448 student registering for 144820 needs it before any scorer: the S4 ticker and `/plan` rows say what it does. Linked from the header, the home page, each plan page and each explorer, and listed in the sitemap for the six 1447 catalogs alone. |
-| `/programmes` and `/programmes/[code]/[cohort]` | Done. Six catalogs, the 1447 ones the 1448 cohort reads, with a plan page for any other year a 404. Their pools with choose-counts, their required courses by level, a provenance footer and a freshness banner. The prerequisite panel says outright that nothing is recorded rather than showing an empty list, and links to the explorer when something is. |
+| `/prerequisites` - department list + prerequisite graph explorer | Done, as far as the data allows. The list shows each department's current plan with its rule count. The explorer gives each course its rules, the longest chain of courses that must come before it, what names it, and how many courses cannot be taken without it, with every code linking to that course's own row. A chain that runs into a course with no recorded rules says "at least". Every current plan takes Banner's rules from `nahj banner prereqs`. |
+| `/plan` - what can I take next term, pulled forward from S4 | Done for eligibility, because a student registering for 144820 needs it before any scorer: the S4 ticker and `/plan` rows say what it does. Linked from the header, the home page, each plan page and each explorer, and listed in the sitemap for each current plan. |
+| `/programmes` and `/programmes/[department]` | Done. Each department's current plan, at `/programmes/CS` and the like, where a lower-case address redirects and an unknown department is a 404. Their pools with choose-counts, their required courses by level, a provenance footer and a freshness banner. The prerequisite panel says outright that nothing is recorded rather than showing an empty list, and links to the explorer when something is. |
 | Freshness banner when any source is > 30 days stale | |
 | `/policy` - what Nahj is, and the removal policy | Done. Written before it is needed, per PLAN 4.19. The contact method is the one thing left blank. |
-| `robots.txt`, `sitemap.xml`, OG tags in Arabic | Done. The sitemap is built from the database, so a plan imported next semester appears without anyone remembering, and lists only what the pages show: the 1448 cohort's plan and its 165 courses. Instructor pages carry `noindex` and are absent from the sitemap, while crawling stays open so the directive is actually read. |
-| Deployed on Vercel with the Neon connection | Public URL loads in under 2s on 3G |
+| `robots.txt`, `sitemap.xml`, OG tags in Arabic | Done. The sitemap is built from the database, so a plan imported next semester appears without anyone remembering, and lists only what the pages show: each department's current plan and the courses those plans place. Instructor pages carry `noindex` and are absent from the sitemap, while crawling stays open so the directive is actually read. |
+| Deployed on Vercel with the Turso connection | Public URL loads in under 2s on 3G |
 
 **Demo** Send the URL to five students in a group chat and watch what they click.
 
@@ -470,8 +484,8 @@ for CS it is Khalid's to set again (§11).
 | Deliverable | Done when |
 |---|---|
 | `evaluate()` in `packages/core` - pure, no DB | ≥ 30 tests including every `uncertain` path |
-| Client-side course ticker: student marks each course passed or taking now | Done, at `/plan/[code]/1447`. Works logged out, no server write, no PII, ticks in localStorage per catalog and never in a URL, which would carry a student's record wherever the link went. "Taking now" counts as a pass for next term only, and a verdict resting on it says "if you pass". Grades are not asked: a tick is the weakest pass, a D, and every minimum Banner prints for the 1447 plans is 60, which is a D. They come back with the scorer, which reads them. Hours are summed from the ticks, and a level is asked only on a plan with a level rule, which none has yet (Khalid, 2026-10-29). |
-| `/plan` - eligible / not-eligible / uncertain, with the *reason* for each | Done, as far as the data allows. Every course of the plan, each rule line marked met, met if you pass, unmet or unreadable, every verdict `verdict()` over `evaluate()`, and the unofficial line PLAN 4.18 asks for on the results. A flagged rule names its note. A course with no recorded rules reads uncertain, which today is 41 of the 86 CS courses, CS1111 among them, because Banner's "none" is stored as nothing. |
+| Client-side course ticker: student marks each course passed or taking now | Done, at `/plan/CS` and the like. Works logged out, no server write, no PII, ticks in localStorage per plan and never in a URL, which would carry a student's record wherever the link went. "Taking now" counts as a pass for next term only, and a verdict resting on it says "if you pass". Grades are not asked: a tick is the weakest pass, a D, and every minimum Banner prints for the 1447 plans is 60, which is a D. They come back with the scorer, which reads them. Hours are summed from the ticks, and a level is asked only on a plan with a level rule, which none has yet (Khalid, 2026-10-29). |
+| `/plan` - eligible / not-eligible / uncertain, with the *reason* for each | Done, as far as the data allows. Every course of the plan, each rule line marked met, met if you pass, unmet or unreadable, every verdict `verdict()` over `evaluate()`, and the unofficial line PLAN 4.18 asks for on the results. A flagged rule names its note. A course with no recorded rules reads uncertain. One Banner covered and found to need nothing reads available, which is 41 of the 86 CS courses, CS1111 among them (2026-10-29). |
 | Deterministic elective scorer with **explainable weights** | Every score decomposes into named contributions the UI can render |
 | Golden test set: 10 realistic student profiles with expected rankings | Ranking changes fail CI |
 | Pair-load warning ("these two together is ~18 hrs/week") | |
@@ -514,7 +528,7 @@ become machine learning.
 | Banner course and section import (`nahj banner courses` / `sections`, once per term) | Built, PLAN §4.2. Term 144810 is in: 11,822 courses over 152 subjects and 30 colleges, 15,674 sections with 29,545 meetings, staff ids and emails never stored, instructor names kept as printed and not linked to people. "Offered this term" is answerable for the plan: 118 of the 165 courses a plan names have a section. A term the capture does not cover degrades to "offered in the last 3 terms." |
 | Transcript upload as an alternative to the ticker | **Requires a vision-capable model.** `deepseek-v4-flash` is text-only. See PLAN §4.3. Text-layer PDFs can use the cheap text path; scans need vision. |
 | LLM explanation layer on the scorer output | The model receives only the already-ranked eligible set and writes prose. Cached on a context hash. Budget-capped. Fails to a static template. |
-| Admission-announcement ingestion for per-cohort prerequisite changes | The messiest source. LLM parse with `derived_from` + `confidence` + mandatory human review. |
+| Admission-announcement ingestion for prerequisite changes | The messiest source. LLM parse with `derived_from` + `confidence` + mandatory human review. |
 | Free-form Q&A (Q13) | The only true chat surface. RAG over course profiles and reviews. Not before everything above works. |
 
 ---
@@ -522,7 +536,7 @@ become machine learning.
 ### S7 - Expansion
 
 Only after CCIS students are actually using it. Another college, or another university.
-The catalog model already supports multiple programmes; the scrapers do not. Assume every
+The plan model already holds any department of any college; the scrapers do not. Assume every
 new institution is a fresh scraper and a fresh set of Arabic code aliases.
 
 ---
@@ -554,7 +568,7 @@ reports damage rather than preventing it.
 |---|---|---|
 | `guard-env.sh` | `PreToolUse` on `Read\|Edit\|Write\|Bash` | Reading or writing the environment file or a transcript artifact. No Banner cookie jar exists to leak now that capture is manual, but neither may ever enter a commit. **P4.** |
 | `guard-migrations.sh` | `PreToolUse` on `Edit\|Write` | Editing a committed migration. Its checksum is recorded in `schema_migration`, so the failure surfaces days later on another machine. |
-| `guard-bash.sh` | `PreToolUse` on `Bash` | `rm -rf`, **every** `git push` rather than only the dangerous ones, and `db:reset` / `DROP SCHEMA` against a non-localhost `DATABASE_URL`. |
+| `guard-bash.sh` | `PreToolUse` on `Bash` | `rm -rf`, **every** `git push` rather than only the dangerous ones, and `db:reset`, `DROP TABLE` or `DELETE FROM` while `TURSO_DATABASE_URL` names Turso rather than a `file:` copy. |
 | `guard-em-dash.sh` | `PreToolUse` on `Edit\|Write` | Em dashes anywhere, except the `NO_PREREQ` line in `packages/core/src/prereq.ts` where the dash is data rather than punctuation. |
 | `guard-attribution.sh` | `PreToolUse` on `Bash\|Edit\|Write` | AI attribution, on both routes it takes: trailers and footers on git-writing commands, and attribution typed into file content. |
 | `guard-doc-drift.sh` | `PreToolUse` on `Bash` | A `git commit` that would leave `CLAUDE.md` or `README.md` describing a repo that no longer exists. Mechanical checks for drift with an identifier behind it, and a standing review gate for the kind that has none. |
@@ -580,7 +594,7 @@ Non-commercial, so no revenue metric. What matters:
 | Contribution | ≥ 30 approved student reviews | SQL |
 | Use during a registration window | ≥ 100 distinct `/plan` completions | Vercel Analytics (privacy-preserving, no cookies) |
 | Maintainer burden | < 2 hours per semester of manual work | Honest self-report |
-| Cost | $0 infrastructure, < $2/month LLM | Neon + Vercel dashboards, `pnpm db:status` |
+| Cost | $0 infrastructure, < $2/month LLM | Turso + Vercel dashboards, `pnpm db:status` |
 
 The first row is the only one that is non-negotiable.
 
@@ -616,8 +630,8 @@ To do, left open when term 144810's sections were linked to instructors on 2026-
 
 To do, left open when Banner's prerequisite table became the source on 2026-10-13:
 
-10. **The requirements no course of the plan meets as written**, 7 per CS catalog and 5 per IS
-    one, listed by `pnpm nahj review prereqs` (PLAN §4.9). Each names an old number, such as
+10. **The requirements no course of the plan meets as written**, 7 in the CS plan and 5 in the
+    IS one on the 144810 capture, listed by `pnpm nahj review prereqs` (PLAN §4.9). Each names an old number, such as
     CS1372 where the plan has CS1472 under the same title. Whether registration accepts the new
     course for it is for the department to say; until then those courses read as uncertain.
 11. **IS1497's ruling may pair IS401 with the wrong course.** The ruling reads IS1290 as always

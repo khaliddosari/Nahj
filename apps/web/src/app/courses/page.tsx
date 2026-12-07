@@ -1,31 +1,31 @@
 import Link from "@/components/link";
 
-import { CohortNote } from "@/components/cohort";
 import { Empty, Panel, Pill } from "@/components/panel";
+import { PlanNote } from "@/components/plan-note";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
-import { cachedCourses, cachedProgrammes, cachedSourceFreshness } from "@/lib/cached";
-import { COHORT, covered, PLAN_YEAR } from "@/lib/cohort";
+import { cachedCourses, cachedPlans, cachedSourceFreshness } from "@/lib/cached";
+import { planName } from "@/lib/plan-path";
 
 export const metadata = {
   title: "المقررات",
-  description: `المقررات المدرجة في خطط دفعة ${COHORT}، وأيها اختياري`,
+  description: "المقررات المدرجة في الخطة الحالية لكل قسم، وأيها اختياري",
 };
 
 export default async function CoursesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; catalog?: string; electives?: string }>;
+  searchParams: Promise<{ q?: string; department?: string; electives?: string }>;
 }) {
-  const { q = "", catalog = "", electives = "" } = await searchParams;
-  const catalogId = Number(catalog) || 0;
+  const { q = "", department = "", electives = "" } = await searchParams;
   // Electives are what a student is here to choose, so that is the default.
   const onlyElective = electives !== "0";
 
-  const [courses, programmes, sources] = await Promise.all([
-    cachedCourses({ query: q, catalogId, admissionYear: PLAN_YEAR, onlyElective, limit: 200 }),
-    cachedProgrammes().then(covered),
-    cachedSourceFreshness(),
-  ]);
+  const [plans, sources] = await Promise.all([cachedPlans(), cachedSourceFreshness()]);
+  const chosen = plans.find((plan) => plan.department === department.toUpperCase()) ?? null;
+  // A department the site does not show matches no plan, so it narrows to
+  // nothing rather than quietly widening to every plan.
+  const planId = department === "" ? undefined : (chosen?.planId ?? 0);
+  const courses = await cachedCourses({ query: q, planId, onlyElective, limit: 200 });
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:py-12">
@@ -34,9 +34,10 @@ export default async function CoursesPage({
       <header className="mb-6">
         <h1 className="font-brand text-3xl font-black">المقررات</h1>
         <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-          المقرر الواحد قد يكون إجبارياً في خطة واختيارياً في أخرى، فاختر خطتك لترى وضعه فيها.
+          المقرر الواحد قد يكون إجبارياً في خطة قسم واختيارياً في خطة قسم آخر، فاختر قسمك لترى وضعه
+          في خطته.
         </p>
-        <CohortNote />
+        <PlanNote />
       </header>
 
       <form className="mb-5 flex flex-wrap items-end gap-3" action="/courses">
@@ -50,16 +51,16 @@ export default async function CoursesPage({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-muted-foreground">الخطة</span>
+          <span className="text-xs text-muted-foreground">القسم</span>
           <select
-            name="catalog"
-            defaultValue={catalog}
+            name="department"
+            defaultValue={chosen?.department ?? department}
             className="rounded-lg border border-input bg-card px-3 py-2 text-sm"
           >
-            <option value="">كل الخطط</option>
-            {programmes.map((programme) => (
-              <option key={programme.catalogId} value={programme.catalogId}>
-                {programme.programNameAr} ({programme.programCode})
+            <option value="">كل الأقسام</option>
+            {plans.map((plan) => (
+              <option key={plan.planId} value={plan.department}>
+                {planName(plan)} ({plan.department})
               </option>
             ))}
           </select>
@@ -113,7 +114,7 @@ export default async function CoursesPage({
                     dir="ltr"
                     className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground"
                   >
-                    {course.credits === null ? "؟" : Number(course.credits)}
+                    {course.credits ?? "؟"}
                   </span>
                 </Link>
               </li>
@@ -124,7 +125,7 @@ export default async function CoursesPage({
 
       <Provenance
         source="banner_catalog"
-        capturedAt={programmes.find((programme) => programme.capturedAt)?.capturedAt ?? null}
+        capturedAt={plans[0]?.capturedAt ?? null}
         note="قائمة المقررات مأخوذة من تقرير الخطط الدراسية الرسمي."
       />
     </main>

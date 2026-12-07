@@ -2,7 +2,7 @@
  * Reads for the instructor pages.
  *
  * P3 lives in the shape of these types. `ratings` is a list, one entry per
- * source, each carrying its own figure, its own scale, its own review count
+ * profile, each carrying its own figure, its own scale, its own review count
  * and its own link. There is no field here that could hold a combined number,
  * because the moment one exists something will populate it: unirate's 90.8%
  * over 87 reviews and qeeem's figure over 22 are different measurements of
@@ -13,17 +13,17 @@
  * lists the instructor and nobody has rated them, which the page has to say
  * in words rather than draw as an empty bar.
  */
-import { normalizeName } from "@nahj/core";
-import { sql } from "drizzle-orm";
+import { normalizeName, ratio } from "@nahj/core";
 
 import type { Database } from "./client.js";
 import type { SourceKindValue } from "./raw-layer.js";
+import { all, asDate, chunks, first, marks } from "./sql.js";
 
 export interface InstructorRatingRow {
   readonly source: string;
   /**
    * Which profile on that source. A person can have more than one: unirate
-   * holds several pages for eight of them, and each page has its own score.
+   * holds several pages for some of them, and each page has its own score.
    */
   readonly externalId: string | null;
   /** Null means nobody has rated them. Never render this as zero. */
@@ -50,51 +50,69 @@ export interface InstructorProfile extends InstructorListRow {
   readonly unconfirmedAliases: readonly { rawName: string; source: string; url: string | null }[];
 }
 
-const RATINGS_JSON = sql`
-  COALESCE((
-    SELECT jsonb_agg(jsonb_build_object(
-      'source',       r.source,
-      'externalId',   r.external_id,
-      'scorePercent', r.score_percent,
-      'rawScore',     r.raw_score,
-      'rawScale',     r.raw_scale,
-      'reviewCount',  r.review_count,
-      'url',          r.url,
-      'observedAt',   r.observed_at
-    ) ORDER BY r.source)
-    FROM instructor_rating_current r
-    WHERE r.instructor_id = i.id
-  ), '[]'::jsonb)`;
-
-interface RawRating {
+interface RatingColumns {
+  instructor_id: number;
   source: string;
-  externalId: string | null;
-  scorePercent: string | number | null;
-  rawScore: string | null;
-  rawScale: string | null;
-  reviewCount: number | null;
+  external_id: string | null;
+  score_percent: number | null;
+  raw_score: string | null;
+  raw_scale: string | null;
+  review_count: number | null;
   url: string | null;
-  observedAt: string | null;
+  observed_at: number | null;
 }
 
-function toRatings(value: unknown): InstructorRatingRow[] {
-  return ((value as RawRating[]) ?? []).map((row) => ({
-    source: row.source,
-    externalId: row.externalId,
-    scorePercent: row.scorePercent === null ? null : Number(row.scorePercent),
-    rawScore: row.rawScore,
-    rawScale: row.rawScale,
-    reviewCount: row.reviewCount,
-    url: row.url,
-    observedAt: row.observedAt ? new Date(row.observedAt) : null,
-  }));
+/** The current reading of every profile of these instructors, by instructor. */
+async function currentRatings(db: Database, ids: readonly number[]): Promise<Map<number, InstructorRatingRow[]>> {
+  const byInstructor = new Map<number, InstructorRatingRow[]>();
+  for (const slice of chunks(ids, 500)) {
+    const rows = await all<RatingColumns>(
+      db,
+      `SELECT instructor_id, source, external_id, score_percent, raw_score, raw_scale,
+              review_count, url, observed_at
+         FROM instructor_rating_current
+        WHERE instructor_id IN (${marks(slice.length)})
+        ORDER BY source, external_id`,
+      [...slice],
+    );
+    for (const row of rows) {
+      const list = byInstructor.get(row.instructor_id) ?? [];
+      list.push({
+        source: row.source,
+        externalId: row.external_id,
+        scorePercent: row.score_percent,
+        rawScore: row.raw_score,
+        rawScale: row.raw_scale,
+        reviewCount: row.review_count,
+        url: row.url,
+        observedAt: asDate(row.observed_at),
+      });
+      byInstructor.set(row.instructor_id, list);
+    }
+  }
+  return byInstructor;
+}
+
+function bestReviewCount(ratings: readonly InstructorRatingRow[]): number {
+  return ratings.reduce((best, rating) => Math.max(best, rating.reviewCount ?? 0), 0);
+}
+
+interface Candidate {
+  id: number;
+  name_ar: string;
+  department: string | null;
+  normalized_key: string;
 }
 
 /**
  * Search by folded name, so 'د. محمد العتيبي' finds 'محمد بن عبدالله العتيبي'.
- * Ordered by how much evidence there is rather than alphabetically: an
- * instructor with 87 reviews is more likely the one being looked for than one
- * with none.
+ *
+ * The trigram index finds everyone sharing a word of three letters or more
+ * with the query. Those holding more of the query's words come first, then
+ * the nearer by core's ratio, so a middle name the query left out costs less
+ * than a first name it got wrong. Ties, and a listing with no query, go by
+ * how much evidence there is rather than alphabetically: an instructor with
+ * 87 reviews is more likely the one being looked for than one with none.
  */
 export async function searchInstructors(
   db: Database,
@@ -103,60 +121,83 @@ export async function searchInstructors(
   const limit = Math.min(options.limit ?? 30, 100);
   const key = options.query ? normalizeName(options.query) : "";
   const department = options.department ?? "";
+  const words = [...new Set(key.split(" ").filter((word) => [...word].length >= 3))];
 
-  const rows = await db.execute<Record<string, unknown>>(sql`
-    SELECT
-      i.id, i.canonical_name_ar AS name_ar, i.department,
-      COALESCE((SELECT max(r.review_count) FROM instructor_rating_current r
-                 WHERE r.instructor_id = i.id), 0) AS best_review_count,
-      ${RATINGS_JSON} AS ratings
-    FROM instructor i
-    WHERE (${key} = '' OR i.normalized_key % ${key} OR i.normalized_key ILIKE ${"%" + key + "%"})
-      AND (${department} = '' OR i.department = ${department})
-    ORDER BY
-      CASE WHEN ${key} = '' THEN 0 ELSE similarity(i.normalized_key, ${key}) END DESC,
-      best_review_count DESC,
-      i.canonical_name_ar
-    LIMIT ${limit}`);
+  const columns = "SELECT i.id, i.canonical_name_ar AS name_ar, i.department, i.normalized_key FROM instructor i";
+  const inDepartment = "(? = '' OR i.department = ?)";
+  let candidates: Candidate[];
+  if (key === "") {
+    candidates = await all<Candidate>(db, `${columns} WHERE ${inDepartment}`, [department, department]);
+  } else if (words.length > 0) {
+    candidates = await all<Candidate>(
+      db,
+      `${columns}
+        WHERE i.id IN (SELECT rowid FROM instructor_search WHERE instructor_search MATCH ?)
+          AND ${inDepartment}`,
+      [words.map((word) => `"${word.replaceAll('"', '""')}"`).join(" OR "), department, department],
+    );
+  } else {
+    const pattern = `%${key.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+    candidates = await all<Candidate>(
+      db,
+      `${columns} WHERE i.normalized_key LIKE ? ESCAPE '\\' AND ${inDepartment}`,
+      [pattern, department, department],
+    );
+  }
 
-  return rows.map((row) => ({
-    id: Number(row["id"]),
-    nameAr: String(row["name_ar"]),
-    department: row["department"] === null ? null : String(row["department"]),
-    bestReviewCount: Number(row["best_review_count"]),
-    ratings: toRatings(row["ratings"]),
+  const ratings = await currentRatings(db, candidates.map((candidate) => candidate.id));
+  const ranked = candidates
+    .map((candidate) => {
+      const own = ratings.get(candidate.id) ?? [];
+      return {
+        candidate,
+        own,
+        best: bestReviewCount(own),
+        held: words.filter((word) => candidate.normalized_key.includes(word)).length,
+        score: key === "" ? 0 : ratio(candidate.normalized_key, key),
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.held - a.held ||
+        b.score - a.score ||
+        b.best - a.best ||
+        a.candidate.name_ar.localeCompare(b.candidate.name_ar, "ar"),
+    );
+
+  return ranked.slice(0, limit).map(({ candidate, own, best }) => ({
+    id: candidate.id,
+    nameAr: candidate.name_ar,
+    department: candidate.department,
+    bestReviewCount: best,
+    ratings: own,
   }));
 }
 
-export async function instructorById(
-  db: Database,
-  id: number,
-): Promise<InstructorProfile | null> {
-  const rows = await db.execute<Record<string, unknown>>(sql`
-    SELECT
-      i.id, i.canonical_name_ar AS name_ar, i.department, i.college_code,
-      COALESCE((SELECT max(r.review_count) FROM instructor_rating_current r
-                 WHERE r.instructor_id = i.id), 0) AS best_review_count,
-      ${RATINGS_JSON} AS ratings,
-      COALESCE((
-        SELECT jsonb_agg(jsonb_build_object('rawName', a.raw_name, 'source', a.source, 'url', NULL))
-        FROM instructor_alias a
-        WHERE a.instructor_id = i.id AND a.confirmed = false
-      ), '[]'::jsonb) AS unconfirmed
-    FROM instructor i
-    WHERE i.id = ${id}`);
-
-  const row = rows[0];
+export async function instructorById(db: Database, id: number): Promise<InstructorProfile | null> {
+  const row = await first<{ id: number; name_ar: string; department: string | null; college_code: string | null }>(
+    db,
+    "SELECT id, canonical_name_ar AS name_ar, department, college_code FROM instructor WHERE id = ?",
+    [id],
+  );
   if (!row) return null;
+  const [ratings, unconfirmed] = await Promise.all([
+    currentRatings(db, [id]),
+    all<{ raw_name: string; source: string }>(
+      db,
+      "SELECT raw_name, source FROM instructor_alias WHERE instructor_id = ? AND confirmed = 0 ORDER BY id",
+      [id],
+    ),
+  ]);
+  const own = ratings.get(id) ?? [];
   return {
-    id: Number(row["id"]),
-    nameAr: String(row["name_ar"]),
-    department: row["department"] === null ? null : String(row["department"]),
-    collegeCode: row["college_code"] === null ? null : String(row["college_code"]),
-    bestReviewCount: Number(row["best_review_count"]),
-    ratings: toRatings(row["ratings"]),
-    unconfirmedAliases:
-      (row["unconfirmed"] as InstructorProfile["unconfirmedAliases"]) ?? [],
+    id: row.id,
+    nameAr: row.name_ar,
+    department: row.department,
+    collegeCode: row.college_code,
+    bestReviewCount: bestReviewCount(own),
+    ratings: own,
+    unconfirmedAliases: unconfirmed.map((alias) => ({ rawName: alias.raw_name, source: alias.source, url: null })),
   };
 }
 
@@ -184,32 +225,36 @@ export interface TermTeaching {
  * not that they teach nothing.
  */
 export async function instructorTeaching(db: Database, instructorId: number): Promise<TermTeaching[]> {
-  const rows = await db.execute<Record<string, unknown>>(sql`
-    SELECT
-      t.code AS term_code, t.name_ar AS term_name_ar, t.sections_synced_at,
-      COALESCE((
-        SELECT jsonb_agg(jsonb_build_object(
-          'code', taught.code, 'titleAr', taught.title_ar,
-          'sections', taught.sections, 'campuses', taught.campuses
-        ) ORDER BY taught.sections DESC, taught.code)
-        FROM (
-          SELECT c.code, c.title_ar, count(*)::int AS sections,
-            COALESCE(array_agg(DISTINCT s.campus) FILTER (WHERE s.campus IS NOT NULL), '{}') AS campuses
-          FROM section s
-          JOIN course c ON c.id = s.course_id
-          WHERE s.term_code = t.code AND s.instructor_id = ${instructorId}
-          GROUP BY c.code, c.title_ar
-        ) taught
-      ), '[]'::jsonb) AS courses
-    FROM term t
-    WHERE t.sections_synced_at IS NOT NULL
-    ORDER BY t.code DESC`);
-
-  return rows.map((row) => ({
-    termCode: String(row["term_code"]),
-    termNameAr: row["term_name_ar"] === null ? null : String(row["term_name_ar"]),
-    capturedAt: row["sections_synced_at"] ? new Date(String(row["sections_synced_at"])) : null,
-    courses: (row["courses"] as TermTeaching["courses"]) ?? [],
+  const [terms, taught] = await Promise.all([
+    all<{ code: string; name_ar: string | null; sections_synced_at: number | null }>(
+      db,
+      "SELECT code, name_ar, sections_synced_at FROM term WHERE sections_synced_at IS NOT NULL ORDER BY code DESC",
+    ),
+    all<{ term_code: string; code: string; title_ar: string | null; sections: number; campuses: string }>(
+      db,
+      `SELECT s.term_code, c.code, c.title_ar, count(*) AS sections,
+              json_group_array(DISTINCT s.campus) AS campuses
+         FROM section s JOIN course c ON c.id = s.course_id
+        WHERE s.instructor_id = ?
+        GROUP BY s.term_code, c.code, c.title_ar`,
+      [instructorId],
+    ),
+  ]);
+  return terms.map((term) => ({
+    termCode: term.code,
+    termNameAr: term.name_ar,
+    capturedAt: asDate(term.sections_synced_at),
+    courses: taught
+      .filter((row) => row.term_code === term.code)
+      .sort((a, b) => b.sections - a.sections || a.code.localeCompare(b.code))
+      .map((row) => ({
+        code: row.code,
+        titleAr: row.title_ar,
+        sections: row.sections,
+        campuses: (JSON.parse(row.campuses) as (string | null)[])
+          .filter((campus): campus is string => campus !== null)
+          .sort(),
+      })),
   }));
 }
 
@@ -218,17 +263,19 @@ export async function instructorTeaching(db: Database, instructorId: number): Pr
  * because unirate holds several pages for some of them.
  */
 export async function instructorsOnSource(db: Database, source: SourceKindValue): Promise<number> {
-  const rows = await db.execute<Record<string, unknown>>(sql`
-    SELECT count(DISTINCT instructor_id)::int AS count
-    FROM instructor_rating_current
-    WHERE source = ${source}::source_kind`);
-  return Number(rows[0]?.["count"] ?? 0);
+  const row = await first<{ count: number }>(
+    db,
+    "SELECT count(DISTINCT instructor_id) AS count FROM instructor_rating_current WHERE source = ?",
+    [source],
+  );
+  return row?.count ?? 0;
 }
 
 export async function instructorDepartments(db: Database): Promise<{ name: string; count: number }[]> {
-  const rows = await db.execute<Record<string, unknown>>(sql`
-    SELECT department AS name, count(*)::int AS count
-    FROM instructor WHERE department IS NOT NULL
-    GROUP BY department ORDER BY count DESC, department`);
-  return rows.map((row) => ({ name: String(row["name"]), count: Number(row["count"]) }));
+  return all<{ name: string; count: number }>(
+    db,
+    `SELECT department AS name, count(*) AS count
+       FROM instructor WHERE department IS NOT NULL
+      GROUP BY department ORDER BY count DESC, department`,
+  );
 }

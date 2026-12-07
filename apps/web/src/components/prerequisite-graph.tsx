@@ -12,7 +12,7 @@ import { RuleLine } from "./prerequisites";
  * One course in the explorer, and every way into and out of it.
  *
  * The row's id is the course code, so a rule naming a course in the same
- * catalog links to that course's row rather than off the page, and following
+ * plan links to that course's row rather than off the page, and following
  * the links walks the graph. `scroll-mt` keeps the target clear of the sticky
  * header, and `target:` marks which row the student just jumped to.
  */
@@ -34,7 +34,7 @@ function Chip({ code, hrefFor }: { code: string; hrefFor: HrefFor }) {
 export interface ExplorerCourse {
   readonly code: string;
   readonly titleAr: string | null;
-  /** Null when nothing is recorded for this course in this catalog. */
+  /** Null when nothing is recorded for this course in this plan. */
   readonly groups: readonly PrerequisiteGroupRow[] | null;
   readonly position: CoursePosition;
 }
@@ -132,7 +132,7 @@ export function CourseRow({ course, hrefFor }: { course: ExplorerCourse; hrefFor
 }
 
 /**
- * The courses with nothing to show: nothing in this catalog names them, and
+ * The courses with nothing to show: nothing in this plan names them, and
  * either no rules are recorded or the source says there are none, which
  * `none` tells apart. One line of chips rather than a row each, so the page
  * stays readable, and each chip still carries its code as an id so a link to

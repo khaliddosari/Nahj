@@ -1,30 +1,25 @@
-import { listProgrammes, prerequisiteCounts, sourceFreshness } from "@nahj/db";
+import { currentPlans, prerequisiteCounts, sourceFreshness } from "@nahj/db";
 import Link from "@/components/link";
 
-import { CohortNote } from "@/components/cohort";
 import { Counted } from "@/components/counted";
 import { Empty, Panel, Pill } from "@/components/panel";
+import { PlanNote } from "@/components/plan-note";
 import { FreshnessBanner } from "@/components/provenance";
 import { RULE } from "@/lib/arabic-count";
-import { COHORT, covered } from "@/lib/cohort";
 import { db } from "@/lib/db";
+import { planName, planPath } from "@/lib/plan-path";
 
 export const revalidate = 3600;
 
 export const metadata = {
   title: "المتطلبات السابقة",
-  description: `ما يتطلبه كل مقرر قبل تسجيله، في خطط دفعة ${COHORT}`,
+  description: "ما يتطلبه كل مقرر قبل تسجيله، في الخطة الحالية لكل قسم",
 };
 
 export default async function PrerequisitesPage() {
   const handle = db();
-  const [programmes, sources] = await Promise.all([
-    listProgrammes(handle).then(covered),
-    sourceFreshness(handle),
-  ]);
-  const counts = await Promise.all(
-    programmes.map((programme) => prerequisiteCounts(handle, programme.catalogId)),
-  );
+  const [plans, sources] = await Promise.all([currentPlans(handle), sourceFreshness(handle)]);
+  const counts = await Promise.all(plans.map((plan) => prerequisiteCounts(handle, plan.planId)));
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:py-12">
@@ -33,25 +28,25 @@ export default async function PrerequisitesPage() {
       <header className="mb-6">
         <h1 className="font-brand text-3xl font-black">المتطلبات السابقة</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          اختر برنامجك لترى ما يتطلبه كل مقرر في خطته.
+          اختر قسمك لترى ما يتطلبه كل مقرر في خطته.
         </p>
-        <CohortNote />
+        <PlanNote />
       </header>
 
-      {programmes.length === 0 ? (
+      {plans.length === 0 ? (
         <Empty>لا توجد خطط مستوردة بعد.</Empty>
       ) : (
         <div className="flex flex-col gap-5">
-          {programmes.map((programme, index) => {
+          {plans.map((plan, index) => {
             const count = counts[index]!;
             return (
               <Panel
-                key={programme.catalogId}
-                title={programme.programNameAr}
-                caption={programme.programCode}
+                key={plan.planId}
+                title={planName(plan)}
+                caption={plan.department}
                 aside={
                   <Pill tone="done">
-                    خطة <span dir="ltr" className="font-mono tabular-nums">{programme.admissionYear}</span>
+                    خطة <span dir="ltr" className="font-mono tabular-nums">{plan.statedYear}</span>
                   </Pill>
                 }
               >
@@ -73,7 +68,7 @@ export default async function PrerequisitesPage() {
                   </p>
                 )}
                 <Link
-                  href={`/prerequisites/${encodeURIComponent(programme.programCode)}/${programme.admissionYear}`}
+                  href={planPath("prerequisites", plan)}
                   className="inline-flex w-fit rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
                 >
                   استكشف المتطلبات

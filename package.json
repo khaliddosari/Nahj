@@ -10,7 +10,6 @@
     "dev": "pnpm --filter @nahj/web dev",
     "build": "pnpm -r build",
     "test": "vitest run",
-    "test:db": "vitest run --config packages/db/vitest.config.ts",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "db:migrate": "tsx packages/db/src/migrate.ts",

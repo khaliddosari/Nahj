@@ -1,22 +1,23 @@
 import {
   courseByCode,
+  type CoursePlacement,
   coursePrerequisites,
   courseSections,
-  listProgrammes,
+  currentPlans,
   sourceFreshness,
   unlockedBy,
 } from "@nahj/db";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 
-import { CohortNote } from "@/components/cohort";
 import { Counted } from "@/components/counted";
 import { Empty, Panel, Pill } from "@/components/panel";
+import { PlanNote } from "@/components/plan-note";
 import { PrerequisiteRules } from "@/components/prerequisites";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
 import { SECTION } from "@/lib/arabic-count";
-import { covered, PLAN_YEAR } from "@/lib/cohort";
 import { db } from "@/lib/db";
+import { planName, planPath } from "@/lib/plan-path";
 import { byCampus, type Teacher } from "@/lib/sections";
 
 export const revalidate = 3600;
@@ -59,6 +60,23 @@ function TeacherName({ teacher }: { teacher: Teacher }) {
   );
 }
 
+function PlacedIn({ placement }: { placement: CoursePlacement }) {
+  const plan = { department: placement.department, titleAr: placement.planTitleAr };
+  return (
+    <>
+      <Link className="underline underline-offset-2" href={planPath("programmes", plan)}>
+        {planName(plan)}
+      </Link>
+      <span className="text-xs text-muted-foreground">
+        {placement.department} · خطة{" "}
+        <span dir="ltr" className="font-mono tabular-nums">
+          {placement.statedYear}
+        </span>
+      </span>
+    </>
+  );
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const course = await courseByCode(db(), decodeURIComponent(code));
@@ -74,28 +92,35 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
   const handle = db();
   const course = await courseByCode(handle, decodeURIComponent(code));
   if (!course) notFound();
-  const [sources, rules, unlocks, terms, programmes] = await Promise.all([
+  const [sources, rules, unlocks, terms, plans] = await Promise.all([
     sourceFreshness(handle),
-    coursePrerequisites(handle, course.code).then(covered),
-    unlockedBy(handle, course.code).then(covered),
+    coursePrerequisites(handle, course.code),
+    unlockedBy(handle, course.code),
     courseSections(handle, course.code),
-    listProgrammes(handle).then(covered),
+    currentPlans(handle),
   ]);
-  const placements = covered(course.placements);
+  const placements = course.placements;
   const teaching = terms.map((term) => ({ term, campuses: byCampus(term.sections) }));
   const printedOnly = teaching.some(({ campuses }) =>
     campuses.some((campus) => campus.teachers.some((teacher) => teacher.id === null)),
   );
-  // A catalog holding the course but carrying no rules is the honest gap: it
-  // is not "no prerequisites", it is nobody having recorded any for that
-  // cohort, and the two must not render the same.
-  const withRules = new Set(rules.map((entry) => entry.catalogId));
+  // A plan holding the course but carrying no rules is the honest gap: it is
+  // not "no prerequisites", it is nobody having recorded any for that
+  // department, and the two must not render the same.
+  const withRules = new Set(rules.map((entry) => entry.planId));
   const withoutRules = placements
-    .filter((placement) => !withRules.has(placement.catalogId))
+    .filter((placement) => !withRules.has(placement.planId))
     .filter(
-      (placement, index, all) =>
-        all.findIndex((other) => other.catalogId === placement.catalogId) === index,
+      (placement, index, all) => all.findIndex((other) => other.planId === placement.planId) === index,
     );
+  // Each department states its own rules, so a course can open another in one
+  // department's plan and not in the next: say whose.
+  const opens = new Map<string, { code: string; titleAr: string | null; departments: string[] }>();
+  for (const entry of unlocks) {
+    const seen = opens.get(entry.code);
+    if (seen) seen.departments.push(entry.department);
+    else opens.set(entry.code, { code: entry.code, titleAr: entry.titleAr, departments: [entry.department] });
+  }
 
   const required = placements.filter((placement) => placement.poolNameAr === null);
   const optional = placements.filter((placement) => placement.poolNameAr !== null);
@@ -115,13 +140,13 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
           ) : (
             <>
               <span dir="ltr" className="font-mono tabular-nums">
-                {Number(course.credits)}
+                {course.credits}
               </span>{" "}
               وحدات
             </>
           )}
         </p>
-        <CohortNote />
+        <PlanNote />
       </header>
 
       <div className="flex flex-col gap-5">
@@ -130,10 +155,7 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
           caption="المقرر نفسه قد يكون إجبارياً في خطة واختيارياً في أخرى"
         >
           {placements.length === 0 ? (
-            <Empty>
-              هذا المقرر غير مدرج في خطة{" "}
-              <span dir="ltr" className="font-mono tabular-nums">{PLAN_YEAR}</span> لأي برنامج.
-            </Empty>
+            <Empty>هذا المقرر غير مدرج في الخطة الحالية لأي قسم.</Empty>
           ) : (
             <div className="flex flex-col gap-4">
               {optional.length > 0 ? (
@@ -142,21 +164,10 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
                   <ul className="flex flex-col gap-2 text-sm">
                     {optional.map((placement) => (
                       <li
-                        key={`${placement.catalogId}-${placement.poolNameAr}`}
+                        key={`${placement.planId}-${placement.poolNameAr}`}
                         className="flex flex-wrap items-baseline gap-2"
                       >
-                        <Link
-                          className="underline underline-offset-2"
-                          href={`/programmes/${encodeURIComponent(placement.programCode)}/${placement.admissionYear}`}
-                        >
-                          {placement.programNameAr}
-                        </Link>
-                        <span className="text-xs text-muted-foreground">
-                          {placement.programCode} · خطة{" "}
-                          <span dir="ltr" className="font-mono tabular-nums">
-                            {placement.admissionYear}
-                          </span>
-                        </span>
+                        <PlacedIn placement={placement} />
                         {placement.poolKind ? (
                           <Pill tone="idle">
                             {POOL_KIND_NAMES[placement.poolKind] ?? placement.poolKind}
@@ -183,19 +194,8 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
                   <h3 className="mb-1 text-sm font-semibold">مطلوب بذاته</h3>
                   <ul className="flex flex-col gap-2 text-sm">
                     {required.map((placement) => (
-                      <li key={placement.catalogId} className="flex flex-wrap items-baseline gap-2">
-                        <Link
-                          className="underline underline-offset-2"
-                          href={`/programmes/${encodeURIComponent(placement.programCode)}/${placement.admissionYear}`}
-                        >
-                          {placement.programNameAr}
-                        </Link>
-                        <span className="text-xs text-muted-foreground">
-                          {placement.programCode} · خطة{" "}
-                          <span dir="ltr" className="font-mono tabular-nums">
-                            {placement.admissionYear}
-                          </span>
-                        </span>
+                      <li key={placement.planId} className="flex flex-wrap items-baseline gap-2">
+                        <PlacedIn placement={placement} />
                         {placement.kind ? (
                           <Pill tone="done">
                             {POOL_KIND_NAMES[placement.kind] ?? placement.kind}
@@ -222,7 +222,7 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
           title="المتطلبات السابقة"
           caption="قد تختلف باختلاف البرنامج، فاقرأ سطر برنامجك أنت"
         >
-          {/* P1. A catalog with no recorded rules is listed separately rather
+          {/* P1. A plan with no recorded rules is listed separately rather
               than rendered as an empty requirement list: "nobody told us" and
               "there are none" are different claims, and only one of them is
               safe in front of someone about to register. */}
@@ -233,12 +233,8 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
             </Empty>
           ) : (
             <div className="flex flex-col gap-3">
-              {rules.map((catalogue) => (
-                <PrerequisiteRules
-                  key={catalogue.catalogId}
-                  catalogue={catalogue}
-                  courseCode={course.code}
-                />
+              {rules.map((plan) => (
+                <PrerequisiteRules key={plan.planId} plan={plan} courseCode={course.code} />
               ))}
             </div>
           )}
@@ -247,21 +243,24 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
             <p className="text-xs text-muted-foreground">
               لم تُسجَّل متطلبات هذا المقرر بعد في:{" "}
               {withoutRules
-                .map((placement) => `${placement.programNameAr} (${placement.programCode})`)
+                .map(
+                  (placement) =>
+                    `${planName({ department: placement.department, titleAr: placement.planTitleAr })} (${placement.department})`,
+                )
                 .join("، ")}
               . لا يعني ذلك أنه بلا متطلبات فيها.
             </p>
           ) : null}
         </Panel>
 
-        {unlocks.length > 0 ? (
+        {opens.size > 0 ? (
           <Panel
             title="ماذا يفتح لك هذا المقرر"
-            caption="مقررات تشترط اجتيازه"
+            caption="مقررات تشترط اجتيازه، وفي خطة أي قسم"
           >
             <ul className="flex flex-wrap gap-2">
-              {unlocks.map((entry) => (
-                <li key={`${entry.code}-${entry.admissionYear}`}>
+              {[...opens.values()].map((entry) => (
+                <li key={entry.code}>
                   <a
                     href={`/courses/${encodeURIComponent(entry.code)}`}
                     className="inline-flex items-baseline gap-1.5 rounded-lg bg-muted/60 px-2 py-1 text-sm"
@@ -270,6 +269,9 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
                       {entry.code}
                     </span>
                     {entry.titleAr ?? ""}
+                    <span dir="ltr" className="text-xs text-muted-foreground">
+                      {entry.departments.join(" ")}
+                    </span>
                   </a>
                 </li>
               ))}
@@ -340,7 +342,7 @@ export default async function CoursePage({ params }: { params: Promise<{ code: s
 
       <Provenance
         source="banner_catalog"
-        capturedAt={programmes.find((programme) => programme.capturedAt)?.capturedAt ?? null}
+        capturedAt={plans[0]?.capturedAt ?? null}
         note="موقع المقرر في الخطط مأخوذ من تقرير الخطط الدراسية الرسمي. ما لم يُسجَّل بعد مكتوب أعلاه كما هو."
       />
       {terms.map((term) => (

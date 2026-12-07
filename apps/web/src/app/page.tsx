@@ -1,9 +1,9 @@
 import { instructorsOnSource } from "@nahj/db";
 import Link from "@/components/link";
 
-import { CohortNote } from "@/components/cohort";
 import { Counted } from "@/components/counted";
 import { Panel } from "@/components/panel";
+import { PlanNote } from "@/components/plan-note";
 import { INSTRUCTOR } from "@/lib/arabic-count";
 import { db } from "@/lib/db";
 
@@ -22,7 +22,7 @@ export default async function HomePage() {
           دليل غير رسمي وتطوعي يساعد طلاب كلية علوم الحاسب والمعلومات بجامعة الإمام محمد بن سعود
           الإسلامية على اختيار مقرراتهم الاختيارية.
         </p>
-        <CohortNote />
+        <PlanNote />
       </header>
 
       <div className="flex flex-col gap-5">
@@ -39,10 +39,9 @@ export default async function HomePage() {
           </Link>
         </Panel>
 
-        <Panel title="ابدأ من خطتك" caption="المتطلبات تختلف باختلاف البرنامج">
+        <Panel title="ابدأ من خطتك" caption="المتطلبات تختلف باختلاف القسم">
           <p className="text-sm text-muted-foreground">
-            ستة برامج مستوردة من تقرير الخطط الدراسية الرسمي، لكل منها مقرراته ومجموعاته
-            الاختيارية.
+            خطة كل قسم مستوردة من تقرير الخطط الدراسية الرسمي، بمقرراتها ومجموعاتها الاختيارية.
           </p>
           <Link
             href="/programmes"

@@ -1,20 +1,23 @@
-export * from "./schema.js";
 export { loadEnv } from "./env.js";
-export { loadMigrations, migrate, sha256, type Migration } from "./migrate.js";
-export { connect, databaseUrl, type Connection, type Database } from "./client.js";
+export { loadMigrations, migrate, sha256, type Migration, type MigrateOptions } from "./migrate.js";
+export { connect, databaseConfig, type Connection, type Database, type DatabaseConfig } from "./client.js";
 export {
   contentHash,
   finishRun,
   putSnapshot,
+  putSnapshots,
   startRun,
+  type SnapshotInput,
   type SnapshotResult,
   type SourceKindValue,
 } from "./raw-layer.js";
 export {
-  importCatalog,
-  type CatalogImportOptions,
-  type CatalogImportResult,
-} from "./catalog-import.js";
+  importPlan,
+  type PlanDepartment,
+  type PlanImportOptions,
+  type PlanImportOutcome,
+  type PlanImportResult,
+} from "./plan-import.js";
 export {
   importBannerCatalog,
   type BannerCatalogImportOptions,
@@ -23,6 +26,7 @@ export {
 } from "./banner-catalog-import.js";
 export {
   importBannerSections,
+  storedTime,
   type BannerSectionsImportOptions,
   type BannerSectionsImportResult,
 } from "./banner-sections-import.js";
@@ -33,17 +37,17 @@ export {
   type InstructorImportResult,
 } from "./instructor-import.js";
 export {
-  catalogByProgramme,
-  catalogCourseCodes,
+  currentPlan,
+  currentPlans,
   electivePools,
-  listProgrammes,
+  planCourseCodes,
   requiredCourses,
   sourceFreshness,
-  type CatalogCourseRow,
-  type CatalogPoolRow,
-  type ProgrammeSummary,
+  type PlanCourseRow,
+  type PlanPoolRow,
+  type PlanSummary,
   type SourceFreshness,
-} from "./catalog-queries.js";
+} from "./plan-queries.js";
 export {
   instructorById,
   instructorDepartments,
@@ -57,10 +61,10 @@ export {
   type TermTeaching,
 } from "./instructor-queries.js";
 export {
-  catalogPrerequisites,
   courseByCode,
   coursePrerequisites,
   courseSections,
+  planPrerequisites,
   prerequisiteCapture,
   searchCourses,
   unlockedBy,
@@ -68,17 +72,18 @@ export {
   type CoursePlacement,
   type CourseRow,
   type CourseSearchOptions,
-  type CataloguePrerequisites,
+  type PlanPrerequisites,
   type PrerequisiteCapture,
   type PrerequisiteGroupRow,
+  type PrerequisiteOptionRow,
   type SectionRow,
   type TermSections,
 } from "./course-queries.js";
 export {
-  findCatalog,
   importPrerequisites,
   prerequisiteCounts,
   scheduleSnapshotKey,
   syllabusSnapshotKey,
   type PrerequisiteImportResult,
 } from "./prerequisite-import.js";
+export { all, first, type Executor } from "./sql.js";

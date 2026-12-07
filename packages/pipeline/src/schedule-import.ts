@@ -1,28 +1,31 @@
 /**
- * `nahj schedule import <file.xlsx> --program <code> --cohort <year>`
+ * `nahj schedule import <file.xlsx> --department <code> --year <year>`
  *
- * The schedule sheet is the only prerequisite source for the current cohort,
- * so this is the command that makes a 1447 course answerable at all. Before
- * it, every one of them was `null`: not "no prerequisites" but "nobody has
- * told us", which is why the pages said so rather than showing an empty list.
+ * The department's two-semester schedule sheet, which gave the 1447 CS rules
+ * until Banner's table replaced it wherever both speak (Khalid, 2026-10-13).
+ * A course whose rules came from Banner keeps them, and is named.
  *
- * The programme is required on the command line because the sheet does not
+ * The department is required on the command line because the sheet does not
  * say which one it is. It is a CS sheet, and nothing in it would stop someone
- * importing it against the IS catalog; the plan import can check its argument
- * against the page, and this one cannot, so it asks instead of guessing.
+ * importing it against the IS plan; the plan import can check its argument
+ * against the page, and this one cannot, so it asks instead of guessing. The
+ * year has to be the stated year of that department's current plan, so a
+ * sheet is never written into the edition after the one it was made for, and
+ * only a current plan takes rules at all: history is never edited.
  */
 import { normaliseSchedule, parseScheduleSheet } from "@nahj/core";
 import {
-  catalogCourseCodes,
   connect,
-  findCatalog,
   finishRun,
   importPrerequisites,
+  planCourseCodes,
   putSnapshot,
   scheduleSnapshotKey,
   startRun,
   type SourceKindValue,
 } from "@nahj/db";
+
+import { planTakingRules } from "./plan-target.js";
 import { readWorkbook } from "./workbook.js";
 
 // Captured by hand from a file the department circulates, like Banner.
@@ -30,8 +33,8 @@ const SOURCE: SourceKindValue = "manual";
 
 interface Options {
   readonly file: string;
-  readonly program: string;
-  readonly cohort: number;
+  readonly department: string;
+  readonly year: number;
   readonly sheet: string | null;
   readonly dryRun: boolean;
 }
@@ -44,17 +47,18 @@ function flag(argv: readonly string[], name: string): string | null {
 }
 
 function parseArgs(argv: readonly string[]): Options {
-  const file = argv.find((arg) => !arg.startsWith("--"));
-  const program = flag(argv, "program");
-  const cohort = flag(argv, "cohort");
-  if (!file || !program || !cohort) {
+  const takesValue = new Set(["--department", "--year", "--sheet"]);
+  const file = argv.find((arg, index) => !arg.startsWith("--") && !takesValue.has(argv[index - 1] ?? ""));
+  const department = flag(argv, "department");
+  const year = flag(argv, "year");
+  if (!file || !department || !year) {
     throw new Error(
-      "usage: nahj schedule import <file.xlsx> --program <code> --cohort <year> [--sheet <name>] [--dry-run]",
+      "usage: nahj schedule import <file.xlsx> --department <code> --year <year> [--sheet <name>] [--dry-run]",
     );
   }
-  const year = parseInt(cohort, 10);
-  if (Number.isNaN(year)) throw new Error(`--cohort ${cohort} is not a year`);
-  return { file, program, cohort: year, sheet: flag(argv, "sheet"), dryRun: argv.includes("--dry-run") };
+  const stated = parseInt(year, 10);
+  if (Number.isNaN(stated)) throw new Error(`--year ${year} is not a year`);
+  return { file, department, year: stated, sheet: flag(argv, "sheet"), dryRun: argv.includes("--dry-run") };
 }
 
 export async function scheduleImport(argv: readonly string[]): Promise<void> {
@@ -89,26 +93,21 @@ export async function scheduleImport(argv: readonly string[]): Promise<void> {
   const { db, close } = connect();
   const runId = await startRun(db, SOURCE, "manual");
   try {
-    const catalogId = await findCatalog(db, options.program, options.cohort);
-    if (catalogId === null) {
-      throw new Error(
-        `no catalog for programme ${options.program} cohort ${options.cohort}. Import the plan first.`,
-      );
-    }
+    const plan = await planTakingRules(db, options.department, options.year);
 
     // A course the sheet lists and the plan does not is reported here and
     // nowhere else. It is not necessarily a mistake in either document, and it
     // is never guessed at: the sheet's ENG 1040 and the plan's ENG 1050 carry
     // the same Arabic title and differ by one digit, which is precisely the
     // case a human has to settle rather than a parser.
-    const held = await catalogCourseCodes(db, catalogId);
+    const held = await planCourseCodes(db, plan.planId);
     const foreign = parsed.courses
       .map((entry) => entry.code)
       .filter((code): code is string => code !== null && !held.has(code));
     if (foreign.length > 0) {
       console.error(
         `  ! the sheet names ${foreign.length} ${foreign.length === 1 ? "course" : "courses"}` +
-          ` this catalog does not list: ${foreign.join(", ")}`,
+          ` this plan does not list: ${foreign.join(", ")}`,
       );
       console.error("    Nothing was guessed at. Check those numbers against the plan.");
     }
@@ -116,25 +115,25 @@ export async function scheduleImport(argv: readonly string[]): Promise<void> {
     const snapshot = await putSnapshot(db, {
       runId,
       source: SOURCE,
-      key: scheduleSnapshotKey(options.program, options.cohort),
+      key: scheduleSnapshotKey(plan.department, options.year),
       url: null,
       payload: { file: options.file, sheet: chosen[0]!.name, rows: chosen[0]!.rows },
     });
 
-    const result = await importPrerequisites(db, catalogId, draft.groups, SOURCE);
+    const result = await importPrerequisites(db, plan.planId, draft.groups, SOURCE);
 
     await finishRun(db, runId, result.unresolved.length > 0 ? "partial" : "ok", {
       file: options.file,
-      catalog_id: catalogId,
+      plan_id: plan.planId,
       groups: result.groups,
       options: result.options,
       needs_review: result.needsReview,
-      not_in_catalog: foreign,
+      not_in_plan: foreign,
       snapshot_written: snapshot.inserted,
     });
 
     console.log(
-      `\nwrote ${result.groups} groups over ${result.options} options into catalog ${catalogId}`,
+      `\nwrote ${result.groups} groups over ${result.options} options into ${plan.department}'s ${options.year} plan`,
     );
     console.log(`  ${result.needsReview} groups need review`);
     if (result.keptFromBanner.length > 0) {

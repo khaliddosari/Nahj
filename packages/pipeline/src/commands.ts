@@ -41,8 +41,8 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     name: "plan import",
-    args: "<file.pdf> --cohort <year> [--program <code>] [--dry-run]",
-    summary: "Import a plan capture that reconciles. Cohort is given and checked against the page.",
+    args: "<file.pdf> --year <year> [--department <code>] [--update] [--dry-run]",
+    summary: "Import a plan capture that reconciles. The year is given and checked against the page.",
     stage: "S1",
     writes: true,
     run: planImport,
@@ -57,8 +57,8 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     name: "schedule import",
-    args: "<file.xlsx> --program <code> --cohort <year> [--sheet <name>] [--dry-run]",
-    summary: "Import a schedule sheet's prerequisites into a catalog that already exists.",
+    args: "<file.xlsx> --department <code> --year <year> [--sheet <name>] [--dry-run]",
+    summary: "Import a schedule sheet's prerequisites into a department's current plan.",
     stage: "S1",
     writes: true,
     run: scheduleImport,
@@ -73,8 +73,8 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     name: "syllabus import",
-    args: "<file.pdf> --program <code> --cohort <year> [--dry-run]",
-    summary: "Import ABET syllabus prerequisites into a catalog that already exists.",
+    args: "<file.pdf> --department <code> --year <year> [--dry-run]",
+    summary: "Import ABET syllabus prerequisites into a department's current plan.",
     stage: "S1",
     writes: true,
     run: syllabusImport,
@@ -97,8 +97,8 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     name: "normalize plans",
-    args: "--cohort <year>",
-    summary: "Turn plan snapshots into catalog rows for one cohort.",
+    args: "--year <year>",
+    summary: "Turn stored plan snapshots back into plans for one stated year.",
     stage: "S1",
     writes: true,
     run: null,
@@ -122,7 +122,7 @@ export const COMMANDS: readonly Command[] = [
   {
     name: "banner prereqs",
     args: "<prerequisites.json> --term <code> [--captured <date>] [--dry-run]",
-    summary: "Import Banner's prerequisite table into every catalog holding the course. Nothing logs in.",
+    summary: "Import Banner's prerequisite table into every current plan holding the course. Nothing logs in.",
     stage: "S1",
     writes: true,
     run: bannerPrereqs,

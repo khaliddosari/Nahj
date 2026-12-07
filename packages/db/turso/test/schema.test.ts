@@ -1,11 +1,11 @@
-// The Turso draft, run on libSQL itself in memory: no server, no network. The
-// codes below are made up, so nothing here asserts a fact about the university.
+// The approved schema, run on libSQL itself in memory: no server, no network.
+// The codes below are made up, so nothing here asserts a fact about the university.
 import { readFileSync } from "node:fs";
 
 import { createClient, type Client, type InArgs } from "@libsql/client";
 import { beforeEach, describe, expect, it } from "vitest";
 
-const SCHEMA = readFileSync(new URL("../schema.sql", import.meta.url), "utf8");
+const SCHEMA = readFileSync(new URL("../migrations/001_schema.sql", import.meta.url), "utf8");
 const HISTORY = /history is never edited/;
 
 let db: Client;

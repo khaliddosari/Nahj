@@ -18,7 +18,7 @@ export function toRule(group: PrerequisiteGroupRow): RuleGroup {
   return {
     options: group.options.map((option) => option.code),
     minGrades: group.options.map((option) => option.minGrade),
-    minCredits: group.minCompletedCredits === null ? null : Number(group.minCompletedCredits),
+    minCredits: group.minCompletedCredits,
     minLevel: group.minLevel,
     note: group.noteAr,
     needsReview: group.needsReview,
@@ -32,7 +32,7 @@ export function toRule(group: PrerequisiteGroupRow): RuleGroup {
  *
  * Corequisites are counted with the rest. They can be taken alongside the
  * course, so counting one as a prerequisite can understate what a student may
- * take and never overstates it. No 1447 catalog records one.
+ * take and never overstates it. No 1447 plan records one.
  */
 export function rulesFor(rows: readonly PrerequisiteGroupRow[] | null | undefined): RuleGroup[] | null {
   return rows ? rows.map(toRule) : null;
@@ -144,9 +144,13 @@ export interface Saved {
   readonly level: number | null;
 }
 
-/** One key per catalog, so ticks on one programme's plan never reach another's. */
-export function savedKey(programCode: string, planYear: number): string {
-  return `nahj:plan:${programCode}:${planYear}`;
+/**
+ * One key per plan, so ticks on one department's plan never reach another's,
+ * or the plan that supersedes it. A plan's id is never reused (`plan.id` is
+ * AUTOINCREMENT for this reason).
+ */
+export function savedKey(planId: number): string {
+  return `nahj:plan:${planId}`;
 }
 
 /**

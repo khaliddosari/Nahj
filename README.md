@@ -5,26 +5,23 @@ courses to take, and whether they can even take them.
 
 Unofficial, non-commercial, volunteer. Not affiliated with the university.
 
-**Stage: S1, partly, and most of S2.** The official plan report and both unirate captures are
-parsed, checked and imported: six catalogs, 165 courses, 31 elective pools, 3,807 people with a
-unirate page (3,738 from the full run, 69 only in the first capture), Banner's course and
-section listings for term 144810, and
-Banner's prerequisite table across all six catalogs: 356 rules, of which the 7 in each CS
-catalog and the 5 in each IS one are flagged, because no course of that plan meets them as
-written. `/programmes`, `/courses` and `/instructors` render the catalog, a course page shows
-its prerequisites per programme, what taking it unlocks and who teaches it this term at each
-campus, an instructor's page what they teach, and `/prerequisites` walks a
-programme's whole graph: what each course needs, the longest chain of courses behind it, and
-what waits on it. `/plan` is the first thing a student uses for themselves: they mark what they
-have passed and what they are taking now, and every course of their plan reads as available,
-not available or uncertain for next term, with each rule behind it, in the browser and logged
-out. The site covers one cohort for now, students admitted in 1448, who read the
-1447 plan. Every page has been checked at 360px. Nothing is deployed and the scrapers that
-need live endpoints are not written, so this is not yet a thing to send a student.
+**Stage: S1, partly, and most of S2.** The official plan report, both unirate captures, Banner's
+course and section listings for term 144810 and Banner's prerequisite table are parsed, checked
+and imported, which on Postgres came to 165 courses, 3,807 people with a unirate page and 356
+prerequisite rules. `/programmes`, `/courses` and `/instructors` render the plans, a course page
+shows its prerequisites in each department's plan, what taking it unlocks and who teaches it
+this term at each campus, an instructor's page what they teach, and `/prerequisites` walks a
+plan's whole graph: what each course needs, the longest chain of courses behind it, and what
+waits on it. `/plan` is the first thing a student uses for themselves: they mark what they have
+passed and what they are taking now, and every course of their plan reads as available, not
+available or uncertain for next term, with each rule behind it, in the browser and logged out.
+Every page has been checked at 360px. Nothing is deployed and the scrapers that need live
+endpoints are not written, so this is not yet a thing to send a student.
 
-**In progress since 2026-12-06** (PLAN §9): three departments with a plan each replace cohorts,
-and Turso replaces Neon. Until that lands, what follows describes the cohort model the code
-still runs.
+**Moved to Turso and to departments, 2026-12-07** (PLAN §9). CS, IS and IT each have their own
+plan, the site shows each department's current one, and the code speaks libSQL. The Turso
+database holds nothing yet: loading it is the next step, and the plan import waits on the
+Banner codes Khalid is to give in `packages/core/src/departments.ts`.
 
 ---
 
@@ -32,46 +29,54 @@ still runs.
 
 Every registration period the same questions go round the same group chats. Which of the
 electives should I take? Is this one hard? Can I take these two together? Who teaches it? What
-are the prerequisites for *my* admission year? The answers exist, scattered across a Banner
-portal, four department pages, two rating sites, a Box folder, and the memory of students who
-already took the course.
+are the prerequisites in *my* department? The answers exist, scattered across a Banner portal,
+four department pages, two rating sites, a Box folder, and the memory of students who already
+took the course.
 
-The part that genuinely needs software is narrow: **prerequisites are versioned by admission
-cohort**, and working out what one specific student is eligible for is fiddly enough to be
-worth automating. Everything else is a data-collection problem wearing a software costume.
+The part that genuinely needs software is narrow: **each department has its own plan, with its
+own prerequisites, and a new plan replaces the old one**, and working out what one specific
+student is eligible for is fiddly enough to be worth automating. Everything else is a
+data-collection problem wearing a software costume.
 
 ---
 
 ## Quick start
 
-Requires Node 22+, pnpm 9+, and Postgres 14+ (local, or Docker).
+Requires Node 22+ and pnpm 9+. No database server: the address in `.env.example` is a SQLite
+file at the repo root, and the tests run on libSQL in memory.
 
 ```bash
 pnpm install
-cp .env.example .env            # then set DATABASE_URL; the CLIs read it directly
-docker compose up -d --wait     # Postgres 16, the same image CI uses
-
-pnpm db:migrate                 # apply schema
+cp .env.example .env            # a file: address, so nothing here reaches Turso
+pnpm db:migrate                 # creates nahj.db and applies the schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 569 tests, no database server, no network
+pnpm test                       # 692 tests, no database server, no network
 pnpm dev                        # http://localhost:3000
 ```
 
-With a database up, an official plan capture goes in like this. The cohort is given and
-checked against what the page says, and a capture whose blocks do not add up to the totals
-the report states about itself is refused before anything is written:
+An official plan capture goes in like this. The year is given and checked against what the
+page says, a capture whose blocks do not add up to the totals the report states about itself is
+refused before anything is written, and each department's own programme becomes that
+department's plan:
 
 ```bash
-pnpm nahj plan read   "1447 CCIS first sem plan.pdf"                 # look first
-pnpm nahj plan import "1447 CCIS first sem plan.pdf" --cohort 1447   # then write
+pnpm nahj plan read   "1447 CCIS first sem plan.pdf"               # look first
+pnpm nahj plan import "1447 CCIS first sem plan.pdf" --year 1447   # then write
 ```
 
-Importing the same file twice leaves the database as one import would.
+Importing the same file twice leaves the database as one import would. A report with a later
+year supersedes the department's current plan, which is kept whole as history. One with the
+same year updates it in place, unless it adds or drops a course: then the import stops, and
+`--update` is how to say the new list is right, which deletes the dropped courses' rules with
+them. Which programme is which department's plan, and each department's Banner codes, live in
+`packages/core/src/departments.ts`, on Khalid's word only, and the import refuses a department
+whose codes are not there yet.
 
 The plan report carries no prerequisite column, so after that import no course has any
 prerequisites recorded and the pages say exactly that. They come from Banner's own
 prerequisite table, the rules registration checks, captured per course by a tool that stays
-outside the repo and imported into every catalog that holds the course:
+outside the repo and imported into every current plan that holds the course, so a new current
+plan needs it run again:
 
 ```bash
 pnpm nahj banner prereqs banner-prerequisites-144810.json --term 144810 --dry-run   # look first
@@ -86,11 +91,10 @@ The two-semester schedule sheet, the department's CS document, was the source be
 still reads with `pnpm nahj schedule read`. Where both give a course's rules, Banner's stand
 (Khalid, 2026-10-13), and a later `schedule import` leaves those courses alone and names them.
 
-The 1445 and transit plans take their prerequisites from the ABET syllabi instead, by
-`pnpm nahj syllabus import <file.pdf> --program <code> --cohort <year>`, which works the same
-way. It needs that cohort's plan imported first, and the 1444 and 1445 plan PDFs on disk are
-excerpts of their reports, so none is yet. Either would also wait for the site to cover its
-cohort, which today is 1448 alone.
+The ABET syllabi give the 1445 and transit programmes' rules, and `pnpm nahj syllabus read`
+still reads them. `pnpm nahj syllabus import <file.pdf> --department <code> --year <year>`
+writes only into a department's current plan of that year, so today it has nowhere to write:
+the transit programmes are dropped, and a 1445 plan would be history, which is never edited.
 
 Banner's own listings are the other source, and cover every college. Each term two files come
 from a hand-run scraper, a course listing and a section listing, and are imported courses first
@@ -103,7 +107,7 @@ pnpm nahj banner sections sections_144810.json --term 144810
 ```
 
 Then `pnpm dev` and open `/programmes`. The pages read from the database, so they need
-`DATABASE_URL`, and so does the production build: the home page and the lists at
+`TURSO_DATABASE_URL`, and so does the production build: the home page and the lists at
 `/programmes`, `/prerequisites` and `/plan` are built from it. In production every page is then
 held for an hour and rebuilt in the background, apart from the two search pages, which render
 per request and hold their reads for the hour instead. A visit costs the database nothing while
@@ -112,69 +116,66 @@ rebuilds each page on its next visit, whenever `SITE_URL` and `REVALIDATE_SECRET
 deployed site, and the hour brings it round otherwise. After a write no command made, such as
 the SQL files below, `pnpm nahj site refresh` tells the site the same way.
 
-`docker-compose.yml` is only for local work. Skip it if you already have Postgres on
-port 5432, and point `DATABASE_URL` at that instead.
-
-`pg_trgm`, `unaccent` and `pgcrypto` must be available. They are enabled by the first
-migration and all three are present on Neon's free tier. `pg_trgm` is not optional: Arabic
-instructor matching uses its similarity operator.
+Search needs nothing installed: libSQL builds in FTS5, whose trigram index finds Arabic
+substrings. `docker-compose.yml` is the Postgres the code ran on before the move, and nothing
+reads it now; it is Khalid's to retire with the Postgres migrations (PLAN §9).
 
 ### Deploying
 
-Vercel serves the site and Neon holds the database. PLAN §1 lists the accounts, and the
-unchecked items there come first.
+Vercel serves the site and Turso holds the database, both in Frankfurt: Turso's database is in
+`aws-eu-central-1`, and `apps/web/vercel.json` runs the functions in `fra1`. PLAN §1 lists the
+accounts, and the unchecked items there come first.
 
-1. **Neon.** Create the project and copy its pooled connection string, the one whose host
-   contains `-pooler`. Keep `sslmode=require`, and drop `channel_binding=require` if the
-   console added it: the driver passes unknown parameters to the server, which refuses them.
+1. **Turso.** The database exists (2026-12-07), with two tokens. The full-access one goes only
+   in `.env` on Khalid's machine, as `TURSO_AUTH_TOKEN` beside the `libsql://` address in
+   `TURSO_DATABASE_URL`, because the imports write. The read-only one is for Vercel and the
+   keep-alive job, neither of which ever writes.
 2. **Load it from your own machine**, where the capture files are, since none of them is in the
-   repository. The URL goes inline, as everywhere else. This order, run against an empty
-   database on 2026-10-29, rebuilt the local one exactly, down to which instructor each section
-   names:
+   repository. With `.env` naming Turso, each of these writes to it:
 
    ```bash
-   DATABASE_URL='postgresql://...' pnpm db:migrate
-   DATABASE_URL='postgresql://...' pnpm nahj plan import "1447 CCIS first sem plan.pdf" --cohort 1447
-   DATABASE_URL='postgresql://...' pnpm nahj banner courses courses_144810.json --term 144810
-   DATABASE_URL='postgresql://...' pnpm nahj banner sections sections_144810.json --term 144810
-   DATABASE_URL='postgresql://...' pnpm nahj banner prereqs banner-prerequisites-144810-2026-10-11.json --term 144810
-   DATABASE_URL='postgresql://...' pnpm nahj unirate import imamu_doctors_full.json
-   DATABASE_URL='postgresql://...' pnpm nahj unirate import unirate_imamu_instructors.json
+   pnpm db:migrate
+   pnpm nahj plan import "1447 CCIS first sem plan.pdf" --year 1447
+   pnpm nahj banner courses courses_144810.json --term 144810
+   pnpm nahj banner sections sections_144810.json --term 144810
+   pnpm nahj banner prereqs banner-prerequisites-144810-2026-10-11.json --term 144810
+   pnpm nahj unirate import imamu_doctors_full.json
+   pnpm nahj unirate import unirate_imamu_instructors.json
    ```
 
-   The course listing goes before the prerequisites: Banner's rules name old plans' courses,
-   and only the listing holds those, so without it their requirements arrive flagged. Both
-   unirate captures go in, the August hand capture first: 69 people are only in it, and the
-   sections that name them link to nobody without it.
+   The plan import waits on the codes in `packages/core/src/departments.ts`. The course listing
+   goes before the prerequisites: Banner's rules name old plans' courses, and only the listing
+   holds those, so without it their requirements arrive flagged. Both unirate captures go in,
+   the August hand capture first: 69 people are only in it, and the sections that name them
+   link to nobody without it.
 
-   Then link term 144810's sections to instructors with the two SQL files kept with that term's
-   Banner files, in this order and after both unirate imports. They are files rather than a
-   command on purpose, because a term's names are reviewed once. Any `psql` will run them, the
-   local container's included:
+   To try the run on a copy first, set the address in front of each command. A variable
+   already set wins over `.env`, so these write to `nahj.db` at the repo root and Turso is not
+   touched:
 
    ```bash
-   docker exec -i nahj-postgres psql 'postgresql://...' -v ON_ERROR_STOP=1 < link-instructors-144810.sql
-   docker exec -i nahj-postgres psql 'postgresql://...' -v ON_ERROR_STOP=1 < merge-reviewed-144810.sql
+   TURSO_DATABASE_URL=file:nahj.db pnpm db:migrate
+   TURSO_DATABASE_URL=file:nahj.db pnpm nahj plan import "1447 CCIS first sem plan.pdf" --year 1447
    ```
 
-   Without them every name on the course and instructor pages shows as printed, linked to no one.
+   Term 144810's sections were linked to instructors on Postgres by two SQL files kept with that
+   term's Banner files, after both unirate imports. They are files rather than a command on
+   purpose, because a term's names are reviewed once. They are Postgres SQL, so they are redone
+   for SQLite before they run on Turso. Until then every name on the course and instructor pages
+   shows as printed, linked to no one.
 
 3. **Vercel.** Import the repository with Root Directory `apps/web`; Vercel finds the pnpm
-   workspace above it and runs `next build`. Set `DATABASE_URL` to the same pooled string,
-   `SITE_URL` to the production address and `REVALIDATE_SECRET` to a long random string, for
-   Production and Preview alike, since every build reads the database. Functions run in
-   Frankfurt (`fra1`), which `apps/web/vercel.json` sets: Neon's project is there, and Turso's
-   database will be.
-4. **Push.** Every push to `main` deploys.
+   workspace above it and runs `next build`. Set `TURSO_DATABASE_URL` to the `libsql://`
+   address and `TURSO_AUTH_TOKEN` to the read-only token, `SITE_URL` to the production address
+   and `REVALIDATE_SECRET` to a long random string, for Production and Preview alike, since
+   every build reads the database.
+4. **Push.** Every push to `main` deploys. Until steps 2 and 3 are done the build fails, as every
+   build so far has, and nothing is served.
 5. **Check** that `/robots.txt` and `/sitemap.xml` name the production address rather than
-   localhost, and that `/prerequisites` lists the programmes.
+   localhost, and that `/prerequisites` lists the departments.
 
-From then on an import names the site as well as the database, so the site shows it at once:
-
-```bash
-DATABASE_URL='postgresql://...' SITE_URL='https://...' REVALIDATE_SECRET='...' \
-  pnpm nahj banner sections sections_144810.json --term 144810
-```
+From then on, with `SITE_URL` and `REVALIDATE_SECRET` in `.env` beside the database, an import
+tells the site as well as writing the database, so the site shows it at once.
 
 Share only the production address. Vercel's per-deployment URLs carry the account name, and
 preview deployments should stay behind its deployment protection, which is on by default.
@@ -186,8 +187,10 @@ preview deployments should stay behind its deployment protection, which is on by
 ```
 apps/web/              Next.js 15 App Router, RTL and Arabic-first, Tailwind v4
 packages/core/         PURE: no DB, no network, no LLM. Where correctness lives.
-packages/db/           Drizzle schema, numbered SQL migrations, migrator, importer;
-                       turso/ is the approved SQLite schema, not yet applied
+packages/db/           libSQL client, migrator, typed queries and the importers;
+                       turso/migrations/ is the SQLite series, the approved
+                       schema first, and migrations/ the 17 Postgres ones,
+                       kept until they are archived
 packages/pipeline/     Scrapers, normalisers and the nahj CLI             (S1)
 packages/llm/          Thin OpenRouter client + typed model registry
 data/course-profiles/  Field reference only; profiles live in the DB    (S3)
@@ -197,17 +200,19 @@ data/course-profiles/  Field reference only; profiles live in the DB    (S3)
 
 ## The parts worth knowing about
 
-### Prerequisites are versioned by cohort
+### Prerequisites belong to a department's plan
 
-They do **not** attach to courses. They attach to a `catalog`, and a catalog is the pair
-`(program, admission_year)`. A student admitted in 1444 and one admitted in 1447 take the same
-course under different rules, and a generic course catalog cannot express that.
+They do **not** attach to courses. They attach to a `plan`, and a plan belongs to one
+department: CS, IS and IT each have their own courses, prerequisites and electives (Khalid,
+2026-12-06), so a rule Banner states once for a course two departments share is stored in each
+department's plan. Nothing is keyed on an admission year. A plan's stated year says which
+edition of the report it is, and nothing more.
 
-The site covers one cohort for now: students admitted in 1448, who have no plan of their own
-and read the 1447 one (Khalid, 2026-10-29). Everyone admitted earlier, 1447 included, is told
-their plan may differ and is not covered yet. That is a filter on what is shown, in
-`apps/web/src/lib/cohort.ts`, rather than a change to what is stored, so the model above stays
-whole and adding a cohort later is an import and a wider filter.
+A department has one current plan. When the university publishes a new one, the import makes
+it current and keeps the old one whole as history, and the database itself refuses any write
+under a superseded plan, so history cannot be edited by accident. The site shows each
+department's current plan, at `/programmes/CS` and the like, and every page of plan data names
+the year and tells a student on an older plan that theirs may differ.
 
 Rules are stored as boolean expressions, because that is what they are:
 
@@ -251,7 +256,7 @@ reads as not told.
 
 ### What a student may take is read in their browser
 
-`/plan/[code]/1447` sends the page its plan and rules once, and everything after that happens in
+`/plan/CS` sends the page its plan and rules once, and everything after that happens in
 the browser. The page is held for the hour like the others, since nothing on it depends on who
 is looking: the ticks are restored from the browser after it loads. A student marks each course
 passed or taking now, and every other course is read again by `evaluate()` and `verdict()`, once
@@ -264,7 +269,8 @@ the ticks into completed courses, and it is tested on its own, since the right f
 the wrong input is still a wrong verdict. A tick is the weakest pass, a D, which meets every
 minimum Banner prints for the 1447 plans; hours are the ticked courses' credits, which can only
 undercount; and a level is asked for only on a plan with a level rule, which none has yet.
-Ticks stay in `localStorage`, one key per catalog, and never reach a server or a URL.
+Ticks stay in `localStorage`, one key per plan, and never reach a server or a URL. A new plan
+therefore starts with nothing ticked; whether ticks should carry over is Khalid's to decide.
 
 ### The same professor has three different names
 
@@ -316,7 +322,9 @@ unrated, never as a zero, which is 507 of the 3,738 in the current capture.
 
 Numbered SQL, applied in order, checksummed in `schema_migration`. Editing an applied
 migration is an error, not a convenience: the migrator refuses to run, and an editor hook
-blocks the edit. Schema changes mean a new numbered file.
+blocks the edit. Schema changes mean a new numbered file. The series that runs is
+`packages/db/turso/migrations/`, whose first file is the schema Khalid approved on 2026-12-07.
+The 17 Postgres migrations no longer run, and stay untouched until they are archived.
 
 ### Model capability is typed
 
@@ -337,10 +345,10 @@ pnpm lint
 
 Tests concentrate on the parts that must never be wrong: prerequisite parsing, eligibility
 evaluation and the plan page's mapping into it, Arabic name folding, and the source-text fold
-every Arabic source passes through. The Turso schema's own tests load it into libSQL in memory and
-check what it promises: plan history, one current plan per department, and ratings kept per
-profile. CI additionally applies the migrations to a real Postgres
-and asserts the Drizzle schema has not drifted from the SQL.
+every Arabic source passes through. The database code is tested on libSQL in memory, inside the
+same run: the schema's promises (plan history, one current plan per department, ratings kept
+per profile), the migrator, every importer and the queries the pages make. CI then migrates an
+empty file and builds the site against it.
 
 ---
 

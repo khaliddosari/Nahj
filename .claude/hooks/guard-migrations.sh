@@ -22,7 +22,10 @@ path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty' 2>/dev/null
 # Pure bash rather than tr: the tr form needs an unescaped backslash, which
 # GNU tr warns about on every call, so it printed noise on every edit.
 backslash='\'
+# Both series: the SQLite one that runs on Turso, and the 17 Postgres ones,
+# which stay untouched until they are archived.
 case "${path//"$backslash"//}" in
+  */packages/db/turso/migrations/*.sql|packages/db/turso/migrations/*.sql) ;;
   */packages/db/migrations/*.sql|packages/db/migrations/*.sql) ;;
   *) exit 0 ;;
 esac

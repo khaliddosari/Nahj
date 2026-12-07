@@ -10,7 +10,6 @@
     "@nahj/core": "workspace:*",
     "@nahj/db": "workspace:*",
     "@nahj/llm": "workspace:*",
-    "drizzle-orm": "^0.38.2",
     "exceljs": "^4.4.0",
     "pdfjs-dist": "^6.3.289"
   }

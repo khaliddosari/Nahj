@@ -1,8 +1,7 @@
 import {
-  catalogByProgramme,
-  catalogPrerequisites,
-  type CatalogCourseRow,
   electivePools,
+  planPrerequisites,
+  type PlanCourseRow,
   prerequisiteCapture,
   requiredCourses,
   sourceFreshness,
@@ -10,12 +9,13 @@ import {
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 
-import { CohortNote } from "@/components/cohort";
 import { Empty } from "@/components/panel";
+import { PlanNote } from "@/components/plan-note";
 import { PlanTicker, type TickerCourse, type TickerSection } from "@/components/plan-ticker";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
-import { COHORT, PLAN_YEAR } from "@/lib/cohort";
 import { db } from "@/lib/db";
+import { planFor } from "@/lib/department";
+import { planName, planPath } from "@/lib/plan-path";
 import { savedKey } from "@/lib/plan";
 
 // Held like any other page: the ticks live in the browser, so the page it
@@ -28,54 +28,40 @@ export function generateStaticParams() {
   return [];
 }
 
-async function load(code: string, cohort: string) {
-  const admissionYear = Number(cohort);
-  if (admissionYear !== PLAN_YEAR) return null;
-  return catalogByProgramme(db(), decodeURIComponent(code), admissionYear);
-}
-
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ code: string; cohort: string }>;
-}) {
-  const { code, cohort } = await params;
-  const programme = await load(code, cohort);
-  if (!programme) return { title: "خطة غير معروفة" };
+export async function generateMetadata({ params }: { params: Promise<{ department: string }> }) {
+  const { department } = await params;
+  const plan = await planFor(department, "plan");
+  if (!plan) return { title: "خطة غير معروفة" };
   return {
-    title: `ماذا أسجّل: ${programme.programNameAr} ${programme.admissionYear}`,
-    description: `علّم ما اجتزته من خطة ${programme.programNameAr} لترى ما يتاح لك في الفصل القادم، لدفعة ${COHORT}`,
+    title: `ماذا أسجّل: ${planName(plan)} ${plan.statedYear ?? ""}`.trim(),
+    description: `علّم ما اجتزته من خطة ${planName(plan)} لترى ما يتاح لك في الفصل القادم`,
   };
 }
 
-export default async function PlanPage({
-  params,
-}: {
-  params: Promise<{ code: string; cohort: string }>;
-}) {
-  const { code, cohort } = await params;
-  const programme = await load(code, cohort);
-  if (!programme) notFound();
+export default async function PlanPage({ params }: { params: Promise<{ department: string }> }) {
+  const { department } = await params;
+  const plan = await planFor(department, "plan");
+  if (!plan) notFound();
 
   const handle = db();
   const [required, pools, sources, rules, capture] = await Promise.all([
-    requiredCourses(handle, programme.catalogId),
-    electivePools(handle, programme.catalogId),
+    requiredCourses(handle, plan.planId),
+    electivePools(handle, plan.planId),
     sourceFreshness(handle),
-    catalogPrerequisites(handle, programme.catalogId),
-    prerequisiteCapture(handle, programme.programCode, programme.admissionYear),
+    planPrerequisites(handle, plan.planId),
+    prerequisiteCapture(handle, plan),
   ]);
 
   // A course in two places gets its row in the first and a pointer in the
   // second, so it carries one mark and every link has one target.
   const courses: TickerCourse[] = [];
-  const place = (listed: readonly Pick<CatalogCourseRow, "code" | "titleAr" | "credits">[]) => {
+  const place = (listed: readonly Pick<PlanCourseRow, "code" | "titleAr" | "credits">[]) => {
     const own = listed.filter((course) => !courses.some((placed) => placed.code === course.code));
     for (const course of own) {
       courses.push({
         code: course.code,
         titleAr: course.titleAr,
-        credits: course.credits === null ? null : Number(course.credits),
+        credits: course.credits,
         groups: rules.get(course.code) ?? null,
       });
     }
@@ -85,7 +71,7 @@ export default async function PlanPage({
     };
   };
 
-  const byLevel = new Map<number | null, CatalogCourseRow[]>();
+  const byLevel = new Map<number | null, PlanCourseRow[]>();
   for (const course of required) byLevel.set(course.level, [...(byLevel.get(course.level) ?? []), course]);
   const sections: TickerSection[] = [
     ...[...byLevel.keys()]
@@ -106,21 +92,19 @@ export default async function PlanPage({
     })),
   ];
 
-  const programmePath = `${encodeURIComponent(programme.programCode)}/${programme.admissionYear}`;
-
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:py-12">
       <FreshnessBanner sources={sources} />
 
       <header className="mb-6">
         <p className="text-xs text-muted-foreground">
-          {programme.programCode} · خطة{" "}
-          <span dir="ltr" className="font-mono tabular-nums">{programme.admissionYear}</span>
+          {plan.department} · خطة{" "}
+          <span dir="ltr" className="font-mono tabular-nums">{plan.statedYear}</span>
         </p>
         <h1 className="font-brand text-3xl font-black">ماذا أسجّل؟</h1>
         <p className="mt-1 text-sm">
-          <Link className="underline underline-offset-2" href={`/programmes/${programmePath}`}>
-            {programme.programNameAr}
+          <Link className="underline underline-offset-2" href={planPath("programmes", plan)}>
+            {planName(plan)}
           </Link>
         </p>
         <p className="mt-2 max-w-prose text-sm text-muted-foreground">
@@ -129,11 +113,11 @@ export default async function PlanPage({
           مكان، ولا يلزمك حساب.
         </p>
         <p className="mt-2 text-sm">
-          <Link className="underline underline-offset-2" href={`/prerequisites/${programmePath}`}>
+          <Link className="underline underline-offset-2" href={planPath("prerequisites", plan)}>
             سلاسل المتطلبات في هذه الخطة
           </Link>
         </p>
-        <CohortNote />
+        <PlanNote statedYear={plan.statedYear} />
       </header>
 
       {rules.size === 0 ? (
@@ -143,7 +127,7 @@ export default async function PlanPage({
         </Empty>
       ) : (
         <PlanTicker
-          storageKey={savedKey(programme.programCode, programme.admissionYear)}
+          storageKey={savedKey(plan.planId)}
           courses={courses}
           sections={sections}
         />
@@ -167,7 +151,8 @@ export default async function PlanPage({
       ) : null}
       <Provenance
         source="banner_catalog"
-        capturedAt={programme.capturedAt}
+        capturedAt={plan.capturedAt}
+        url={plan.sourceUrl}
         note="المقررات ومستوياتها ومجموعات الاختيار وساعاتها من تقرير الخطط الدراسية."
       />
     </main>

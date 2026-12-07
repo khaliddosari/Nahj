@@ -1,5 +1,5 @@
--- Approved by Khalid, 2026-12-07. Nothing applies or reads this yet; README.md
--- beside it says what it decides and what has been ruled on it.
+-- Approved by Khalid, 2026-12-07, and the first migration of the SQLite series.
+-- ../README.md says what it decides and what has been ruled on it.
 --
 -- SQLite as libSQL runs it on Turso (3.45.1). Every table is STRICT, so a value
 -- of the wrong type is refused instead of stored. Times are INTEGER milliseconds

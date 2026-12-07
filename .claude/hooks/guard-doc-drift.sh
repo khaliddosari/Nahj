@@ -129,7 +129,7 @@ while read -r migration; do
         && note "$migration renames or drops \`$old\`, but $doc still refers to it."
     done
   done <<< "$(grep -oiE 'RENAME[[:space:]]+COLUMN[[:space:]]+[a-z0-9_]+|DROP[[:space:]]+COLUMN[[:space:]]+(IF[[:space:]]+EXISTS[[:space:]]+)?[a-z0-9_]+' "$migration" 2>/dev/null | awk '{print $NF}' | tr -d '\r' | sort -u)"
-done <<< "$(printf '%s\n' "$staged" | grep -E '^packages/db/migrations/.*\.sql$')"
+done <<< "$(printf '%s\n' "$staged" | grep -E '^packages/db/(turso/)?migrations/.*\.sql$')"
 
 # --- a hardcoded test count in the docs must still be true -----------------
 # The only check here that costs real time, and the only one that has drifted
@@ -204,7 +204,7 @@ surfaces=""
 surface() { case "$surfaces" in *"$1"*) ;; *) surfaces="${surfaces}  - $1"$'\n' ;; esac; }
 while read -r f; do
   case "$f" in
-    packages/db/migrations/*|packages/db/src/schema.ts)
+    packages/db/turso/migrations/*|packages/db/migrations/*)
       surface "schema changed: does CLAUDE.md still describe these tables and invariants correctly?" ;;
     packages/core/*)
       surface "packages/core changed: it holds P1. Do the eight invariants still say what the code does?" ;;

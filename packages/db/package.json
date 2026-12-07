@@ -9,11 +9,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@nahj/core": "workspace:*",
-    "drizzle-orm": "^0.38.2",
-    "postgres": "^3.4.5"
-  },
-  "devDependencies": {
-    "@libsql/client": "^0.18.0"
+    "@libsql/client": "^0.18.0",
+    "@nahj/core": "workspace:*"
   }
 }

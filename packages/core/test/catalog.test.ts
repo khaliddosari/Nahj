@@ -10,7 +10,7 @@ const HEADER: PlanHeader = {
   programCode: "بكا-عال حاسب",
   programNameAr: "بكالوريوس علوم الحاسب",
   collegeNameAr: "علوم الحاسب والمعلومات",
-  admissionYear: 1447,
+  statedYear: 1447,
   totalCourses: 46,
   totalCredits: 135,
 };
@@ -80,7 +80,7 @@ describe("normalisePlan", () => {
 
   it("carries the catalog key, which is programme and admission year", () => {
     expect(draft.programCode).toBe("بكا-عال حاسب");
-    expect(draft.admissionYear).toBe(1447);
+    expect(draft.statedYear).toBe(1447);
   });
 
   it("lists every course once, whichever block it came from", () => {

@@ -33,14 +33,15 @@ import {
   type BannerRejection,
 } from "@nahj/core";
 import {
-  catalogCourseCodes,
   connect,
+  currentPlans,
+  type Database,
   finishRun,
   importBannerCatalog,
   importBannerSections,
   importPrerequisites,
-  listProgrammes,
-  putSnapshot,
+  planCourseCodes,
+  putSnapshots,
   startRun,
   type SourceKindValue,
 } from "@nahj/db";
@@ -106,7 +107,7 @@ function bySubject(rows: readonly unknown[], field: string): Map<string, unknown
 }
 
 async function snapshotBySubject(
-  db: Parameters<typeof putSnapshot>[0],
+  db: Database,
   runId: number,
   source: SourceKindValue,
   prefix: string,
@@ -115,14 +116,19 @@ async function snapshotBySubject(
   field: string,
   fetchedAt: Date,
 ): Promise<{ written: number; unchanged: number }> {
-  let written = 0;
-  let unchanged = 0;
-  for (const [subject, group] of bySubject(rows, field)) {
-    const result = await putSnapshot(db, { runId, source, key: `${prefix}:${subject}`, url, payload: group, fetchedAt });
-    if (result.inserted) written++;
-    else unchanged++;
-  }
-  return { written, unchanged };
+  const results = await putSnapshots(
+    db,
+    [...bySubject(rows, field)].map(([subject, group]) => ({
+      runId,
+      source,
+      key: `${prefix}:${subject}`,
+      url,
+      payload: group,
+      fetchedAt,
+    })),
+  );
+  const written = results.filter((result) => result.inserted).length;
+  return { written, unchanged: results.length - written };
 }
 
 export async function bannerCourses(argv: readonly string[]): Promise<void> {
@@ -168,6 +174,12 @@ export async function bannerCourses(argv: readonly string[]): Promise<void> {
     console.log(`\nwrote ${result.inserted} new courses and updated ${result.updated}`);
     if (result.keptNewer > 0) console.log(`  ${result.keptNewer} courses already carry facts from a newer listing and were left as they were`);
     console.log(`  ${snapshots.written} subject snapshots written, ${snapshots.unchanged} unchanged`);
+    if (result.departmentsWithoutCollege.length > 0) {
+      console.log(
+        `  ${result.departmentsWithoutCollege.length} departments Banner lists without a college, so their courses are filed under none: ` +
+          result.departmentsWithoutCollege.join(", "),
+      );
+    }
     if (result.creditDisagreements.length > 0) {
       console.log(`  ${result.creditDisagreements.length} courses where a plan and Banner state different credits (the plan's stand):`);
       for (const item of result.creditDisagreements.slice(0, 15)) console.log(`    ${item.code}  plan ${item.plan}, Banner ${item.banner}`);
@@ -265,11 +277,13 @@ interface PrerequisiteCapture {
 
 /**
  * Banner's prerequisite table, the rules registration checks. Khalid's ruling
- * of 2026-10-13: it is the source for every catalog that holds the course,
- * replacing a schedule sheet's rules where both exist. The table is per
- * course, so every catalog gets the same rules, each checked against its own
- * courses, and a dry run still reads the catalogs to show what would be
- * flagged. The capture states its own time, which `--captured` overrides.
+ * of 2026-10-13: it is the source for every current plan that holds the
+ * course, replacing a schedule sheet's rules where both exist. The table is
+ * per course and the rules are stored per department (2026-12-06), so each
+ * department's current plan gets its own copy, checked against that plan's
+ * courses, and a dry run still reads the plans to show what would be flagged.
+ * A plan that is history keeps the rules it had. The capture states its own
+ * time, which `--captured` overrides.
  */
 export async function bannerPrereqs(argv: readonly string[]): Promise<void> {
   const options = parseArgs(argv, "nahj banner prereqs <prerequisites.json> --term <code> [--captured <date>] [--dry-run]");
@@ -325,15 +339,15 @@ export async function bannerPrereqs(argv: readonly string[]): Promise<void> {
 
     let written = 0;
     let flagged = 0;
-    for (const programme of await listProgrammes(db)) {
-      const held = await catalogCourseCodes(db, programme.catalogId);
+    for (const plan of await currentPlans(db)) {
+      const held = await planCourseCodes(db, plan.planId);
       const draft = normaliseBannerPrerequisites(courses, held);
       if (draft.covered.length === 0) continue;
 
       const review = draft.groups.filter((group) => group.needsReview);
       const uncovered = [...held].filter((code) => !draft.covered.includes(code));
       console.log(
-        `\n  ${programme.programCode} ${programme.admissionYear}: ${draft.covered.length} courses, ` +
+        `\n  ${plan.department}, the ${plan.statedYear} plan: ${draft.covered.length} courses, ` +
           `${draft.groups.length} requirements, ${review.length} flagged for review`,
       );
       for (const group of review) console.log(`    ${group.courseCode}  ${group.noteAr}`);
@@ -344,7 +358,7 @@ export async function bannerPrereqs(argv: readonly string[]): Promise<void> {
       if (runId !== null) {
         const result = await importPrerequisites(
           db,
-          programme.catalogId,
+          plan.planId,
           draft.groups,
           "banner_prerequisites",
           draft.covered,

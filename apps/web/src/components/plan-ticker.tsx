@@ -34,7 +34,7 @@ export interface TickerCourse {
   readonly code: string;
   readonly titleAr: string | null;
   readonly credits: number | null;
-  /** Null when nothing is recorded for this course in this catalog. */
+  /** Null when nothing is recorded for this course in this plan. */
   readonly groups: readonly PrerequisiteGroupRow[] | null;
 }
 
@@ -214,7 +214,7 @@ export function PlanTicker({
     );
     return [...new Set(listed)].sort((a, b) => a - b);
   }, [sections]);
-  // Asked only where a rule reads them: none of the 1447 catalogs has one, and
+  // Asked only where a rule reads them: none of the 1447 plans has one, and
   // a question no rule needs is a question a student answers for nothing.
   const anyRule = (has: (group: RuleGroup) => boolean) =>
     [...rules.values()].some((groups) => groups?.some(has) ?? false);

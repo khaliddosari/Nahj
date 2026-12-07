@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # Destructive commands, and anything aimed at production.
 #
-# The DATABASE_URL check is the important one: a non-localhost host is Neon,
-# and a reset against Neon is not recoverable from here.
+# The TURSO_DATABASE_URL check is the important one: anything but a file: or
+# :memory: address is Turso, and a destructive statement against Turso is not
+# recoverable from here.
+#
+# It sees the variable only when it is set in the environment the agent runs
+# in. The CLI also reads .env, which no hook reads, so a command that should
+# not reach Turso sets a file: address itself.
 set -uo pipefail
 
 input=$(cat)
@@ -28,11 +33,15 @@ printf '%s' "$cmd" | grep -Eq 'rm[[:space:]]+(-[a-zA-Z]*[rR][a-zA-Z]*[fF]|-[a-zA
 printf '%s' "$cmd" | grep -Eq 'git[[:space:]]+push([[:space:]]|$)' \
   && deny "git push. Khalid runs every push. Commit locally and say what is ready."
 
-# Production database protection.
-if [ -n "${DATABASE_URL:-}" ] && ! printf '%s' "$DATABASE_URL" | grep -Eq '@(localhost|127\.0\.0\.1|::1)'; then
-  printf '%s' "$cmd" | grep -Eiq 'drop[[:space:]]+(schema|database)|db:reset|truncate[[:space:]]+table' \
-    && deny "destructive SQL while DATABASE_URL points at a non-localhost host (that is Neon)."
-  printf '%s' "$cmd" | grep -Eq 'nahj[[:space:]]+scrape' \
-    && deny "scraping into the production database. Point DATABASE_URL at localhost first."
-fi
+# Production database protection. SQLite has no TRUNCATE: a DELETE FROM is how
+# a table is emptied there.
+case "${TURSO_DATABASE_URL:-}" in
+  ""|file:*|:memory:) ;;
+  *)
+    printf '%s' "$cmd" | grep -Eiq 'drop[[:space:]]+(table|index|trigger|view)|delete[[:space:]]+from|db:reset' \
+      && deny "destructive SQL while TURSO_DATABASE_URL points at Turso."
+    printf '%s' "$cmd" | grep -Eq 'nahj[[:space:]]+scrape' \
+      && deny "scraping into the production database. Point TURSO_DATABASE_URL at a file: address first."
+    ;;
+esac
 exit 0

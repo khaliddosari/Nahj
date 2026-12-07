@@ -29,9 +29,9 @@ describe("command table", () => {
 
 describe("resolve", () => {
   it("matches a two-word command and returns the rest", () => {
-    const match = resolve(["plan", "import", "a.pdf", "--cohort", "1447"]);
+    const match = resolve(["plan", "import", "a.pdf", "--year", "1447"]);
     expect(match?.command.name).toBe("plan import");
-    expect(match?.rest).toEqual(["a.pdf", "--cohort", "1447"]);
+    expect(match?.rest).toEqual(["a.pdf", "--year", "1447"]);
   });
 
   it("matches a one-word command", () => {

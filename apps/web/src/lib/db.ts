@@ -1,9 +1,9 @@
 /**
- * One connection for the whole server process.
+ * One client for the whole server process.
  *
- * Next re-evaluates modules on every request in dev, so a fresh pool per
- * request would exhaust Postgres within a few page loads. The handle is
- * cached on globalThis, which survives hot reloads.
+ * Next re-evaluates modules on every request in dev, so a client opened per
+ * module evaluation would be opened per request. The handle is cached on
+ * globalThis, which survives hot reloads.
  */
 import { connect, type Database } from "@nahj/db";
 

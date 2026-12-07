@@ -11,10 +11,11 @@
  * before any of it reaches a student.
  *
  * Output is grouped by programme rather than by page, because a programme is
- * what a catalog is keyed on and it spans more than one page.
+ * what becomes a department's plan and it spans more than one page.
  */
 import {
   type CatalogDraft,
+  departmentOfProgramme,
   normalisePlan,
   parsePlanPage,
   type PlanBlock,
@@ -86,7 +87,11 @@ export async function planRead(argv: readonly string[]): Promise<void> {
 
   for (const draft of drafts) {
     const pools = draft.pools.reduce((total, pool) => total + (pool.chooseCount ?? 0), 0);
-    console.log(`\n  ${draft.programCode}  ${draft.programNameAr}  cohort ${draft.admissionYear}`);
+    const department = departmentOfProgramme(draft.programCode);
+    console.log(
+      `\n  ${draft.programCode}  ${draft.programNameAr}  the ${draft.statedYear ?? "undated"} plan, ` +
+        (department ? `${department.shortCode}'s own` : "no department's own, so an import skips it"),
+    );
     console.log(
       `    ${draft.courses.length} distinct courses, ${draft.requirements.length} required outright, ` +
         `${pools} chosen from ${draft.pools.length} pools`,

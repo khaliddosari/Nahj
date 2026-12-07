@@ -1,20 +1,15 @@
-import {
-  catalogByProgramme,
-  electivePools,
-  prerequisiteCounts,
-  requiredCourses,
-  sourceFreshness,
-} from "@nahj/db";
+import { electivePools, prerequisiteCounts, requiredCourses, sourceFreshness } from "@nahj/db";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 
-import { CohortNote } from "@/components/cohort";
 import { Counted } from "@/components/counted";
 import { Empty, Panel, Pill } from "@/components/panel";
+import { PlanNote } from "@/components/plan-note";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
 import { RULE } from "@/lib/arabic-count";
-import { COHORT, PLAN_YEAR } from "@/lib/cohort";
 import { db } from "@/lib/db";
+import { planFor } from "@/lib/department";
+import { planName, planPath } from "@/lib/plan-path";
 
 export const revalidate = 3600;
 
@@ -24,24 +19,13 @@ export function generateStaticParams() {
   return [];
 }
 
-async function load(code: string, cohort: string) {
-  const admissionYear = Number(cohort);
-  if (admissionYear !== PLAN_YEAR) return null;
-  return catalogByProgramme(db(), decodeURIComponent(code), admissionYear);
-}
-
-// Two programmes share a name, bachelor and تجسير, so the code goes beside it.
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ code: string; cohort: string }>;
-}) {
-  const { code, cohort } = await params;
-  const programme = await load(code, cohort);
-  if (!programme) return { title: "خطة غير معروفة" };
+export async function generateMetadata({ params }: { params: Promise<{ department: string }> }) {
+  const { department } = await params;
+  const plan = await planFor(department, "programmes");
+  if (!plan) return { title: "خطة غير معروفة" };
   return {
-    title: `${programme.programNameAr} (${programme.programCode})`,
-    description: `مقررات خطة ${programme.programNameAr} ومجموعاتها الاختيارية، كما يطبّقها القسم على دفعة ${COHORT}`,
+    title: `${planName(plan)} (${plan.department})`,
+    description: `مقررات خطة ${planName(plan)} ومجموعاتها الاختيارية، الخطة الحالية للقسم`,
   };
 }
 
@@ -60,7 +44,7 @@ function Course({
 }: {
   code: string;
   titleAr: string | null;
-  credits: string | null;
+  credits: number | null;
 }) {
   return (
     <li className="flex items-baseline gap-3 border-b border-border/50 py-2 last:border-0">
@@ -69,28 +53,24 @@ function Course({
       </span>
       <span className="min-w-0 flex-1">{titleAr ?? "بلا عنوان مسجّل"}</span>
       <span dir="ltr" className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
-        {credits === null ? "؟" : Number(credits)}
+        {credits ?? "؟"}
       </span>
     </li>
   );
 }
 
-export default async function CatalogPage({
-  params,
-}: {
-  params: Promise<{ code: string; cohort: string }>;
-}) {
-  const { code, cohort } = await params;
-  const programme = await load(code, cohort);
-  if (!programme) notFound();
+export default async function PlanPage({ params }: { params: Promise<{ department: string }> }) {
+  const { department } = await params;
+  const plan = await planFor(department, "programmes");
+  if (!plan) notFound();
 
   const handle = db();
 
   const [courses, pools, sources, prerequisites] = await Promise.all([
-    requiredCourses(handle, programme.catalogId),
-    electivePools(handle, programme.catalogId),
+    requiredCourses(handle, plan.planId),
+    electivePools(handle, plan.planId),
     sourceFreshness(handle),
-    prerequisiteCounts(handle, programme.catalogId),
+    prerequisiteCounts(handle, plan.planId),
   ]);
 
   const byLevel = new Map<number | null, typeof courses>();
@@ -105,11 +85,11 @@ export default async function CatalogPage({
 
       <header className="mb-6">
         <p className="text-xs text-muted-foreground">
-          {programme.programCode} · خطة{" "}
-          <span dir="ltr" className="font-mono tabular-nums">{programme.admissionYear}</span>
+          {plan.department} · خطة{" "}
+          <span dir="ltr" className="font-mono tabular-nums">{plan.statedYear}</span>
         </p>
-        <h1 className="font-brand text-3xl font-black">{programme.programNameAr}</h1>
-        <CohortNote />
+        <h1 className="font-brand text-3xl font-black">{planName(plan)}</h1>
+        <PlanNote statedYear={plan.statedYear} />
       </header>
 
       <div className="flex flex-col gap-5">
@@ -199,13 +179,13 @@ export default async function CatalogPage({
               </p>
               <div className="flex flex-wrap gap-2">
                 <Link
-                  href={`/plan/${encodeURIComponent(programme.programCode)}/${programme.admissionYear}`}
+                  href={planPath("plan", plan)}
                   className="inline-flex w-fit rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
                 >
                   ماذا أسجّل منها؟
                 </Link>
                 <Link
-                  href={`/prerequisites/${encodeURIComponent(programme.programCode)}/${programme.admissionYear}`}
+                  href={planPath("prerequisites", plan)}
                   className="inline-flex w-fit rounded-lg bg-card px-3 py-1.5 text-sm font-medium ring-1 ring-(--glass-edge)"
                 >
                   استكشف متطلبات كل مقرر
@@ -218,7 +198,8 @@ export default async function CatalogPage({
 
       <Provenance
         source="banner_catalog"
-        capturedAt={programme.capturedAt}
+        capturedAt={plan.capturedAt}
+        url={plan.sourceUrl}
         note="جميع الأرقام أعلاه مأخوذة من تقرير الخطط الدراسية، ويطابق مجموعها ما يعلنه التقرير عن نفسه."
       />
     </main>

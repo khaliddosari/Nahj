@@ -16,10 +16,10 @@
  */
 import { createHash } from "node:crypto";
 
-import { sql } from "drizzle-orm";
+import type { InStatement } from "@libsql/client";
 
 import type { Database } from "./client.js";
-import { rawSnapshot, scrapeRun } from "./schema.js";
+import { chunks, NOW_MS } from "./sql.js";
 
 export type SourceKindValue =
   | "sharepoint_plan"
@@ -42,11 +42,11 @@ export async function startRun(
   source: SourceKindValue,
   triggeredBy: string,
 ): Promise<number> {
-  const [row] = await db
-    .insert(scrapeRun)
-    .values({ source, triggeredBy, status: "running" })
-    .returning({ id: scrapeRun.id });
-  return row!.id;
+  const result = await db.execute({
+    sql: "INSERT INTO scrape_run (source, triggered_by) VALUES (?, ?) RETURNING id",
+    args: [source, triggeredBy],
+  });
+  return Number(result.rows[0]!["id"]);
 }
 
 export async function finishRun(
@@ -56,10 +56,23 @@ export async function finishRun(
   stats: Record<string, unknown>,
   error?: string,
 ): Promise<void> {
-  await db
-    .update(scrapeRun)
-    .set({ status, stats, error: error ?? null, finishedAt: sql`now()` })
-    .where(sql`${scrapeRun.id} = ${runId}`);
+  await db.execute({
+    sql: `UPDATE scrape_run SET status = ?, stats = ?, error = ?, finished_at = ${NOW_MS} WHERE id = ?`,
+    args: [status, JSON.stringify(stats), error ?? null, runId],
+  });
+}
+
+export interface SnapshotInput {
+  readonly runId: number;
+  readonly source: SourceKindValue;
+  readonly key: string;
+  readonly url: string | null;
+  readonly payload: unknown;
+  /**
+   * When the content was captured, for a file taken earlier than it is
+   * imported. Left out, it is now, which is right for a scraper.
+   */
+  readonly fetchedAt?: Date;
 }
 
 export interface SnapshotResult {
@@ -67,39 +80,45 @@ export interface SnapshotResult {
   readonly inserted: boolean;
 }
 
+function snapshotStatement(input: SnapshotInput): InStatement {
+  const payload = JSON.stringify(input.payload);
+  return {
+    sql: `INSERT INTO raw_snapshot (run_id, source, key, url, content_hash, payload, fetched_at)
+          VALUES (?, ?, ?, ?, ?, ?, coalesce(?, ${NOW_MS}))
+          ON CONFLICT (source, key, content_hash) DO NOTHING`,
+    args: [
+      input.runId,
+      input.source,
+      input.key,
+      input.url,
+      contentHash(input.payload),
+      payload,
+      input.fetchedAt ?? null,
+    ],
+  };
+}
+
 /**
  * Append a snapshot unless this exact content is already stored. Returns
  * whether it was new, which is the honest answer to "did anything change".
  */
-export async function putSnapshot(
+export async function putSnapshot(db: Database, input: SnapshotInput): Promise<SnapshotResult> {
+  const result = await db.execute(snapshotStatement(input));
+  return { inserted: result.rowsAffected > 0 };
+}
+
+/**
+ * Many snapshots at once, a few round trips rather than one each: a term's
+ * Banner capture is a snapshot per subject, some 150 of them.
+ */
+export async function putSnapshots(
   db: Database,
-  input: {
-    runId: number;
-    source: SourceKindValue;
-    key: string;
-    url: string | null;
-    payload: unknown;
-    /**
-     * When the content was captured, for a file taken earlier than it is
-     * imported. Left out, it is now, which is right for a scraper.
-     */
-    fetchedAt?: Date;
-  },
-): Promise<SnapshotResult> {
-  const rows = await db
-    .insert(rawSnapshot)
-    .values({
-      runId: input.runId,
-      source: input.source,
-      key: input.key,
-      url: input.url,
-      contentHash: contentHash(input.payload),
-      payload: input.payload as never,
-      ...(input.fetchedAt ? { fetchedAt: input.fetchedAt } : {}),
-    })
-    .onConflictDoNothing({
-      target: [rawSnapshot.source, rawSnapshot.key, rawSnapshot.contentHash],
-    })
-    .returning({ id: rawSnapshot.id });
-  return { inserted: rows.length > 0 };
+  inputs: readonly SnapshotInput[],
+): Promise<SnapshotResult[]> {
+  const results: SnapshotResult[] = [];
+  for (const slice of chunks(inputs, 50)) {
+    const done = await db.batch(slice.map(snapshotStatement), "write");
+    results.push(...done.map((r) => ({ inserted: r.rowsAffected > 0 })));
+  }
+  return results;
 }

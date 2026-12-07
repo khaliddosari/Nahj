@@ -9,7 +9,7 @@ never as an assumption baked into how it is stored: scrape and import the whole 
 keep `college_code` and `department` as real discriminators rather than constants, and never
 default a row to CCIS because CCIS is all we happen to display today. A default that quietly
 asserts a college we never observed is a P2 violation, which is why `instructor.college_code`
-has no default (see migration 012).
+has no default (Postgres migration 012, and the SQLite schema keeps it so).
 
 **No cohorts: three departments, each with its own plan.** Khalid's ruling of 2026-12-06: CS,
 IS and IT each have their own set of courses, prerequisites and electives, and nothing is keyed
@@ -18,16 +18,15 @@ department, even where Banner's rule for a course the departments share is the s
 three. When the university publishes a new plan it replaces that department's current one, and
 the old plan is kept whole as history, never edited. A new plan is a report with a later stated
 year. One with the same year updates the current plan in place, unless it adds or drops a
-course, and then the import stops and asks (2026-12-07). The database moves from Postgres on
-Neon to Turso (libSQL, which is SQLite), and Khalid has the final say on its design and every
+course, and then the import stops and asks (2026-12-07). The database is Turso (libSQL, which is
+SQLite) in place of Postgres on Neon, and Khalid has the final say on its design and every
 schema in it.
 
-This is in progress, step by step in `PLAN.md` §9, which says what each step waits on. Until
-the rework lands, the code still runs the cohort model: catalogs keyed on
-`(program, admission_year)`, the `--cohort` flags, the `[cohort]` routes, and
-`apps/web/src/lib/cohort.ts` showing students admitted in 1448 the 1447 catalogs. So do
-`PRD.md` 7.1, `PLAN.md` 4.5 and 4.16, and the README's "Prerequisites are versioned by cohort".
-Read those as describing what exists until the rework replaces them, not as decisions to defend.
+The code runs this model since 2026-12-07, steps 8 and 9 of `PLAN.md` §9: every query is
+SQLite, a plan belongs to a department, and every page reads each department's current plan.
+Loading Turso and deploying come next, then archiving the Postgres migrations, and §9 says what
+each waits on. Where an older passage of `PLAN.md` or `PRD.md` still reasons about cohorts or
+Neon, a note beside it says what replaced it: read it as history, not a decision to defend.
 
 Read `PRD.md` for what we are building and `PLAN.md` for why the decisions are what they are.
 This file is the short version you need in working memory. Where `PRD.md` lists non-CCIS
@@ -123,11 +122,12 @@ read is stored with `needs_review = true`. It is never dropped and never assumed
 
 **An absent rule set is not an empty one.** `evaluate([], ...)` means the source said this
 course has no prerequisites, and renders as a confident "eligible". `evaluate(null, ...)` means
-nobody has loaded prerequisites for this catalog, and renders as "uncertain" however much the
+nobody has loaded prerequisites for this plan, and renders as "uncertain" however much the
 student has completed. They are separate values rather than a flag so the type system makes a
 caller choose. This is live rather than theoretical: the 1447 plan carries no prerequisite
 column at all. Banner's own prerequisite table does, per course, and `nahj banner prereqs`
-writes it into every catalog that holds the course; anything no capture covers stays `null`.
+writes it into every current plan that holds the course; anything no capture covers stays
+`null`. A new current plan starts with no rules at all, so the command is run again for it.
 
 Zero group rows cannot hold that distinction, because both are no rows. So `normaliseSyllabus`,
 `normaliseSchedule` and `normaliseBannerPrerequisites` all write an unknown as a
@@ -137,11 +137,11 @@ satisfied, which is the point: the course stays out of every eligible list and s
 queue until a human looks. Never write a course's prerequisites as zero rows unless the source
 said there are none.
 
-What zero rows cannot say, `prerequisite_coverage` does (migration 017, Khalid's ruling of
-2026-10-29). The Banner import records every course its capture covered, "none" included, and a
-reader returns an empty rule list only for a covered course: `catalogPrerequisites` maps it to
-`[]`, `coursePrerequisites` returns its catalog with no groups and `coveredBy` naming the source,
-and `/plan` reads it as available. A course nobody covered still has no rows and no coverage,
+What zero rows cannot say, `prerequisite_coverage` does (Khalid's ruling of 2026-10-29, first
+in Postgres migration 017). The Banner import records every course its capture covered, "none"
+included, and a reader returns an empty rule list only for a covered course: `planPrerequisites`
+maps it to `[]`, `coursePrerequisites` returns its plan with no groups and `coveredBy` naming the
+source, and `/plan` reads it as available. A course nobody covered still has no rows and no coverage,
 and every reader still takes it as `null`, "not recorded", the safe direction. In the 1447 CS
 plan that opens the 41 courses Banner says need nothing, CS1111 and the other level-1 courses
 among them, so a student with nothing ticked sees 41 available rather than none. Only Banner
@@ -151,7 +151,7 @@ when they leave Banner's rules alone.
 
 `walkPrerequisites` still marks 41 of the 45 CS chains "at least". Where Banner offers an old
 plan's number beside the current one, as in CS1220 or CS125, the quickest way through runs via a
-course this catalog does not hold, so the chain is a floor; only one is long enough to show.
+course this plan does not hold, so the chain is a floor; only one is long enough to show.
 Verdicts are unaffected, because `evaluate()` is satisfied by whichever option a student passed.
 
 **A rule can parse cleanly and still point nowhere.** The transit syllabi require CS 242,
@@ -162,15 +162,15 @@ invariant broken in the way that is hardest to see afterwards.
 
 The same thing happens a level up, to the course a rule hangs off rather than the rule: the
 schedule sheet lists ENG 1040 and the plan lists ENG 1050, same Arabic title, same credits, one
-digit apart. `catalogCourseCodes` is how an importer finds out, and `nahj schedule import`
+digit apart. `planCourseCodes` is how an importer finds out, and `nahj schedule import`
 names every such course rather than skipping it quietly. A course with no prerequisites
 produces no group at all, so nothing further down the chain can see it go missing.
 
 Banner's table does it with old plans' numbers. CS1474 requires CS1372, under the title the
 1447 plan gives CS1472, and nothing on the page says registration treats the two as one. A
-requirement no course of the catalog meets as written is flagged by
-`normaliseBannerPrerequisites`, 7 in each CS catalog and 5 in each IS one, and never rewritten
-to the number it probably means.
+requirement no course of the plan meets as written is flagged by
+`normaliseBannerPrerequisites`, 7 in the CS plan and 5 in the IS one on the 144810 capture, and
+never rewritten to the number it probably means.
 
 **A rule that mixes و and أو without brackets is refused, never read.** Which binds first is not
 on Banner's page, and the two readings admit different students: IS 1497 ends "1290 و 1390 أو
@@ -206,14 +206,15 @@ each with its own figure, scale, review count, link and read date, and there is 
 no query field that could hold a combined number. Add one and something will populate it.
 
 Per profile rather than per source, because a source can hold several pages for one person.
-unirate's full run does for 155 of them, five of them three or four times. Migration 014 keys
-`instructor_rating_current` on `external_id` as well, so all of them show; before it, one
-vanished and which one was arbitrary. A card per page is the honest render, and averaging them
+unirate's full run does for 155 of them, five of them three or four times.
+`instructor_rating_current` is keyed on `external_id` as well (since Postgres migration 014), so
+all of them show; before that, one vanished and which one was arbitrary. A card per page is the honest render, and averaging them
 would invent a figure no page publishes.
 
-Everything is stored in percent: `instructor_rating.score_percent` and the four
-`course_review.*_percent` columns are all 0..100 with a CHECK, and `raw_score` / `raw_scale`
-keep exactly what the source published. Restating one source's own figure in a common unit is
+Everything is stored in percent: `instructor_rating.score_percent` is 0..100 with a CHECK, and
+`raw_score` / `raw_scale` keep exactly what the source published. `course_review` held its four
+scores in percent the same way on Postgres, and comes back with accounts at S5: the Turso schema
+leaves the S5 tables out until then. Restating one source's own figure in a common unit is
 not blending. Merging two sources into a single number is, and that is what stays forbidden.
 
 **P4 - No university credentials, ever.**
@@ -261,7 +262,8 @@ zero.
 apps/web/              Next.js 15 App Router. RTL, Arabic-first, mobile-first.
                        Tailwind v4 with the navy glass theme. Provenance and
                        freshness are shared components used on every page,
-                       and every page of plan data says which cohort it covers.
+                       and every page of plan data says which department's
+                       plan it shows and the year that plan states.
                        `/plan` is the one client component: a student's ticks
                        stay in the browser, so the page is held like any
                        other, and every verdict on it is core's.
@@ -269,21 +271,23 @@ apps/web/              Next.js 15 App Router. RTL, Arabic-first, mobile-first.
                        page: an import's word that the database changed.
 packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        PDF geometry, plan-table, syllabus and schedule-sheet
-                       reconstruction, catalog and prerequisite normalisation,
+                       reconstruction, plan and prerequisite normalisation,
+                       which programme is which department's plan,
                        prerequisite parsing, reading Banner's prerequisite
                        table and the rulings on the rules it refuses,
                        eligibility, walking the prerequisite graph,
-                       Arabic name folding, telling a title a report
-                       cut short from a different one, scoring.
+                       Arabic name folding, folding text for search,
+                       telling a title a report cut short from a
+                       different one, scoring.
                        This is where correctness lives, and it carries the
                        tests to match.
-packages/db/           Drizzle schema, migrations, typed queries, the catalog,
-                       instructor and Banner course, section and prerequisite
-                       importers.
-                       One source of truth. `turso/` holds the
-                       SQLite schema for Turso, approved by
-                       Khalid on 2026-12-07 and not yet applied,
-                       and tests that run it on libSQL in memory.
+packages/db/           The libSQL client, the migrator, typed queries, and the
+                       plan, instructor and Banner course, section and
+                       prerequisite importers, all in SQLite's dialect.
+                       `turso/migrations/` is the one source of truth: its
+                       first file is the schema Khalid approved on
+                       2026-12-07. `migrations/` keeps the 17 Postgres ones,
+                       which no longer run, until they are archived.
 packages/pipeline/     Scrapers and normalisers. CLI run by GitHub Actions.
 packages/llm/          Thin OpenRouter client + typed model registry + output schemas.
 course_profile table   Hand-curated, one row per course. THE PRODUCT. Written only by
@@ -302,17 +306,14 @@ Pass data in, get a result out.
 
 ```bash
 pnpm dev                                 # Next.js dev server
-pnpm test                                # all unit tests, no DB server, no network;
-                                         # the Turso schema's run libSQL in memory
-pnpm test:db                             # schema drift, importers, prerequisite reads; needs
-                                         # DATABASE_URL and a live Postgres. packages/db/test is
-                                         # excluded from pnpm test wholesale, so none leaks in.
+pnpm test                                # every suite, no DB server, no network: the
+                                         # database ones migrate libSQL in memory
 pnpm typecheck                           # tsc --noEmit across the workspace
-pnpm db:migrate                          # apply pending migrations
+pnpm db:migrate                          # apply pending migrations to TURSO_DATABASE_URL
 pnpm db:status                           # freshness, counts, storage, churn, LLM spend
 pnpm lint
 pnpm build                               # typecheck the packages, next build the web app;
-                                         # needs DATABASE_URL, since four pages prerender
+                                         # needs TURSO_DATABASE_URL, since four pages prerender
 pnpm nahj help                           # the command table, generated from it
 
 # Declared in packages/pipeline/src/commands.ts. `nahj help` is generated from
@@ -325,27 +326,38 @@ pnpm nahj help                           # the command table, generated from it
 #                                        about itself. Touches no database.
 #   nahj syllabus read <file.pdf> [--verbose]   built: parses an ABET syllabus
 #                                        capture, which covers 1445 and transit
-#   nahj syllabus import <file.pdf> --program <code> --cohort <year> [--dry-run]
-#                                        built: writes those rules into a catalog
-#                                        that already exists. No 1445 or transit
-#                                        catalog does yet: the plan PDFs on disk
-#                                        are excerpts of their reports
+#   nahj syllabus import <file.pdf> --department <code> --year <year> [--dry-run]
+#                                        built: writes those rules into the
+#                                        department's current plan, if it states
+#                                        that year. None does: the transit
+#                                        programmes are dropped, and a 1445 plan
+#                                        would be history, which is never edited
 #   nahj schedule read <file.xlsx> [--sheet <name>] [--verbose]
 #                                        built: the two-semester schedule sheet,
 #                                        the department's 1447 CS rules, which
 #                                        Banner's table replaced on 2026-10-13
-#   nahj schedule import <file.xlsx> --program <code> --cohort <year>
+#   nahj schedule import <file.xlsx> --department <code> --year <year>
 #                       [--sheet <name>] [--dry-run]
-#                                        built: writes that graph into a catalog
-#                                        that already exists, replacing rather
+#                                        built: writes that graph into the
+#                                        department's current plan, if it states
+#                                        that year, replacing rather
 #                                        than appending, and says which courses
 #                                        the sheet names that the plan does not.
 #                                        A course whose rules came from Banner
 #                                        keeps them, and is named
-#   nahj plan import <file.pdf> --cohort 1447 [--program <code>] [--dry-run]
-#                                        built: cohort is given AND checked against
-#                                        the page, and a capture whose blocks do not
-#                                        reconcile is refused before anything is written
+#   nahj plan import <file.pdf> --year 1447 [--department <code>] [--update]
+#                    [--dry-run]
+#                                        built: the year is given AND checked
+#                                        against the page, a capture whose blocks
+#                                        do not reconcile is refused before
+#                                        anything is written, and each
+#                                        department's own programme becomes its
+#                                        plan: a later year supersedes the
+#                                        current one, the same year updates it,
+#                                        and a same-year list that adds or drops
+#                                        a course stops unless --update. Refuses
+#                                        a department whose Banner codes are not
+#                                        in packages/core/src/departments.ts
 #   nahj scrape all|plans|qeeem|box
 #   nahj unirate import <file.json> [--captured <date>] [--dry-run]
 #                                        built: unirate is captured by hand, like
@@ -355,9 +367,11 @@ pnpm nahj help                           # the command table, generated from it
 #                                        capture time is the file's own date
 #                                        unless --captured says otherwise.
 #                                        Nothing here logs in
-#   nahj normalize plans --cohort 1447
+#   nahj normalize plans --year 1447
 #   nahj review instructors|prereqs      built: prints a queue with the
-#                                        context to decide, read-only. An
+#                                        context to decide, read-only; the
+#                                        prerequisite queue holds the current
+#                                        plans' flagged rules. An
 #                                        instructor ruling is applied by adding
 #                                        it to UNIRATE_SAME_PERSON and
 #                                        re-importing. A reading of an
@@ -375,13 +389,13 @@ pnpm nahj help                           # the command table, generated from it
 #   nahj banner prereqs <file.json> --term 144810 [--captured <date>] [--dry-run]
 #                                        built: Banner's prerequisite table, the
 #                                        rules registration checks, into every
-#                                        catalog holding the course. Replaces
-#                                        what older sources said, "none"
+#                                        current plan holding the course.
+#                                        Replaces what older sources said, "none"
 #                                        included, records which courses it
 #                                        covered so that "none" reads as none,
 #                                        and flags a requirement the plan's own
 #                                        courses cannot meet. The dry run reads
-#                                        the catalogs to show it
+#                                        the plans to show it
 #   nahj profile edit CS3320             versioned in course_profile_revision
 #   nahj site refresh                    built: tells the deployed site the
 #                                        database changed, as every command
@@ -403,7 +417,8 @@ These are the variables that change behaviour:
 
 | Variable | Notes |
 |---|---|
-| `DATABASE_URL` | Hooks treat a non-localhost host as production and block destructive commands against it. In production it is Neon's pooled string, with `sslmode=require` and without `channel_binding`, which the driver would pass to the server as a setting it does not know. README, Deploying. |
+| `TURSO_DATABASE_URL` | `libsql://` is the Turso database, and the hooks treat anything but a `file:` or `:memory:` address as production and block destructive commands while it is set. A relative `file:` address names a file at the repo root, whichever package opens it. A variable already set wins over `.env`, so a `file:` address in front of a command keeps it off Turso. README, Deploying. |
+| `TURSO_AUTH_TOKEN` | Empty for a `file:` address. The full-access token lives only in `.env` on Khalid's machine, because the imports write; Vercel and the keep-alive job hold a read-only one, because neither writes. |
 | `OPENROUTER_API_KEY` | |
 | `LLM_MONTHLY_BUDGET_USD` | Hard cap, checked against `llm_call` before every request. A bug in a loop must cost cents, not the balance. |
 | `MODEL_EXPLAIN` / `MODEL_DRAFT` / `MODEL_TRANSCRIPT` | One string each. Nothing else in the codebase knows which provider is in use. |
@@ -424,10 +439,11 @@ tracking), `instructor_alias` (the human review queue for name matching).
 Editing an applied migration breaks the checksum and the next `db:migrate` refuses to run,
 days later, somewhere else. Hook-blocked.
 
-**The 17 Postgres migrations get archived once the site runs on Turso** (Khalid, 2026-12-07).
-`001` to `017` predate the move and will never run against it. Until the site is on Turso the
-code still needs them, so leave them where they are and untouched: the rule above still holds
-for them.
+**Two series, and only one runs.** The migrator applies `packages/db/turso/migrations/`, whose
+`001_schema.sql` is the schema Khalid approved on 2026-12-07. The 17 Postgres migrations in
+`packages/db/migrations/` predate the move and no longer run anywhere. They get archived once
+the site runs on Turso (Khalid, 2026-12-07), so until then leave them where they are and
+untouched: the rule above still holds for both series, and the hook guards both.
 
 **Write the test first for anything in `packages/core`.** Not dogma - those functions have
 exactly one correct answer and the tests are cheaper than the bug. For the scorer specifically,
@@ -515,15 +531,18 @@ still the plan's and still reported.
 
 Banner's prerequisite table is a third file, made by a capture tool that also stays outside
 the repo, and `nahj banner prereqs` reads it. Its rules are per course, so the same rules reach
-every catalog holding the course, each checked against that catalog's own courses.
+every current plan holding the course, each checked against that plan's own courses, and each
+department's plan keeps its own copy (2026-12-06).
 
-**Ask before assuming a fact about the university.** Which cohorts are enrolled, whether a
-course is still offered, which page holds the current plan - these change and are not
-guessable. When in doubt, flag it for Khalid rather than picking a plausible value.
+**Ask before assuming a fact about the university.** Which plan a student is held to, whether
+a course is still offered, which page holds the current plan - these change and are not
+guessable. When in doubt, flag it for Khalid rather than picking a plausible value. The Banner
+codes in `packages/core/src/departments.ts` are the same kind of fact: a code left null there
+is one he has not given, and the plan import refuses rather than guess it.
 
-Two of those are now answered. **1448 has no plan of its own:** the department applies the
-newest published plan to the incoming cohort, which today is 1447, so a 1448 student reads the
-1447 catalog and nothing should create an empty 1448 one. And **the 1447 prerequisites come
+Two of those are now answered. **A year that publishes no plan gets none:** the department
+applies the newest published plan to the incoming cohort, which today is 1447's, so 1448
+students are on the 1447 plan and nothing should create an empty one for 1448. And **the 1447 prerequisites come
 from Banner's own table**, not the plan report, which has no prerequisite column at all. The
 two-semester schedule sheet was the source for CS until Khalid ruled on 2026-10-13 that
 Banner's table, the one registration checks, replaces it wherever both exist. The importer
@@ -538,7 +557,7 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 | TypeScript everywhere, not Python + TS | One unpaid maintainer. See PLAN §4.1. |
 | No LangChain | Three LLM call sites. A framework is a maintenance tax here. PLAN §4.6. |
 | $0 a month, on Vercel and Next.js | Khalid, 2026-12-06. The site must take heavy traffic through caching and Vercel's scaling, and an import must show on the site as soon as it lands. Vercel and Next.js are fixed; anything else, the database included, is chosen to meet that for free. An import shows at once: it tells the site, which rebuilds each page on its next visit (2026-12-06). |
-| Turso for the database, on its free plan, replacing Neon | Khalid, 2026-12-06, after weighing Cloudflare D1, Supabase and staying on Neon. It is SQLite (libSQL), reached over HTTP from Vercel's functions and from the CLI, and it lives in Frankfurt (`aws-eu-central-1`), where Vercel's functions run too (`fra1`, set in `apps/web/vercel.json`; Khalid, 2026-12-06). A free database is archived after 10 days with no activity and stays so until someone unarchives it, so `.github/workflows/keep-alive.yml` reads one row every three days with a read-only token (running since 2026-12-07). Until the port lands the code still runs on Postgres. PLAN §4.5 records the Neon reasoning this replaces. |
+| Turso for the database, on its free plan, replacing Neon | Khalid, 2026-12-06, after weighing Cloudflare D1, Supabase and staying on Neon. It is SQLite (libSQL), reached over HTTP from Vercel's functions and from the CLI, and it lives in Frankfurt (`aws-eu-central-1`), where Vercel's functions run too (`fra1`, set in `apps/web/vercel.json`; Khalid, 2026-12-06). A free database is archived after 10 days with no activity and stays so until someone unarchives it, so `.github/workflows/keep-alive.yml` reads one row every three days with a read-only token (running since 2026-12-07). The code speaks libSQL since 2026-12-07 (PLAN §9, step 8), and loading Turso is the next step. PLAN §4.5 records the Neon reasoning this replaces. |
 | GitHub Actions, not Vercel Cron | Vercel Hobby caps function duration at 60s; a full scrape exceeds it. PLAN §4.13. |
 | No realtime database | Nothing here is realtime. Plans change yearly, sections per semester. PLAN §4.5. |
 | Banner is captured by Khalid, never by Nahj | SAML + RSA two-step on every login, no unauthenticated endpoint. Khalid signs in and the listings arrive as dated files from a scraper he runs outside this repo, so no login state ever enters it. The capture tools are external, and Nahj gets no capture command (Khalid, 2026-12-07). PLAN §4.2. |
@@ -547,7 +566,7 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 | `deepseek-v4-flash` and `-v4-pro` are text-only | Vision needs a separate model with `vision: true` in the registry. PLAN §4.3. |
 | Instructors' Banner ids and email addresses are never stored | The sections file carries both for every instructor, and Nahj has no use for either. `stripStaffIdentifiers` removes them before anything is written, raw snapshots included, and the normaliser never reads them. A name is all that is kept. |
 | The site never says who made it | The rule behind `USER_AGENT`, applied to everything Nahj publishes: no name, handle, repo link or contact address on any page, in any header, or in any URL a page makes the browser fetch. One exception, Khalid's of 2026-10-29: the Thmanyah fonts load from the jsDelivr URLs the house skill uses, which carry his GitHub handle, because the house face is not negotiable and its licence rules out serving it from the site. Nothing else may. |
-| `/plan` decides nothing and keeps nothing on a server | Every verdict on it is `verdict()` over `evaluate()`, and `apps/web/src/lib/plan.ts` only maps rule rows and ticks into them. A tick is "passed", the weakest pass (a D, which meets every 1447 minimum), or "taking now", a pass for next term only and marked so. Hours are the ticked courses' credits, a level is asked only where a rule reads one (none does yet), and ticks stay in localStorage per catalog, never in a URL. Khalid, 2026-10-29. |
+| `/plan` decides nothing and keeps nothing on a server | Every verdict on it is `verdict()` over `evaluate()`, and `apps/web/src/lib/plan.ts` only maps rule rows and ticks into them. A tick is "passed", the weakest pass (a D, which meets every 1447 minimum), or "taking now", a pass for next term only and marked so. Hours are the ticked courses' credits, a level is asked only where a rule reads one (none does yet), and ticks stay in localStorage per plan, never in a URL. Khalid, 2026-10-29. Whether ticks carry over to a department's next plan is his to decide; until he does, a new plan starts with none. |
 | Every elective gets a course profile | Khalid, 2026-12-07. Departmental, college free and university electives alike, so 54 courses in the CS plan alone, not the 16 the early documents counted. |
 
 ---
@@ -555,8 +574,11 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 ## What to hand back to Khalid rather than decide
 
 - The database design and every schema in it (2026-12-06): draft and propose, never decide.
-  `packages/db/turso/` holds the schema he approved on 2026-12-07, a change to it is still
-  his, and its README records what he has ruled on it
+  `packages/db/turso/migrations/001_schema.sql` is the schema he approved on 2026-12-07, a
+  change to it is a new migration and still his, and `packages/db/turso/README.md` records what
+  he has ruled on it
+- The Banner codes in `packages/core/src/departments.ts`, and which programme a report prints
+  is which department's plan: a guessed code files a whole plan under the wrong department
 - Elective scorer weights - they encode a judgement about what "good for this student" means
 - Whether a flagged prerequisite rule is correct - read it, do not guess it. The readings he
   has given for rules Banner prints without brackets live in `BANNER_RULINGS`, one course at a
@@ -580,9 +602,10 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
   where a folded-name match carries 1.0; a "different" becomes an instructor of its own;
   anything else waits for him. Term 144810's sections were linked this way once, by SQL files
   kept outside the repo, not by a command; a later term's sections stay unlinked until it is
-  done again. The course page links only the first-listed name, the one the ruling covers, and
-  shows every other name as printed, even one that matches a linked person; an instructor's
-  page likewise lists only the sections linked to them.
+  done again. Those files are Postgres SQL, so on Turso they are redone for SQLite first. The
+  course page links only the first-listed name, the one the ruling covers, and shows every
+  other name as printed, even one that matches a linked person; an instructor's page likewise
+  lists only the sections linked to them.
 - Promoting a course profile from `llm_draft` to `human_reviewed`
 - Anything involving contacting the university, a professor, or another site's maintainer
 - Anything that changes what a student is told they are eligible for

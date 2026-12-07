@@ -278,7 +278,7 @@ describe("readPlanHeader", () => {
   });
 
   it("reads the cohort year, which is never inferred from the clock", () => {
-    expect(header.admissionYear).toBe(1447);
+    expect(header.statedYear).toBe(1447);
   });
 
   it("reads the programme totals, which are the page's own checksum", () => {

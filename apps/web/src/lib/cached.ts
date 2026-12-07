@@ -1,11 +1,11 @@
 import {
   type CourseSearchOptions,
+  currentPlans,
   instructorDepartments,
-  listProgrammes,
-  type ProgrammeSummary,
+  type InstructorListRow,
+  type PlanSummary,
   searchCourses,
   searchInstructors,
-  type InstructorListRow,
   sourceFreshness,
   type SourceFreshness,
 } from "@nahj/db";
@@ -31,7 +31,7 @@ const asDate = (value: Date | string | null): Date | null => (value === null ? n
 const HELD = { revalidate: HOUR, tags: [DATA_TAG] };
 
 const freshness = unstable_cache(() => sourceFreshness(db()), ["source-freshness"], HELD);
-const programmes = unstable_cache(() => listProgrammes(db()), ["programmes"], HELD);
+const plans = unstable_cache(() => currentPlans(db()), ["current-plans"], HELD);
 const departments = unstable_cache(() => instructorDepartments(db()), ["instructor-departments"], HELD);
 const courses = unstable_cache(
   (options: CourseSearchOptions) => searchCourses(db(), options),
@@ -48,8 +48,8 @@ export async function cachedSourceFreshness(): Promise<SourceFreshness[]> {
   return (await freshness()).map((row) => ({ ...row, lastSuccess: asDate(row.lastSuccess) }));
 }
 
-export async function cachedProgrammes(): Promise<ProgrammeSummary[]> {
-  return (await programmes()).map((row) => ({ ...row, capturedAt: asDate(row.capturedAt) }));
+export async function cachedPlans(): Promise<PlanSummary[]> {
+  return (await plans()).map((row) => ({ ...row, capturedAt: new Date(row.capturedAt) }));
 }
 
 export const cachedDepartments = departments;

@@ -1,18 +1,16 @@
 /**
- * Turning parsed plan blocks into the rows migration 003 wants.
+ * Turning parsed plan blocks into the rows of one department's plan.
  *
- * The shape of that migration is the thing to hold on to: prerequisites and
- * requirements hang off a **catalog**, and a catalog is the pair (programme,
- * admission year). The 1447 report carries six programmes in one file, so
- * every row produced here is stamped with the programme it came from, and
- * the admission year is read off the page rather than taken from a clock.
+ * The 1447 report carries six programmes in one file, so every row produced
+ * here is stamped with the programme it came from, and the year the report
+ * states is read off the page rather than taken from a clock.
  *
  * "Choose 3 of 19" is a first-class thing rather than a convention, which is
  * why `elective_pool` exists. A block that requires everything it lists
- * becomes `catalog_requirement` rows; a block that lists more than it
- * requires becomes a pool with its choose-count, and its courses are
- * candidates rather than requirements. Flattening the second into the first
- * would tell a student they must take all nineteen.
+ * becomes `plan_course` rows; a block that lists more than it requires
+ * becomes a pool with its choose-count, and its courses are candidates rather
+ * than requirements. Flattening the second into the first would tell a
+ * student they must take all nineteen.
  *
  * Nothing here talks to a database. It produces the rows and an importer
  * writes them, which is what keeps it testable and keeps this package pure.
@@ -20,7 +18,7 @@
 
 import { type PlanBlock, type PlanHeader } from "./plan.js";
 
-/** Mirrors the `requirement_kind` enum in migration 003. */
+/** Mirrors the `kind` CHECK on `plan_course` and `elective_pool`. */
 export type RequirementKind =
   | "university_required"
   | "college_required"
@@ -60,7 +58,7 @@ export interface CatalogDraft {
   readonly programCode: string;
   readonly programNameAr: string;
   readonly collegeNameAr: string;
-  readonly admissionYear: number | null;
+  readonly statedYear: number | null;
   readonly courses: readonly CatalogCourse[];
   readonly requirements: readonly CatalogRequirement[];
   readonly pools: readonly CatalogPool[];
@@ -200,7 +198,7 @@ export function normalisePlan(
     programCode: header.programCode,
     programNameAr: header.programNameAr,
     collegeNameAr: header.collegeNameAr,
-    admissionYear: header.admissionYear,
+    statedYear: header.statedYear,
     courses: [...courses.values()],
     requirements,
     pools,

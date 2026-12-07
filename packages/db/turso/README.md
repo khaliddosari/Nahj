@@ -1,10 +1,12 @@
 # The Turso schema
 
-**Status: approved by Khalid, 2026-12-07.** Drafted 2026-12-06. Nothing applies it and nothing
-reads it yet: the code still runs on Postgres until the port (PLAN §9). `schema.sql` becomes the
-first migration of the SQLite series, and the 17 Postgres migrations are archived once the site
-runs on Turso. `pnpm test` runs `test/schema.test.ts`, which loads the schema into libSQL in
-memory and checks every promise below.
+**Status: approved by Khalid, 2026-12-07.** Drafted 2026-12-06. Since the port of 2026-12-07
+(PLAN §9) it is `migrations/001_schema.sql`, the first migration of the SQLite series, unchanged
+but for its header comment: `pnpm db:migrate` applies it and every query in `packages/db` reads
+it. A change to it is a new numbered migration beside it, and still Khalid's. The 17 Postgres
+migrations are archived once the site runs on Turso. `pnpm test` runs `test/schema.test.ts`,
+which loads the schema into libSQL in memory and checks every promise below, and the suites in
+`packages/db/test` migrate a database in memory the same way.
 
 ## What it changes
 
@@ -50,7 +52,11 @@ course's row.
 core folds when the row is written, and triggers keep them in step with their tables. A
 substring of three or more characters is found by reading the index alone, where `LIKE '%...%'`
 would read, and bill, every row. Ranking by similarity moves into core, which already has the
-Indel ratio, applied to the candidates the index returns.
+Indel ratio, applied to the candidates the index returns. `foldSearchText` in
+`packages/core/src/search.ts` folds a row when it is written and a query when it is asked, so
+the two cannot drift apart. A word shorter than three characters, which a trigram index cannot
+find, is left out of the match, and a course query made only of such words is read as the start
+of a code, which the code's own index answers, rather than searched for row by row.
 
 ## Left out on purpose
 

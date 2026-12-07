@@ -1,14 +1,14 @@
 /**
- * Writing a prerequisite graph into a catalog.
+ * Writing a prerequisite graph into a plan.
  *
- * Prerequisites hang off a catalog, not off a course, because that is the
- * whole premise: a 1444 student and a 1447 student take the same course under
- * different rules. So this replaces the rules for one catalog and touches no
- * other.
+ * Prerequisites hang off a department's plan, not off a course: each
+ * department has its own (Khalid, 2026-12-06), even where Banner's rule for a
+ * course they share is the same in all three. So this replaces the rules for
+ * one plan and touches no other.
  *
  * Replace rather than append. There is no unique index on
  * `prerequisite_group` and there should not be: a course can legitimately
- * have several groups. Re-importing therefore deletes the catalog's existing
+ * have several groups. Re-importing therefore deletes the plan's existing
  * groups for the courses being written and inserts the new ones, which makes
  * a second run of the same sheet a no-op and a corrected sheet actually
  * correct rather than additive.
@@ -19,34 +19,33 @@
  * `needs_review` and a note naming the missing code, so the requirement is
  * visible rather than silently absent. Dropping it would turn "you need
  * CS 1110 and we cannot find it" into "you need nothing".
+ *
+ * One atomic batch per plan: a reader never sees a course's old groups gone
+ * and its new ones not yet there. Each group's options take its id from
+ * `last_insert_rowid()`, which inserts into a WITHOUT ROWID table, as
+ * `prerequisite_option` is, leave alone.
  */
+import type { InStatement } from "@libsql/client";
 import type { PrerequisiteGroupDraft } from "@nahj/core";
-import { and, eq, inArray, sql } from "drizzle-orm";
 
 import type { Database } from "./client.js";
 import type { SourceKindValue } from "./raw-layer.js";
-import {
-  catalog,
-  course,
-  prerequisiteCoverage,
-  prerequisiteGroup,
-  prerequisiteOption,
-  program,
-} from "./schema.js";
+import { all, chunks, first, lookup, marks, stmt } from "./sql.js";
 
 /**
  * Where a schedule sheet's capture is filed in the raw layer. One function,
  * because the importer writes under this key and the explorer's provenance
  * footer reads it back, and two spellings would fail with no error at all.
  */
-export function scheduleSnapshotKey(programCode: string, admissionYear: number): string {
-  return `schedule:${programCode}:${admissionYear}`;
+export function scheduleSnapshotKey(department: string, statedYear: number): string {
+  return `schedule:${department}:${statedYear}`;
 }
 
-/** The same, for a catalog whose rules came from the ABET syllabi. */
-export function syllabusSnapshotKey(programCode: string, admissionYear: number): string {
-  return `syllabus:${programCode}:${admissionYear}`;
+/** The same, for a plan whose rules came from the ABET syllabi. */
+export function syllabusSnapshotKey(department: string, statedYear: number): string {
+  return `syllabus:${department}:${statedYear}`;
 }
+
 export interface PrerequisiteImportResult {
   readonly groups: number;
   readonly options: number;
@@ -55,7 +54,7 @@ export interface PrerequisiteImportResult {
   readonly unresolved: readonly string[];
   /** Courses in the draft nahj holds no row for. */
   readonly skipped: readonly string[];
-  /** Courses left as they were because their rules in this catalog came from Banner. */
+  /** Courses left as they were because their rules in this plan came from Banner. */
   readonly keptFromBanner: readonly string[];
 }
 
@@ -68,13 +67,13 @@ export interface PrerequisiteImportResult {
  *
  * Khalid's ruling of 2026-10-13: where Banner's prerequisite table and
  * another source both give a course's rules, Banner's stand. So an import
- * from any other source leaves a course alone whose rules in this catalog
- * came from Banner, and says so. A course Banner said has none has no group to
+ * from any other source leaves a course alone whose rules in this plan came
+ * from Banner, and says so. A course Banner said has none has no group to
  * show it, so its coverage row is what marks it.
  */
 export async function importPrerequisites(
   db: Database,
-  catalogId: number,
+  planId: number,
   groups: readonly PrerequisiteGroupDraft[],
   derivedFrom: SourceKindValue,
   replaces: readonly string[] = [],
@@ -89,36 +88,28 @@ export async function importPrerequisites(
     return { groups: 0, options: 0, needsReview: 0, unresolved: [], skipped: [], keptFromBanner: [] };
   }
 
-  const rows = await db
-    .select({ id: course.id, code: course.code })
-    .from(course)
-    .where(inArray(course.code, [...codes]));
+  const rows = await lookup<{ id: number; code: string }>(
+    db,
+    (m) => `SELECT id, code FROM course WHERE code IN (${m})`,
+    [...codes],
+  );
   const idByCode = new Map(rows.map((row) => [row.code, row.id]));
 
   const fromBanner = new Set<number>();
-  if (derivedFrom !== "banner_prerequisites" && idByCode.size > 0) {
-    const ids = [...idByCode.values()];
-    const held = await db
-      .selectDistinct({ courseId: prerequisiteGroup.courseId })
-      .from(prerequisiteGroup)
-      .where(
-        and(
-          eq(prerequisiteGroup.catalogId, catalogId),
-          eq(prerequisiteGroup.derivedFrom, "banner_prerequisites"),
-          inArray(prerequisiteGroup.courseId, ids),
-        ),
+  if (derivedFrom !== "banner_prerequisites") {
+    for (const slice of chunks([...idByCode.values()], 250)) {
+      const ids = marks(slice.length);
+      const held = await all<{ course_id: number }>(
+        db,
+        `SELECT course_id FROM prerequisite_group
+          WHERE plan_id = ? AND derived_from = 'banner_prerequisites' AND course_id IN (${ids})
+         UNION
+         SELECT course_id FROM prerequisite_coverage
+          WHERE plan_id = ? AND derived_from = 'banner_prerequisites' AND course_id IN (${ids})`,
+        [planId, ...slice, planId, ...slice],
       );
-    const covered = await db
-      .select({ courseId: prerequisiteCoverage.courseId })
-      .from(prerequisiteCoverage)
-      .where(
-        and(
-          eq(prerequisiteCoverage.catalogId, catalogId),
-          eq(prerequisiteCoverage.derivedFrom, "banner_prerequisites"),
-          inArray(prerequisiteCoverage.courseId, ids),
-        ),
-      );
-    for (const row of [...held, ...covered]) fromBanner.add(row.courseId);
+      for (const row of held) fromBanner.add(row.course_id);
+    }
   }
   const keptFromBanner = new Set<string>();
 
@@ -137,26 +128,23 @@ export async function importPrerequisites(
     return true;
   });
 
-  // Clear what this catalog already holds for these courses, so a re-import
-  // replaces rather than accumulates. Options cascade with their group.
-  const courseIds = [
-    ...new Set([
-      ...writable.map((group) => idByCode.get(group.courseCode)!),
-      ...replaces
-        .map((code) => idByCode.get(code))
-        .filter((id): id is number => id !== undefined && !fromBanner.has(id)),
-    ]),
+  const stated = (code: string) => {
+    const id = idByCode.get(code);
+    return id !== undefined && !fromBanner.has(id) ? id : undefined;
+  };
+  const replacedIds = [...new Set(replaces.map(stated).filter((id): id is number => id !== undefined))];
+  const clearedIds = [
+    ...new Set([...writable.map((group) => idByCode.get(group.courseCode)!), ...replacedIds]),
   ];
-  if (courseIds.length > 0) {
-    await db
-      .delete(prerequisiteGroup)
-      .where(
-        and(
-          eq(prerequisiteGroup.catalogId, catalogId),
-          inArray(prerequisiteGroup.courseId, courseIds),
-        ),
-      );
-  }
+
+  // Clear what this plan already holds for these courses, so a re-import
+  // replaces rather than accumulates. Options cascade with their group.
+  const statements: InStatement[] = chunks(clearedIds, 500).map((slice) =>
+    stmt(`DELETE FROM prerequisite_group WHERE plan_id = ? AND course_id IN (${marks(slice.length)})`, [
+      planId,
+      ...slice,
+    ]),
+  );
 
   let optionCount = 0;
   let reviewCount = 0;
@@ -167,63 +155,62 @@ export async function importPrerequisites(
     for (const code of missing) unresolved.add(code);
 
     const note = missing.length
-      ? [group.noteAr, `${missing.join(", ")} is not a course in this catalog`]
-          .filter(Boolean)
-          .join("; ")
+      ? [group.noteAr, `${missing.join(", ")} is not a course in this catalog`].filter(Boolean).join("; ")
       : group.noteAr;
     const needsReview = group.needsReview || missing.length > 0;
     if (needsReview) reviewCount++;
 
-    const [inserted] = await db
-      .insert(prerequisiteGroup)
-      .values({
-        catalogId,
-        courseId: idByCode.get(group.courseCode)!,
-        kind: group.kind,
-        minCompletedCredits:
-          group.minCompletedCredits === null ? null : String(group.minCompletedCredits),
-        minLevel: group.minLevel,
-        noteAr: note,
-        derivedFrom,
-        // The parser read this outright rather than inferring it, and a
-        // group carrying an unresolvable code is flagged rather than
-        // discounted: confidence is about the reading, not the data.
-        confidence: "1.0",
-        needsReview,
-      })
-      .returning({ id: prerequisiteGroup.id });
+    // The parser read this outright rather than inferring it, and a group
+    // carrying an unresolvable code is flagged rather than discounted:
+    // confidence is about the reading, not the data.
+    statements.push(
+      stmt(
+        `INSERT INTO prerequisite_group
+           (plan_id, course_id, kind, min_completed_credits, min_level, note_ar, derived_from, confidence, needs_review)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1.0, ?)`,
+        [
+          planId,
+          idByCode.get(group.courseCode)!,
+          group.kind,
+          group.minCompletedCredits,
+          group.minLevel,
+          note,
+          derivedFrom,
+          needsReview ? 1 : 0,
+        ],
+      ),
+    );
 
-    const options = group.options
-      .map((option) => idByCode.get(option.requiresCourseCode))
-      .filter((id): id is number => id !== undefined);
+    const options = group.options.flatMap((option) => {
+      const id = idByCode.get(option.requiresCourseCode);
+      return id === undefined ? [] : [[id, option.minGrade ?? null] as const];
+    });
     if (options.length > 0) {
-      await db.insert(prerequisiteOption).values(
-        options.map((requiresCourseId, index) => ({
-          groupId: inserted!.id,
-          requiresCourseId,
-          minGrade: group.options[index]?.minGrade ?? null,
-        })),
+      statements.push(
+        stmt(
+          `INSERT INTO prerequisite_option (group_id, requires_course_id, min_grade)
+           VALUES ${options.map(() => "(last_insert_rowid(), ?, ?)").join(", ")}
+           ON CONFLICT DO NOTHING`,
+          options.flat(),
+        ),
       );
       optionCount += options.length;
     }
   }
 
-  const coveredIds = [
-    ...new Set(
-      replaces
-        .map((code) => idByCode.get(code))
-        .filter((id): id is number => id !== undefined && !fromBanner.has(id)),
-    ),
-  ];
-  if (coveredIds.length > 0) {
-    await db
-      .insert(prerequisiteCoverage)
-      .values(coveredIds.map((courseId) => ({ catalogId, courseId, derivedFrom, observedAt })))
-      .onConflictDoUpdate({
-        target: [prerequisiteCoverage.catalogId, prerequisiteCoverage.courseId],
-        set: { derivedFrom: sql`excluded.derived_from`, observedAt: sql`excluded.observed_at` },
-      });
+  for (const slice of chunks(replacedIds, 200)) {
+    statements.push(
+      stmt(
+        `INSERT INTO prerequisite_coverage (plan_id, course_id, derived_from, observed_at)
+         VALUES ${slice.map(() => "(?, ?, ?, ?)").join(", ")}
+         ON CONFLICT (plan_id, course_id) DO UPDATE SET
+           derived_from = excluded.derived_from, observed_at = excluded.observed_at`,
+        slice.flatMap((courseId) => [planId, courseId, derivedFrom, observedAt]),
+      ),
+    );
   }
+
+  if (statements.length > 0) await db.batch(statements, "write");
 
   return {
     groups: writable.length,
@@ -235,31 +222,15 @@ export async function importPrerequisites(
   };
 }
 
-/** How many groups a catalog holds, and how many of them want a human. */
+/** How many groups a plan holds, and how many of them want a human. */
 export async function prerequisiteCounts(
   db: Database,
-  catalogId: number,
+  planId: number,
 ): Promise<{ groups: number; needsReview: number }> {
-  const rows = await db
-    .select({
-      groups: sql<number>`count(*)::int`,
-      needsReview: sql<number>`count(*) FILTER (WHERE ${prerequisiteGroup.needsReview})::int`,
-    })
-    .from(prerequisiteGroup)
-    .where(eq(prerequisiteGroup.catalogId, catalogId));
-  return { groups: rows[0]?.groups ?? 0, needsReview: rows[0]?.needsReview ?? 0 };
-}
-
-/** The catalog a programme and cohort name, or null if it has not been imported. */
-export async function findCatalog(
-  db: Database,
-  programCode: string,
-  admissionYear: number,
-): Promise<number | null> {
-  const rows = await db
-    .select({ id: catalog.id })
-    .from(catalog)
-    .innerJoin(program, eq(program.id, catalog.programId))
-    .where(and(eq(program.code, programCode), eq(catalog.admissionYear, admissionYear)));
-  return rows[0]?.id ?? null;
+  const row = await first<{ groups: number; needs_review: number | null }>(
+    db,
+    "SELECT count(*) AS groups, sum(needs_review) AS needs_review FROM prerequisite_group WHERE plan_id = ?",
+    [planId],
+  );
+  return { groups: row?.groups ?? 0, needsReview: row?.needs_review ?? 0 };
 }

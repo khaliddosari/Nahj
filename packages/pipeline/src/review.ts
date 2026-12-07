@@ -8,49 +8,122 @@
  * it lives in the repository rather than in one database. Applying a
  * prerequisite decision is not built yet.
  */
-import { connect, type Database } from "@nahj/db";
-import { sql } from "drizzle-orm";
+import { all, connect, type Database } from "@nahj/db";
 
-interface AliasRow extends Record<string, unknown> {
-  instructor_id: number;
-  kept_name: string;
-  kept_department: string | null;
-  kept_score: string | null;
-  kept_reviews: number | null;
-  raw_name: string;
-  external_id: string | null;
-  source: string;
-  queued_department: string | null;
-  queued_url: string | null;
+export interface QueuedProfile {
+  readonly instructorId: number;
+  readonly keptName: string;
+  readonly keptDepartment: string | null;
+  readonly keptScore: number | null;
+  readonly keptReviews: number | null;
+  readonly rawName: string;
+  readonly externalId: string | null;
+  readonly source: string;
+  readonly queuedDepartment: string | null;
+  readonly queuedUrl: string | null;
+}
+
+// The queued profile's own department and link are not on the alias row, and
+// they are the evidence the decision turns on. They are in the capture, which
+// is why the raw layer keeps it: the original capture's `doctors` array, or
+// the newer scraper's bare array, which names the same facts differently.
+const queuedProfile = (value: string) => `
+  (SELECT ${value}
+     FROM raw_snapshot s,
+          json_each(s.payload, CASE json_type(s.payload) WHEN 'array' THEN '$' ELSE '$.doctors' END) d
+    WHERE s.source = a.source
+      AND trim(coalesce(d.value ->> '$.doctor_key', d.value ->> '$.key')) = a.external_id
+    ORDER BY s.fetched_at DESC
+    LIMIT 1)`;
+
+export async function unconfirmedProfiles(db: Database): Promise<QueuedProfile[]> {
+  const rows = await all<{
+    instructor_id: number;
+    kept_name: string;
+    kept_department: string | null;
+    kept_score: number | null;
+    kept_reviews: number | null;
+    raw_name: string;
+    external_id: string | null;
+    source: string;
+    queued_department: string | null;
+    queued_url: string | null;
+  }>(
+    db,
+    `SELECT
+       i.id AS instructor_id,
+       i.canonical_name_ar AS kept_name,
+       i.department        AS kept_department,
+       (SELECT r.score_percent FROM instructor_rating_current r
+         WHERE r.instructor_id = i.id ORDER BY r.review_count DESC NULLS LAST LIMIT 1) AS kept_score,
+       (SELECT r.review_count FROM instructor_rating_current r
+         WHERE r.instructor_id = i.id ORDER BY r.review_count DESC NULLS LAST LIMIT 1) AS kept_reviews,
+       a.raw_name, a.external_id, a.source,
+       ${queuedProfile("d.value ->> '$.department'")} AS queued_department,
+       ${queuedProfile("coalesce(d.value ->> '$.profile_url', d.value ->> '$.url')")} AS queued_url
+     FROM instructor_alias a
+     JOIN instructor i ON i.id = a.instructor_id
+     WHERE a.confirmed = 0
+     ORDER BY i.canonical_name_ar, a.raw_name`,
+  );
+  return rows.map((row) => ({
+    instructorId: row.instructor_id,
+    keptName: row.kept_name,
+    keptDepartment: row.kept_department,
+    keptScore: row.kept_score,
+    keptReviews: row.kept_reviews,
+    rawName: row.raw_name,
+    externalId: row.external_id,
+    source: row.source,
+    queuedDepartment: row.queued_department || null,
+    queuedUrl: row.queued_url || null,
+  }));
+}
+
+export interface FlaggedRule {
+  readonly code: string;
+  readonly titleAr: string | null;
+  readonly department: string | null;
+  readonly statedYear: number | null;
+  readonly noteAr: string | null;
+  readonly options: readonly string[];
+}
+
+/** Only current plans: a flag on a superseded plan is history, which no ruling can change. */
+export async function flaggedRules(db: Database): Promise<FlaggedRule[]> {
+  const rows = await all<{
+    code: string;
+    title_ar: string | null;
+    department: string | null;
+    stated_year: number | null;
+    note_ar: string | null;
+    options: string;
+  }>(
+    db,
+    `SELECT c.code, c.title_ar, d.short_code AS department, p.stated_year, g.note_ar,
+            json_group_array(rc.code) FILTER (WHERE rc.code IS NOT NULL) AS options
+       FROM prerequisite_group g
+       JOIN course c ON c.id = g.course_id
+       JOIN plan p ON p.id = g.plan_id
+       JOIN department d ON d.code = p.department_code
+       LEFT JOIN prerequisite_option o ON o.group_id = g.id
+       LEFT JOIN course rc ON rc.id = o.requires_course_id
+      WHERE g.needs_review = 1 AND p.status = 'current'
+      GROUP BY g.id
+      ORDER BY d.short_code, c.code, g.id`,
+  );
+  return rows.map((row) => ({
+    code: row.code,
+    titleAr: row.title_ar,
+    department: row.department,
+    statedYear: row.stated_year,
+    noteAr: row.note_ar,
+    options: (JSON.parse(row.options) as string[]).sort(),
+  }));
 }
 
 async function instructors(db: Database): Promise<void> {
-  const rows = await db.execute<AliasRow>(sql`
-    SELECT
-      i.id AS instructor_id,
-      i.canonical_name_ar AS kept_name,
-      i.department        AS kept_department,
-      (SELECT r.score_percent FROM instructor_rating_current r
-        WHERE r.instructor_id = i.id ORDER BY r.review_count DESC NULLS LAST LIMIT 1) AS kept_score,
-      (SELECT r.review_count FROM instructor_rating_current r
-        WHERE r.instructor_id = i.id ORDER BY r.review_count DESC NULLS LAST LIMIT 1) AS kept_reviews,
-      a.raw_name, a.external_id, a.source::text AS source,
-      -- The queued profile's own department and link are not on the alias
-      -- row, and they are the evidence the decision turns on. They are in
-      -- the capture, which is why the raw layer keeps it.
-      (SELECT d->>'department' FROM raw_snapshot s,
-              jsonb_array_elements(s.payload->'doctors') d
-        WHERE s.source = a.source AND d->>'doctor_key' = a.external_id
-        ORDER BY s.fetched_at DESC LIMIT 1) AS queued_department,
-      (SELECT d->>'profile_url' FROM raw_snapshot s,
-              jsonb_array_elements(s.payload->'doctors') d
-        WHERE s.source = a.source AND d->>'doctor_key' = a.external_id
-        ORDER BY s.fetched_at DESC LIMIT 1) AS queued_url
-    FROM instructor_alias a
-    JOIN instructor i ON i.id = a.instructor_id
-    WHERE a.confirmed = false
-    ORDER BY i.canonical_name_ar, a.raw_name`);
-
+  const rows = await unconfirmedProfiles(db);
   if (rows.length === 0) {
     console.log("\nNo unconfirmed instructor aliases.");
     return;
@@ -60,16 +133,16 @@ async function instructors(db: Database): Promise<void> {
   console.log("Same person, or two people with the same name? Nahj will not guess.\n");
 
   for (const row of rows) {
-    const score = row.kept_score === null ? "no rating" : `${Number(row.kept_score)}%`;
-    console.log(`  instructor ${row.instructor_id}  ${row.kept_name}`);
-    console.log(`    kept     ${row.kept_department ?? "no department"}  ${score} over ${row.kept_reviews ?? 0}`);
+    const score = row.keptScore === null ? "no rating" : `${row.keptScore}%`;
+    console.log(`  instructor ${row.instructorId}  ${row.keptName}`);
+    console.log(`    kept     ${row.keptDepartment ?? "no department"}  ${score} over ${row.keptReviews ?? 0}`);
     console.log(
-      `    queued   ${row.queued_department ?? "no department"}  ${row.raw_name}` +
-        `  [${row.source}:${row.external_id ?? "?"}]`,
+      `    queued   ${row.queuedDepartment ?? "no department"}  ${row.rawName}` +
+        `  [${row.source}:${row.externalId ?? "?"}]`,
     );
     // The queued profile carries no rating by design: it may be someone
     // else's. Its page is linked so the two can be compared directly.
-    if (row.queued_url) console.log(`             ${row.queued_url}`);
+    if (row.queuedUrl) console.log(`             ${row.queuedUrl}`);
     console.log("");
   }
   console.log("Merging is automatic when the names fold together and each page states a department,");
@@ -77,29 +150,8 @@ async function instructors(db: Database): Promise<void> {
   console.log("person, add it to UNIRATE_SAME_PERSON in packages/core/src/unirate-rulings.ts and re-import.");
 }
 
-interface PrereqRow extends Record<string, unknown> {
-  code: string;
-  title_ar: string | null;
-  program_code: string;
-  admission_year: number;
-  note_ar: string | null;
-  options: string[];
-}
-
 async function prereqs(db: Database): Promise<void> {
-  const rows = await db.execute<PrereqRow>(sql`
-    SELECT c.code, c.title_ar, p.code AS program_code, cat.admission_year, g.note_ar,
-           array_remove(array_agg(rc.code), NULL) AS options
-    FROM prerequisite_group g
-    JOIN course c ON c.id = g.course_id
-    JOIN catalog cat ON cat.id = g.catalog_id
-    JOIN program p ON p.id = cat.program_id
-    LEFT JOIN prerequisite_option o ON o.group_id = g.id
-    LEFT JOIN course rc ON rc.id = o.requires_course_id
-    WHERE g.needs_review
-    GROUP BY c.code, c.title_ar, p.code, cat.admission_year, g.id, g.note_ar
-    ORDER BY p.code, c.code`);
-
+  const rows = await flaggedRules(db);
   if (rows.length === 0) {
     console.log("\nNo prerequisite rules are flagged for review.");
     return;
@@ -107,10 +159,10 @@ async function prereqs(db: Database): Promise<void> {
 
   console.log(`\n${rows.length} prerequisite rules are flagged.\n`);
   for (const row of rows) {
-    console.log(`  ${row.code}  ${row.title_ar ?? ""}`);
-    console.log(`    ${row.program_code} cohort ${row.admission_year}`);
+    console.log(`  ${row.code}  ${row.titleAr ?? ""}`);
+    console.log(`    ${row.department ?? "a department with no short code"}, the ${row.statedYear ?? "undated"} plan`);
     if (row.options.length > 0) console.log(`    requires ${row.options.join(" or ")}`);
-    if (row.note_ar) console.log(`    ${row.note_ar}`);
+    if (row.noteAr) console.log(`    ${row.noteAr}`);
     console.log("");
   }
 }

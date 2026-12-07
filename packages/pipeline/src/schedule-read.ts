@@ -1,9 +1,9 @@
 /**
  * `nahj schedule read <file.xlsx> [--sheet <name>] [--verbose]`
  *
- * The two-semester schedule sheet is the only document that carries
- * prerequisites for the current cohort, so this reports the prerequisite
- * graph and, more to the point, whether it holds together: a prerequisite
+ * The two-semester schedule sheet carried the 1447 CS prerequisites until
+ * Banner's table replaced it (Khalid, 2026-10-13), so this reports the
+ * prerequisite graph and, more to the point, whether it holds together: a prerequisite
  * naming a course the sheet never lists is an edge to nothing, and a cell
  * the parser cannot read is a rule nobody can act on.
  *

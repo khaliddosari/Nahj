@@ -1,8 +1,7 @@
 import { type GraphCourse, walkPrerequisites } from "@nahj/core";
 import {
-  catalogByProgramme,
-  catalogPrerequisites,
   electivePools,
+  planPrerequisites,
   prerequisiteCapture,
   requiredCourses,
   sourceFreshness,
@@ -11,14 +10,15 @@ import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { CohortNote } from "@/components/cohort";
 import { Empty, Panel, Pill } from "@/components/panel";
 import { Counted } from "@/components/counted";
+import { PlanNote } from "@/components/plan-note";
 import { CourseRow, type ExplorerCourse, QuietCourses } from "@/components/prerequisite-graph";
 import { FreshnessBanner, Provenance } from "@/components/provenance";
 import { COURSE } from "@/lib/arabic-count";
-import { COHORT, PLAN_YEAR } from "@/lib/cohort";
 import { db } from "@/lib/db";
+import { planFor } from "@/lib/department";
+import { planName, planPath } from "@/lib/plan-path";
 import { toRule } from "@/lib/plan";
 
 export const revalidate = 3600;
@@ -29,23 +29,13 @@ export function generateStaticParams() {
   return [];
 }
 
-async function load(code: string, cohort: string) {
-  const admissionYear = Number(cohort);
-  if (admissionYear !== PLAN_YEAR) return null;
-  return catalogByProgramme(db(), decodeURIComponent(code), admissionYear);
-}
-
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ code: string; cohort: string }>;
-}) {
-  const { code, cohort } = await params;
-  const programme = await load(code, cohort);
-  if (!programme) return { title: "خطة غير معروفة" };
+export async function generateMetadata({ params }: { params: Promise<{ department: string }> }) {
+  const { department } = await params;
+  const plan = await planFor(department, "prerequisites");
+  if (!plan) return { title: "خطة غير معروفة" };
   return {
-    title: `المتطلبات السابقة: ${programme.programNameAr} ${programme.admissionYear}`,
-    description: `ما يتطلبه كل مقرر في خطة ${programme.programNameAr} لدفعة ${COHORT}، وما ينتظره`,
+    title: `المتطلبات السابقة: ${planName(plan)} ${plan.statedYear ?? ""}`.trim(),
+    description: `ما يتطلبه كل مقرر في خطة ${planName(plan)} الحالية، وما ينتظره`,
   };
 }
 
@@ -56,22 +46,18 @@ interface Section {
   readonly codes: readonly string[];
 }
 
-export default async function PrerequisiteExplorer({
-  params,
-}: {
-  params: Promise<{ code: string; cohort: string }>;
-}) {
-  const { code, cohort } = await params;
-  const programme = await load(code, cohort);
-  if (!programme) notFound();
+export default async function PrerequisiteExplorer({ params }: { params: Promise<{ department: string }> }) {
+  const { department } = await params;
+  const plan = await planFor(department, "prerequisites");
+  if (!plan) notFound();
 
   const handle = db();
   const [required, pools, sources, rules, capture] = await Promise.all([
-    requiredCourses(handle, programme.catalogId),
-    electivePools(handle, programme.catalogId),
+    requiredCourses(handle, plan.planId),
+    electivePools(handle, plan.planId),
     sourceFreshness(handle),
-    catalogPrerequisites(handle, programme.catalogId),
-    prerequisiteCapture(handle, programme.programCode, programme.admissionYear),
+    planPrerequisites(handle, plan.planId),
+    prerequisiteCapture(handle, plan),
   ]);
 
   const titles = new Map<string, string | null>();
@@ -202,16 +188,13 @@ export default async function PrerequisiteExplorer({
 
       <header className="mb-6">
         <p className="text-xs text-muted-foreground">
-          {programme.programCode} · خطة{" "}
-          <span dir="ltr" className="font-mono tabular-nums">{programme.admissionYear}</span>
+          {plan.department} · خطة{" "}
+          <span dir="ltr" className="font-mono tabular-nums">{plan.statedYear}</span>
         </p>
         <h1 className="font-brand text-3xl font-black">المتطلبات السابقة</h1>
         <p className="mt-1 text-sm">
-          <Link
-            className="underline underline-offset-2"
-            href={`/programmes/${encodeURIComponent(programme.programCode)}/${programme.admissionYear}`}
-          >
-            {programme.programNameAr}
+          <Link className="underline underline-offset-2" href={planPath("programmes", plan)}>
+            {planName(plan)}
           </Link>
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -219,14 +202,11 @@ export default async function PrerequisiteExplorer({
           السلسلة من أولها إلى آخرها.
         </p>
         <p className="mt-2 text-sm">
-          <Link
-            className="underline underline-offset-2"
-            href={`/plan/${encodeURIComponent(programme.programCode)}/${programme.admissionYear}`}
-          >
+          <Link className="underline underline-offset-2" href={planPath("plan", plan)}>
             علّم ما اجتزته لترى ما يتاح لك منها
           </Link>
         </p>
-        <CohortNote />
+        <PlanNote statedYear={plan.statedYear} />
       </header>
 
       {rules.size === 0 ? (
@@ -315,7 +295,8 @@ export default async function PrerequisiteExplorer({
       ) : null}
       <Provenance
         source="banner_catalog"
-        capturedAt={programme.capturedAt}
+        capturedAt={plan.capturedAt}
+        url={plan.sourceUrl}
         note="المقررات ومستوياتها ومجموعات الاختيار من تقرير الخطط الدراسية."
       />
     </main>

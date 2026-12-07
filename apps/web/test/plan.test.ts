@@ -30,7 +30,7 @@ const row = (over: Partial<PrerequisiteGroupRow> = {}): PrerequisiteGroupRow => 
   ...over,
 });
 
-// CS1474's rule in the 1447 CS catalog, as the Banner import wrote it.
+// CS1474's rule in the 1447 CS plan, as the Banner import wrote it.
 const OLD_NUMBER =
   "لا يحقق هذا الشرط كما كُتب أي مقرر في هذه الخطة، فبانر لا يذكر إلا CS1372";
 const flagged = row({
@@ -56,7 +56,7 @@ describe("toRule", () => {
   it("carries every option, its minimum grade, both thresholds, the note and the flag", () => {
     const rule = toRule(
       row({
-        minCompletedCredits: "90.0",
+        minCompletedCredits: 90,
         minLevel: 6,
         noteAr: "ملاحظة",
         needsReview: true,
@@ -76,7 +76,7 @@ describe("toRule", () => {
     });
   });
 
-  // Number(null) is 0, and a threshold of 0 hours is met by everyone.
+  // A threshold of 0 hours is met by everyone, so absent has to stay absent.
   it("keeps an absent credit threshold absent rather than zero", () => {
     expect(toRule(row()).minCredits).toBeNull();
   });
@@ -185,7 +185,7 @@ describe("hours", () => {
   });
 
   it("meets a credit threshold only on the hours the ticks add up to", () => {
-    const threshold = row({ minCompletedCredits: "7.0", options: [] });
+    const threshold = row({ minCompletedCredits: 7, options: [] });
     const reading = verdictsOf([threshold], { CS1111: "passed", MATH1112: "taking" });
     expect(reading.now).toBe("not_eligible");
     expect(reading.next).toBe("eligible");

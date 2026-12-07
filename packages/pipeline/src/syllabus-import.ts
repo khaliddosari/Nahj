@@ -1,22 +1,23 @@
 /**
- * `nahj syllabus import <file.pdf> --program <code> --cohort <year>`
+ * `nahj syllabus import <file.pdf> --department <code> --year <year>`
  *
- * The ABET syllabi are the only prerequisite source the 1445 and transit
- * plans have, so this is what makes a course in those catalogs answerable,
- * the same way `schedule import` is for 1447.
+ * The ABET syllabi, which describe the 1445 and transit plans. The transit
+ * programmes are dropped (Khalid, 2026-12-06), and a 1445 plan would be
+ * history, which is never edited, so the syllabi on disk have no plan to go
+ * into today. The command writes into a department's current plan when its
+ * stated year is the one given, as `schedule import` does.
  *
- * The programme and cohort are required on the command line because the
- * document names a plan ("New Plan", "Transit Plan") and not a catalog.
- * Which cohorts a plan governs is a fact about the university, so it is
- * stated by whoever runs this rather than guessed here.
+ * The department and year are required on the command line because the
+ * document names a plan ("New Plan", "Transit Plan") and not an edition of a
+ * department's plan. Which edition it describes is a fact about the
+ * university, so it is stated by whoever runs this rather than guessed here.
  */
 import { assembleSyllabus, type FormRow, normaliseSyllabus, readFormRows } from "@nahj/core";
 import {
-  catalogCourseCodes,
   connect,
-  findCatalog,
   finishRun,
   importPrerequisites,
+  planCourseCodes,
   putSnapshot,
   startRun,
   syllabusSnapshotKey,
@@ -24,14 +25,15 @@ import {
 } from "@nahj/db";
 
 import { readPositionedText } from "./pdf.js";
+import { planTakingRules } from "./plan-target.js";
 
 // Official course specifications, captured by hand as a dated file.
 const SOURCE: SourceKindValue = "manual";
 
 interface Options {
   readonly file: string;
-  readonly program: string;
-  readonly cohort: number;
+  readonly department: string;
+  readonly year: number;
   readonly dryRun: boolean;
 }
 
@@ -43,18 +45,18 @@ function flag(argv: readonly string[], name: string): string | null {
 }
 
 function parseArgs(argv: readonly string[]): Options {
-  const takesValue = new Set(["--program", "--cohort"]);
+  const takesValue = new Set(["--department", "--year"]);
   const file = argv.find((arg, index) => !arg.startsWith("--") && !takesValue.has(argv[index - 1] ?? ""));
-  const program = flag(argv, "program");
-  const cohort = flag(argv, "cohort");
-  if (!file || !program || !cohort) {
+  const department = flag(argv, "department");
+  const year = flag(argv, "year");
+  if (!file || !department || !year) {
     throw new Error(
-      "usage: nahj syllabus import <file.pdf> --program <code> --cohort <year> [--dry-run]",
+      "usage: nahj syllabus import <file.pdf> --department <code> --year <year> [--dry-run]",
     );
   }
-  const year = parseInt(cohort, 10);
-  if (Number.isNaN(year)) throw new Error(`--cohort ${cohort} is not a year`);
-  return { file, program, cohort: year, dryRun: argv.includes("--dry-run") };
+  const stated = parseInt(year, 10);
+  if (Number.isNaN(stated)) throw new Error(`--year ${year} is not a year`);
+  return { file, department, year: stated, dryRun: argv.includes("--dry-run") };
 }
 
 export async function syllabusImport(argv: readonly string[]): Promise<void> {
@@ -78,21 +80,16 @@ export async function syllabusImport(argv: readonly string[]): Promise<void> {
   const { db, close } = connect();
   const runId = await startRun(db, SOURCE, "manual");
   try {
-    const catalogId = await findCatalog(db, options.program, options.cohort);
-    if (catalogId === null) {
-      throw new Error(
-        `no catalog for programme ${options.program} cohort ${options.cohort}. Import the plan first.`,
-      );
-    }
+    const plan = await planTakingRules(db, options.department, options.year);
 
-    const held = await catalogCourseCodes(db, catalogId);
+    const held = await planCourseCodes(db, plan.planId);
     const foreign = courses
       .map((course) => course.code)
       .filter((code): code is string => code !== null && !held.has(code));
     if (foreign.length > 0) {
       console.error(
         `  ! the syllabi describe ${foreign.length} ${foreign.length === 1 ? "course" : "courses"}` +
-          ` this catalog does not list: ${foreign.join(", ")}`,
+          ` this plan does not list: ${foreign.join(", ")}`,
       );
       console.error("    Nothing was guessed at. Check that this is the plan they belong to.");
     }
@@ -100,24 +97,26 @@ export async function syllabusImport(argv: readonly string[]): Promise<void> {
     const snapshot = await putSnapshot(db, {
       runId,
       source: SOURCE,
-      key: syllabusSnapshotKey(options.program, options.cohort),
+      key: syllabusSnapshotKey(plan.department, options.year),
       url: null,
       payload: { file: options.file, rows },
     });
 
-    const result = await importPrerequisites(db, catalogId, draft.groups, SOURCE);
+    const result = await importPrerequisites(db, plan.planId, draft.groups, SOURCE);
 
     await finishRun(db, runId, result.unresolved.length > 0 ? "partial" : "ok", {
       file: options.file,
-      catalog_id: catalogId,
+      plan_id: plan.planId,
       groups: result.groups,
       options: result.options,
       needs_review: result.needsReview,
-      not_in_catalog: foreign,
+      not_in_plan: foreign,
       snapshot_written: snapshot.inserted,
     });
 
-    console.log(`\nwrote ${result.groups} groups over ${result.options} options into catalog ${catalogId}`);
+    console.log(
+      `\nwrote ${result.groups} groups over ${result.options} options into ${plan.department}'s ${options.year} plan`,
+    );
     console.log(`  ${result.needsReview} groups need review`);
     if (result.keptFromBanner.length > 0) {
       console.log(

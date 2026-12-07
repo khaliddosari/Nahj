@@ -1,34 +1,51 @@
 /**
- * Opening a connection.
- *
- * `max: 1` because everything that uses this is a CLI doing one thing in
- * order, or one serverless instance serving one request at a time. A pool
- * buys nothing here and makes a failed run harder to read.
- *
- * `prepare: false` because Neon's pooled endpoint is PgBouncer in transaction
- * mode, where a statement prepared on one server connection is not there on
- * the next. Costs nothing measurable on a direct connection.
+ * Opening a connection. A `libsql://` address is Turso, reached over HTTP, so
+ * every `execute` and every `batch` is one round trip to Frankfurt: write
+ * paths batch for that reason. A `file:` address is a copy on this machine,
+ * which is what a build without Turso uses, and `:memory:` is what the tests
+ * use.
  */
-import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
+import { isAbsolute, join } from "node:path";
+import { pathToFileURL } from "node:url";
 
-import { loadEnv } from "./env.js";
+import { createClient, type Client } from "@libsql/client";
 
-export type Database = PostgresJsDatabase<Record<string, never>>;
+import { loadEnv, REPO_ROOT } from "./env.js";
+
+export type Database = Client;
 
 export interface Connection {
   readonly db: Database;
   readonly close: () => Promise<void>;
 }
 
-export function databaseUrl(): string {
-  loadEnv();
-  const url = process.env["DATABASE_URL"];
-  if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env first.");
-  return url;
+export interface DatabaseConfig {
+  readonly url: string;
+  readonly authToken?: string;
 }
 
-export function connect(url: string = databaseUrl()): Connection {
-  const client = postgres(url, { max: 1, prepare: false, onnotice: () => {} });
-  return { db: drizzle(client), close: () => client.end() };
+export function databaseConfig(): DatabaseConfig {
+  loadEnv();
+  const url = process.env["TURSO_DATABASE_URL"];
+  if (!url) throw new Error("TURSO_DATABASE_URL is not set. Copy .env.example to .env first.");
+  const authToken = process.env["TURSO_AUTH_TOKEN"];
+  return authToken ? { url: fromRepoRoot(url), authToken } : { url: fromRepoRoot(url) };
+}
+
+/**
+ * A relative file: address names a file at the repo root. `pnpm dev` runs in
+ * apps/web and `pnpm db:migrate` at the root, so read from where each runs,
+ * one address would be two databases, and the site would open the empty one.
+ */
+export function fromRepoRoot(url: string): string {
+  const match = /^file:([^?#]*)(.*)$/s.exec(url);
+  if (!match) return url;
+  const [, path = "", rest = ""] = match;
+  if (path === "" || path.startsWith(":") || path.startsWith("/") || isAbsolute(path)) return url;
+  return pathToFileURL(join(REPO_ROOT, path)).href + rest;
+}
+
+export function connect(config: DatabaseConfig = databaseConfig()): Connection {
+  const db = createClient(config);
+  return { db, close: async () => db.close() };
 }

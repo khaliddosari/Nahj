@@ -74,19 +74,23 @@ export interface PlanBlock {
 }
 
 /**
- * The page header, which says which catalog everything below it belongs to.
+ * The page header, which says which programme everything below it belongs to.
  *
  * The report puts six programmes in one file (bachelor and تجسير for each of
- * CS, IS and IT), so without this a course row does not know which catalog
- * it is part of, and a catalog is the pair (programme, admission year).
+ * CS, IS and IT), so without this a course row does not know which plan it is
+ * part of.
  */
 export interface PlanHeader {
   /** The programme code the report prints, e.g. 'بكا-عال حاسب'. */
   readonly programCode: string;
   readonly programNameAr: string;
   readonly collegeNameAr: string;
-  /** Hijri admission year, read off the page. Never inferred from a clock. */
-  readonly admissionYear: number | null;
+  /**
+   * The Hijri year the report's term heading prints: which edition of the plan
+   * this is, never a student's admission year. Read off the page, never
+   * inferred from a clock.
+   */
+  readonly statedYear: number | null;
   readonly totalCourses: number | null;
   readonly totalCredits: number | null;
 }
@@ -240,7 +244,7 @@ export function readPlanHeader(items: readonly PositionedText[]): PlanHeader | n
     programCode,
     programNameAr: valueLeftOf(DEPARTMENT_LABEL),
     collegeNameAr: rows[0]?.[0]?.text ?? "",
-    admissionYear: term ? parseInt(TERM_RE.exec(term)![1]!, 10) : null,
+    statedYear: term ? parseInt(TERM_RE.exec(term)![1]!, 10) : null,
     totalCourses: numberUnder(TOTAL_COURSES_LABEL),
     totalCredits: numberUnder(TOTAL_CREDITS_LABEL),
   };

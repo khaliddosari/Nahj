@@ -10,21 +10,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: nahj
-          POSTGRES_USER: nahj
-          POSTGRES_DB: nahj
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-        ports:
-          - 5432:5432
-
     steps:
       - uses: actions/checkout@v4
 
@@ -46,18 +31,15 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Unit tests
+      # The database suites included: they run on libSQL in memory.
+      - name: Tests
         run: pnpm test
 
       # The home page and the lists at /programmes, /prerequisites and /plan are
       # prerendered from the database at build, so the build needs a migrated
-      # one, even empty.
+      # one, even empty. A file on the runner is that, and CI never reaches
+      # Turso.
       - name: Build
         env:
-          DATABASE_URL: postgresql://nahj:nahj@localhost:5432/nahj
+          TURSO_DATABASE_URL: file:${{ runner.temp }}/nahj.db
         run: pnpm db:migrate && pnpm build
-
-      - name: Schema drift
-        env:
-          DATABASE_URL: postgresql://nahj:nahj@localhost:5432/nahj
-        run: pnpm test:db
