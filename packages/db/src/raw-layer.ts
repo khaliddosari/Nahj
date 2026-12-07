@@ -19,7 +19,7 @@ import { createHash } from "node:crypto";
 import type { InStatement } from "@libsql/client";
 
 import type { Database } from "./client.js";
-import { chunks, NOW_MS } from "./sql.js";
+import { NOW_MS } from "./sql.js";
 
 export type SourceKindValue =
   | "sharepoint_plan"
@@ -80,9 +80,9 @@ export interface SnapshotResult {
   readonly inserted: boolean;
 }
 
-function snapshotStatement(input: SnapshotInput): InStatement {
+function snapshotStatement(input: SnapshotInput): { statement: InStatement; bytes: number } {
   const payload = JSON.stringify(input.payload);
-  return {
+  const statement = {
     sql: `INSERT INTO raw_snapshot (run_id, source, key, url, content_hash, payload, fetched_at)
           VALUES (?, ?, ?, ?, ?, ?, coalesce(?, ${NOW_MS}))
           ON CONFLICT (source, key, content_hash) DO NOTHING`,
@@ -96,6 +96,7 @@ function snapshotStatement(input: SnapshotInput): InStatement {
       input.fetchedAt ?? null,
     ],
   };
+  return { statement, bytes: Buffer.byteLength(payload, "utf8") };
 }
 
 /**
@@ -103,22 +104,40 @@ function snapshotStatement(input: SnapshotInput): InStatement {
  * whether it was new, which is the honest answer to "did anything change".
  */
 export async function putSnapshot(db: Database, input: SnapshotInput): Promise<SnapshotResult> {
-  const result = await db.execute(snapshotStatement(input));
+  const result = await db.execute(snapshotStatement(input).statement);
   return { inserted: result.rowsAffected > 0 };
 }
 
+const SNAPSHOTS_PER_BATCH = 50;
+const BYTES_PER_BATCH = 4_000_000;
+
 /**
  * Many snapshots at once, a few round trips rather than one each: a term's
- * Banner capture is a snapshot per subject, some 150 of them.
+ * Banner capture is a snapshot per subject, some 150 of them. A batch is one
+ * request to Turso, so it is bounded by size too, or a term's section listing
+ * would go up as tens of megabytes at a time. A snapshot over the bound goes
+ * alone.
  */
 export async function putSnapshots(
   db: Database,
   inputs: readonly SnapshotInput[],
 ): Promise<SnapshotResult[]> {
   const results: SnapshotResult[] = [];
-  for (const slice of chunks(inputs, 50)) {
-    const done = await db.batch(slice.map(snapshotStatement), "write");
+  let batch: InStatement[] = [];
+  let size = 0;
+  const send = async () => {
+    if (batch.length === 0) return;
+    const done = await db.batch(batch, "write");
     results.push(...done.map((r) => ({ inserted: r.rowsAffected > 0 })));
+    batch = [];
+    size = 0;
+  };
+  for (const input of inputs) {
+    const { statement, bytes } = snapshotStatement(input);
+    if (batch.length === SNAPSHOTS_PER_BATCH || size + bytes > BYTES_PER_BATCH) await send();
+    batch.push(statement);
+    size += bytes;
   }
+  await send();
   return results;
 }

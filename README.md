@@ -49,7 +49,7 @@ pnpm install
 cp .env.example .env            # a file: address, so nothing here reaches Turso
 pnpm db:migrate                 # creates nahj.db and applies the schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 708 tests, no database server, no network
+pnpm test                       # 709 tests, no database server, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -153,6 +153,11 @@ accounts, and the unchecked items there come first.
    of the three plans. Both unirate
    captures go in, the August hand capture first: 69 people are only in it, and the sections
    that name them link to nobody without it.
+
+   The two Banner listings and the full unirate run state no capture time, so each is dated from
+   the file's own date unless `--captured <date>` gives it. A copy or a download can carry the
+   day it was made, so pass the real date the first time: importing again with an earlier date
+   does not replace what is written.
 
    To try the run on a copy first, set the address in front of each command. A variable
    already set wins over `.env`, so these write to `nahj.db` at the repo root and Turso is not

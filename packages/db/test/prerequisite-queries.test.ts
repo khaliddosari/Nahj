@@ -10,7 +10,7 @@
  */
 import type { Client } from "@libsql/client";
 import type { CatalogDraft, PrerequisiteGroupDraft } from "@nahj/core";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { coursePrerequisites, planPrerequisites, prerequisiteCapture, unlockedBy } from "../src/course-queries.js";
 import { importPlan } from "../src/plan-import.js";
@@ -279,5 +279,23 @@ describe("the raw layer", () => {
     expect(await rows(db, "SELECT status, stats, error, finished_at IS NOT NULL AS finished FROM scrape_run")).toEqual([
       { status: "partial", stats: '{"snapshots":2}', error: "one thing", finished: 1 },
     ]);
+  });
+
+  // Each batch is one request to Turso, and a term's section listing is some
+  // 45 MB of payload.
+  it("bounds each request by size as well as by count, and answers in order", async () => {
+    const runId = await startRun(db, "manual", "test");
+    const input = (key: string, payload: unknown) => ({ runId, source: "manual" as const, key, url: null, payload });
+    const batch = vi.spyOn(db, "batch");
+    const sent = () => batch.mock.calls.map(([statements]) => statements.length);
+
+    const large = "x".repeat(2_500_000);
+    const results = await putSnapshots(db, [input("a", large), input("b", large), input("a", large)]);
+    expect(sent()).toEqual([1, 1, 1]);
+    expect(results.map((result) => result.inserted)).toEqual([true, true, false]);
+
+    batch.mockClear();
+    await putSnapshots(db, Array.from({ length: 60 }, (_, n) => input(`k${n}`, n)));
+    expect(sent()).toEqual([50, 10]);
   });
 });
