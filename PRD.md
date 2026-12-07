@@ -620,10 +620,14 @@ These are listed with options in `PLAN.md §4`. They are recorded here so they d
 To do, left open when term 144810's sections were linked to instructors, on 2026-10-13 and
 again on Turso on 2026-12-07:
 
-7. **The 101 names the instructor review left.** `instructor-review-144810.csv`, kept outside
-   the repo with the linking script: 63 the reading could not settle and 38 that differ from an
-   instructor only by ال or a space, over 353 sections. Fill the last column with "same" or
-   "new". Until then those sections stay unlinked, their names shown as printed.
+7. **The names to check by hand.** `instructor-review-144810.csv`, kept outside the repo, lists
+   three groups, with a last column for Khalid's answer:
+   - 82 doubtful unirate pages (item 22)
+   - the 101 names the review left unlinked, over 353 sections: 63 the reading could not settle
+     and 38 that differ from an instructor only by ال or a space. Until answered those sections
+     stay unlinked, their names shown as printed.
+   - the 770 names linked as the same person by reading, over 2,676 sections, to spot-check.
+     They stay linked unless he says otherwise.
 8. **Three pairs of unirate pages whose names are close but do not fold together**, each
    probably one person: عبدالله التويم and عبدالله التويمي (العلاقات العامة), فاطة العريني and فاطمة
    العريني (اللغة الانجليزية), تركية حمود المطير and تركيه المطيري (اللغة العربية والعلوم الاسلامية).
@@ -680,11 +684,14 @@ rule until it is settled.
 
 To fix, found while linking on 2026-12-07:
 
-21. **Name folding drops الشيخ as a title, even where it is the family name.** آل الشيخ folds to
-    ال, and a page named ساره الشيخ to ساره. No 144810 link came out wrong from it. Fixing it
-    means rewriting the stored keys of the names that hold the word.
-22. **Some unirate pages are not people**, among them keyboard mashing and names of subjects
-    such as التجويد and بكتيريا. Each shows on the site as an instructor.
+21. **Settled 2026-12-07: الشيخ is not dropped as a title.** It is also a family name, آل الشيخ
+    above all. The stored names of 24 instructors it had been cut from were rewritten on Turso,
+    and no 144810 link had come out wrong.
+22. **Some unirate pages are not people**: course titles, colleges, joke names and keyboard
+    mashing, and each shows on the site as an instructor. They are flagged in the review file
+    (item 7), beside real people with other words typed into the name and pages giving only one
+    name. Nothing is removed yet. Removing a page means teaching the importer to skip it too, or
+    the next import brings it back.
 
 ---
 

@@ -16,6 +16,11 @@ describe("normalisation", () => {
     expect(normalizeName("Prof. Mohammed Alotaibi")).toBe(normalizeName("Mohammed Alotaibi"));
   });
 
+  it("keeps الشيخ, which is a family name as well as a title", () => {
+    expect(normalizeName("محمد بن عبدالله آل الشيخ")).toBe("محمد عبدالله ال الشيخ");
+    expect(normalizeName("د. نورة الشيخ")).toBe("نوره الشيخ");
+  });
+
   it("folds alef forms", () => {
     expect(normalizeName("أحمد الشمري")).toBe(normalizeName("احمد الشمري"));
     expect(normalizeName("إبراهيم")).toBe(normalizeName("ابراهيم"));

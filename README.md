@@ -50,7 +50,7 @@ pnpm install
 cp .env.example .env            # a file: address, so nothing here reaches Turso
 pnpm db:migrate                 # creates nahj.db and applies the schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 709 tests, no database server, no network
+pnpm test                       # 710 tests, no database server, no network
 pnpm dev                        # http://localhost:3000
 ```
 
