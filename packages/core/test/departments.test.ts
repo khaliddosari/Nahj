@@ -33,7 +33,7 @@ describe("departmentByShortCode", () => {
 });
 
 describe("missingDepartmentCodes", () => {
-  it("names the Banner codes still missing, so an import can refuse rather than guess", () => {
+  it("names the Banner codes not yet given, so an import can refuse rather than guess", () => {
     expect(missingDepartmentCodes(FIXTURE[0]!)).toEqual([]);
     expect(missingDepartmentCodes(FIXTURE[1]!)).toEqual(["code"]);
   });
@@ -53,12 +53,11 @@ describe("DEPARTMENTS", () => {
     expect(DEPARTMENTS.map((d) => d.shortCode)).toEqual(["CS", "IS", "IT"]);
   });
 
-  // Khalid, 2026-12-07: CCIS's code is the one he is sure of.
-  it("holds the college code, and no department code until one is confirmed", () => {
+  it("files each one under the Banner codes Khalid gave on 2026-12-07", () => {
     expect(DEPARTMENTS.map((d) => [d.shortCode, d.code, d.collegeCode])).toEqual([
-      ["CS", null, "07"],
-      ["IS", null, "07"],
-      ["IT", null, "07"],
+      ["CS", "0712", "07"],
+      ["IS", "0711", "07"],
+      ["IT", "0780", "07"],
     ]);
   });
 });

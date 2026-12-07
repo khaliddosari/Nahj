@@ -28,10 +28,10 @@ Loading Turso and deploying come next, then archiving the Postgres migrations, a
 each waits on. Older passages of `PLAN.md` and `PRD.md` that still reason about cohorts or Neon
 are history, and §9 says what replaced them: they are not decisions to defend.
 
-**Top priority, needs review** (Khalid, 2026-12-07): in `packages/core/src/departments.ts`, only
-CCIS's code, 07, is confirmed. The department codes given that day (CS 0712, IS 0711, IT 0780)
-are not, so no plan can be imported until they are. The programme codes a plan report prints
-for the IS and IT plans are still missing too.
+**Top priority, needs review** (Khalid, 2026-12-07): the programme codes a plan report prints
+for the IS and IT plans are still missing from `packages/core/src/departments.ts`, and he is
+finding them. Banner's codes for CCIS and the three departments are in, so the CS plan can be
+imported now, while an import skips IS and IT until theirs arrive.
 
 Read `PRD.md` for what we are building and `PLAN.md` for why the decisions are what they are.
 This file is the short version you need in working memory. Where `PRD.md` lists non-CCIS
@@ -547,7 +547,7 @@ department's plan keeps its own copy (2026-12-06).
 a course is still offered, which page holds the current plan - these change and are not
 guessable. When in doubt, flag it for Khalid rather than picking a plausible value. The Banner
 codes in `packages/core/src/departments.ts` are the same kind of fact: a code left null there
-is one he has not confirmed, and the plan import refuses rather than guess it.
+is one he has not given, and the plan import refuses rather than guess it.
 
 Two of those are now answered. **A year that publishes no plan gets none:** the department
 applies the newest published plan to the incoming cohort, which today is 1447's, so 1448
@@ -588,8 +588,7 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
   he has ruled on it
 - The Banner codes in `packages/core/src/departments.ts`, and which programme a report prints
   is which department's plan: a guessed code files a whole plan under the wrong department. The
-  department codes are unconfirmed and the IS and IT programme codes missing, top priority and
-  needing review (2026-12-07)
+  IS and IT programme codes are still missing, top priority and needing review (2026-12-07)
 - Elective scorer weights - they encode a judgement about what "good for this student" means
 - Whether a flagged prerequisite rule is correct - read it, do not guess it. The readings he
   has given for rules Banner prints without brackets live in `BANNER_RULINGS`, one course at a

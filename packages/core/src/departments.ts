@@ -4,7 +4,7 @@
  * here would file a whole plan under the wrong department, and a programme
  * left out is skipped and reported by the plan import, never assigned.
  *
- * A code still null is one he has not confirmed yet. An import that needs it
+ * A code still null is one he has not given yet. An import that needs it
  * refuses and names it.
  */
 export interface Department {
@@ -19,16 +19,14 @@ export interface Department {
 }
 
 /*
- * TOP PRIORITY, NEEDS REVIEW (Khalid, 2026-12-07). Only CCIS's code, 07, is
- * confirmed. The department codes given that day, CS 0712, IS 0711 and IT 0780,
- * are not, so they stay null and an import refuses. Each row of Banner's course
- * listing carries `departmentCode`. The programme codes a plan report prints
- * for the IS and IT plans are missing too: `nahj plan read` prints them.
+ * TOP PRIORITY, NEEDS REVIEW (Khalid, 2026-12-07): the programme codes a plan
+ * report prints for the IS and IT plans are still missing, so an import skips
+ * both. `nahj plan read` prints every programme's code.
  */
 export const DEPARTMENTS: readonly Department[] = [
-  { shortCode: "CS", code: null, collegeCode: "07", programmes: ["بكا-عال حاسب"] },
-  { shortCode: "IS", code: null, collegeCode: "07", programmes: [] },
-  { shortCode: "IT", code: null, collegeCode: "07", programmes: [] },
+  { shortCode: "CS", code: "0712", collegeCode: "07", programmes: ["بكا-عال حاسب"] },
+  { shortCode: "IS", code: "0711", collegeCode: "07", programmes: [] },
+  { shortCode: "IT", code: "0780", collegeCode: "07", programmes: [] },
 ];
 
 export function departmentOfProgramme(
