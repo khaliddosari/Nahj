@@ -1,5 +1,9 @@
 /**
- * `nahj plan import <file.pdf> --year <year> [--department <code>] [--update]`
+ * `nahj plan import <file.pdf> --year <year> [--department <code>] [--update]
+ * [--captured <date>] [--dry-run]`
+ *
+ * The plan is dated when it is imported unless `--captured` says when the
+ * report was taken, which a report exported earlier needs.
  *
  * The year is required on the command line **and** checked against what the
  * page states, and the import refuses to run if they disagree. Reading the
@@ -51,6 +55,7 @@ interface Options {
   readonly year: number;
   readonly department: string | null;
   readonly update: boolean;
+  readonly captured: Date | null;
   readonly dryRun: boolean;
 }
 
@@ -62,21 +67,27 @@ function flag(argv: readonly string[], name: string): string | null {
 }
 
 function parseArgs(argv: readonly string[]): Options {
-  const takesValue = new Set(["--year", "--department"]);
+  const takesValue = new Set(["--year", "--department", "--captured"]);
   const file = argv.find((arg, i) => !arg.startsWith("--") && !takesValue.has(argv[i - 1] ?? ""));
   const year = flag(argv, "year");
   if (!file || !year) {
     throw new Error(
-      "usage: nahj plan import <file.pdf> --year <year> [--department <code>] [--update] [--dry-run]",
+      "usage: nahj plan import <file.pdf> --year <year> [--department <code>] [--update] [--captured <date>] [--dry-run]",
     );
   }
   const stated = parseInt(year, 10);
   if (Number.isNaN(stated)) throw new Error(`--year ${year} is not a year`);
+  const captured = flag(argv, "captured");
+  const capturedAt = captured === null ? null : new Date(captured);
+  if (capturedAt !== null && Number.isNaN(capturedAt.getTime())) {
+    throw new Error(`--captured is not a date: ${JSON.stringify(captured)}`);
+  }
   return {
     file,
     year: stated,
     department: flag(argv, "department"),
     update: argv.includes("--update"),
+    captured: capturedAt,
     dryRun: argv.includes("--dry-run"),
   };
 }
@@ -196,7 +207,7 @@ export async function planImport(argv: readonly string[]): Promise<void> {
   }
 
   const { db, close } = connect();
-  const capturedAt = new Date();
+  const capturedAt = options.captured ?? new Date();
   try {
     if (options.dryRun) {
       console.log(`\n--dry-run: ${drafts.length} plans parsed, nothing written.`);
@@ -223,6 +234,7 @@ export async function planImport(argv: readonly string[]): Promise<void> {
           key: `banner:plan:${draft.programCode}:${draft.statedYear}`,
           url: null,
           payload: { file: options.file, pages: programme.items },
+          fetchedAt: capturedAt,
         });
         if (snapshot.inserted) snapshotsWritten++;
 
@@ -238,7 +250,8 @@ export async function planImport(argv: readonly string[]): Promise<void> {
         snapshots_written: snapshotsWritten,
       });
 
-      console.log(`\nthe ${options.year} report, ${drafts.length} plans`);
+      const from = options.captured === null ? "now" : "--captured";
+      console.log(`\nthe ${options.year} report, ${drafts.length} plans, captured ${capturedAt.toISOString()} (${from})`);
       for (const line of lines) console.log(line);
       console.log(`  ${snapshotsWritten} of ${drafts.length} snapshots were new content`);
     } catch (error) {

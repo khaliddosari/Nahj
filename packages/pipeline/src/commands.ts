@@ -41,7 +41,7 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     name: "plan import",
-    args: "<file.pdf> --year <year> [--department <code>] [--update] [--dry-run]",
+    args: "<file.pdf> --year <year> [--department <code>] [--update] [--captured <date>] [--dry-run]",
     summary: "Import a plan capture that reconciles. The year is given and checked against the page.",
     stage: "S1",
     writes: true,

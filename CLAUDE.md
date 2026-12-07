@@ -362,7 +362,7 @@ pnpm nahj help                           # the command table, generated from it
 #                                        A course whose rules came from Banner
 #                                        keeps them, and is named
 #   nahj plan import <file.pdf> --year 1447 [--department <code>] [--update]
-#                    [--dry-run]
+#                    [--captured <date>] [--dry-run]
 #                                        built: the year is given AND checked
 #                                        against the page, a capture whose blocks
 #                                        do not reconcile is refused before
@@ -373,7 +373,9 @@ pnpm nahj help                           # the command table, generated from it
 #                                        and a same-year list that adds or drops
 #                                        a course stops unless --update. Refuses
 #                                        a department whose Banner codes are not
-#                                        in packages/core/src/departments.ts
+#                                        in packages/core/src/departments.ts. The
+#                                        plan is dated now unless --captured
+#                                        says when the report was taken
 #   nahj scrape all|plans|qeeem|box
 #   nahj unirate import <file.json> [--captured <date>] [--dry-run]
 #                                        built: unirate is captured by hand, like

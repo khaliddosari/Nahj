@@ -155,9 +155,10 @@ accounts, and the unchecked items there come first.
    that name them link to nobody without it.
 
    The two Banner listings and the full unirate run state no capture time, so each is dated from
-   the file's own date unless `--captured <date>` gives it. A copy or a download can carry the
-   day it was made, so pass the real date the first time: importing again with an earlier date
-   does not replace what is written.
+   the file's own date unless `--captured <date>` gives it, and the plan report is dated the day
+   it is imported unless `--captured` does. A copy or a download can carry the day it was made,
+   so pass the real date the first time: importing again with an earlier date does not replace
+   what is written. A PDF report records when it was generated, in its properties.
 
    To try the run on a copy first, set the address in front of each command. A variable
    already set wins over `.env`, so these write to `nahj.db` at the repo root and Turso is not

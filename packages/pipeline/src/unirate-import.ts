@@ -132,7 +132,7 @@ export async function unirateImport(argv: readonly string[]): Promise<void> {
       key: `unirate:capture:${capture.university}`,
       url: null,
       payload: raw,
-      ...(scraped && capture.scrapedAt ? { fetchedAt: capture.scrapedAt } : {}),
+      ...(capture.scrapedAt ? { fetchedAt: capture.scrapedAt } : {}),
     });
 
     const result = await importUnirate(db, capture, SOURCE);
