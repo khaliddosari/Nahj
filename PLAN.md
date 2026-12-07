@@ -1132,11 +1132,11 @@ A step that waits on Khalid does not start until he says so.
    `.github/workflows/keep-alive.yml` reads one row every three days. Until its two secrets are
    set it reports that there is nothing to keep awake. GitHub turns off a public repository's
    schedules after 60 days without a commit, so a long quiet spell needs a commit or a manual run.
-7. **Create the Turso database.** *Waits on Khalid*, whose account it is: a group in
-   `aws-eu-central-1`, the database, and two tokens. A read-only one serves Vercel and the
-   keep-alive, since the site never writes; a full one stays on his machine for imports. Then
-   the keep-alive's secrets go on the repo (§1), and `PRAGMA foreign_keys` is the first query
-   (`packages/db/turso/README.md`).
+7. **Create the Turso database.** *Created 2026-12-07* in `aws-eu-central-1`, with two tokens: a
+   read-only one for Vercel and the keep-alive, since the site never writes, and a full one that
+   stays on Khalid's machine for imports. Turso refuses a write from the read-only one, and
+   `PRAGMA foreign_keys` answers 1 (`packages/db/turso/README.md`). *Still waits on Khalid:* the
+   keep-alive's two secrets on the repo (§1) and a first run of it.
 8. **Port `packages/db` to libSQL.** *Waits on 4 and 7.* `postgres` gives way to `@libsql/client`
    and every query to the SQLite dialect, the migrator and `db:status` included, and `test:db`
    runs against a local libSQL file, so CI no longer needs a Postgres service.

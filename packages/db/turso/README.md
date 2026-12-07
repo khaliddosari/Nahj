@@ -63,17 +63,16 @@ Indel ratio, applied to the candidates the index returns.
 - Course slides and anything an agent reads to suggest courses. Khalid plans a separate vector
   or document database for them (2026-12-07), not designed yet (PLAN §9).
 
-## Checked, and still to check
+## Checked
 
 Checked on libSQL 3.45.1, through `@libsql/client` 0.18.0: the schema loads, every table is
 STRICT, the trigram index finds Arabic substrings, and libSQL opens a connection with foreign
 keys on.
 
-To check on the real database: whether Turso Cloud enforces foreign keys over HTTP. Its docs for
-the new engine say they are off by default; libSQL, which Turso Cloud runs, opens with them on,
-and the client switches them off only inside its own `migrate()`. The first query on the new
-database is `PRAGMA foreign_keys`. If it answers 0, the port cannot lean on `ON DELETE CASCADE`,
-and every write must end by checking `pragma_foreign_key_check` before it commits.
+Checked on the real database, 2026-12-07: `PRAGMA foreign_keys` over HTTP answers 1, so the port
+can lean on `ON DELETE CASCADE`. Turso's docs for its new engine say foreign keys are off by
+default, but Turso Cloud runs libSQL. The client switches them off only inside its own
+`migrate()`.
 
 ## Ruled, 2026-12-07
 
