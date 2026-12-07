@@ -636,9 +636,8 @@ To do, left open when term 144810's sections were linked to instructors on 2026-
 To do, left open when Banner's prerequisite table became the source on 2026-10-13:
 
 10. **Settled 2026-12-07 where the names match: an old number under the same name is the plan's
-    course** (PLAN §4.9). Left are the requirements no course of the plan meets even so, listed
-    by `pnpm nahj review prereqs`: on the 144810 capture, CS1446 and CS1448, which ask for
-    CS1344 تطوير التطبيقات, and IS1497 (item 11). They read as uncertain.
+    course** (PLAN §4.9). What no course of the plan meets even so reads as uncertain, and is on
+    the list to vet below.
 11. **IS1497's ruling may pair IS401 with the wrong course.** The ruling reads IS1290 as always
     required and lets IS401 stand in for IS1390. But Banner titles IS401 علاقات الأعمال, the
     same as IS1290, while IS1390 is ندوة, which suggests IS401 is IS1290's old number. The
@@ -649,14 +648,33 @@ To do, left open when Banner's prerequisite table became the source on 2026-10-1
     of the 86 CS ones on the whole 144810 capture, read as having none on every page and as
     available in `/plan`. A schedule or syllabus "none" is not recorded yet and still reads as
     not recorded.
-13. **IT1494, co-op training, reads as available with nothing ticked.** Banner gives it no rule,
-    while the IT study plan file says "See note 1" and carries no such note. Whether it should
-    read as uncertain until the note is found is Khalid's call.
 
 To do, left open when every elective was given a profile on 2026-12-07:
 
 13. **How many profiles are enough.** Two bars were set against 16 electives: S4 starts at 10
     with real profiles, and v2.0 counts as covered at 14 `human_reviewed`. CS alone has 54.
+
+To vet, flagged for later on 2026-12-07. 14 and 15 read as uncertain. 16 to 18 read as Banner
+has them, which in each is the easier of the two readings.
+
+14. **CS1446 and CS1448**, two of the 19 electives CS students pick 3 from. Banner asks for
+    CS1344 تطوير التطبيقات, and the 1447 CS plan holds no course by that number or name. CS1445
+    asks for CS1352 and CS1351, and CS1447 for those and CS1360.
+15. **IS1497, co-op training.** Its ruling wants IS1390 or IS401 and the 1447 IS plan holds
+    neither (item 11). The IS study plan file asks only for IS1235, IS1321, IS1330 and IS1290.
+16. **IT1494, co-op training**, reads as available with nothing ticked. Banner gives it no rule,
+    while the IT study plan file says "See note 1" and carries no such note. The CS and IS co-op
+    courses, CS1494 and IS1497, require specific courses.
+17. **IS1486** asks for IS1350, which Banner prints as IS1250. The IS study plan file asks for
+    IS1383, which itself needs IS1350.
+18. **CS1242 for IT students** asks for CS1241. The IT study plan file also asks for CS1100; the
+    IS one agrees with Banner.
+19. **What the same-name ruling renumbered**, for a check: CS1361 to CS1461 (CS1466), CS1372 to
+    CS1472 (CS1474, CS1475, CS1476), CS1251 to CS1351 (CS1475), and IS1250 to IS1350 (IS1383,
+    IS1484, IS1486, IS1488).
+20. **The IT study plan file against the 1447 report.** It prints ENG1040 where the report has
+    ENG1050, makes ENG1001 compulsory, leaves out نحو1001, and has two free electives of 3 hours
+    where the report has three of 2. Nahj follows the report.
 
 ---
 
