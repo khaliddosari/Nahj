@@ -27,9 +27,9 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 ### Accounts and access
 
 - [x] **Neon** account, project created, `DATABASE_URL` copied. No card needed. 1 GB per project on the free plan, compute scales to zero after 5 min idle. Done 2026-10-29: project `nahj` in AWS Frankfurt on Postgres 18, linked with `neon init`, which wrote `DATABASE_URL` into `.env` and keeps its link in `.neon`. Not yet loaded.
-- [ ] **Turso** account, replacing Neon (§9). A group in `aws-eu-central-1`, Frankfurt, beside Vercel's functions, then the database and two tokens: read-only for Vercel and the keep-alive job, full access for imports, kept on your machine. Free plan: 5 GB, 500M rows read and 10M written a month, and a database idle for 10 days is archived until someone unarchives it.
+- [x] **Turso** account, replacing Neon (§9). A group in `aws-eu-central-1`, Frankfurt, beside Vercel's functions, then the database and two tokens: read-only for Vercel and the keep-alive job, full access for imports, kept on your machine. Free plan: 5 GB, 500M rows read and 10M written a month, and a database idle for 10 days is archived until someone unarchives it.
 - [ ] **Vercel** Hobby account, linked to `khaliddosari/Nahj`. ⚠️ Vercel Hobby cannot connect to repos owned by a **GitHub organisation**. Keep the repo under your personal account.
-- [ ] **GitHub secrets** set on the repo: `DATABASE_URL`, `OPENROUTER_API_KEY`. Repo variable: `USER_AGENT`. Once Turso exists, `TURSO_DATABASE_URL` and `TURSO_READ_TOKEN` (the read-only token) as well, which the keep-alive job reads.
+- [ ] **GitHub secrets** set on the repo: `DATABASE_URL`, `OPENROUTER_API_KEY`. Repo variable: `USER_AGENT`. `TURSO_DATABASE_URL` and `TURSO_READ_TOKEN` (the read-only token), which the keep-alive job reads, were set on 2026-12-07.
 - [ ] **OpenRouter** key. You have ~$20. §4.6 shows that this is not the binding constraint.
 - [ ] **A domain** (optional). `nahj.vercel.app` is fine for launch. A `.com` is ~$12/yr and is the only thing here that costs money.
 - [ ] **Email sending** for S5 magic links - Resend free tier (3k/month) or Postmark. Not needed until S5.
@@ -1129,15 +1129,15 @@ A step that waits on Khalid does not start until he says so.
    backstop that keeps the staleness banner honest.
 6. **Keep the database from being archived.** *Done 2026-12-06.* Turso archives a free database
    after 10 days with no queries, and only a person can bring it back, so
-   `.github/workflows/keep-alive.yml` reads one row every three days. Until its two secrets are
-   set it reports that there is nothing to keep awake. GitHub turns off a public repository's
-   schedules after 60 days without a commit, so a long quiet spell needs a commit or a manual run.
-7. **Create the Turso database.** *Created 2026-12-07* in `aws-eu-central-1`, with two tokens: a
+   `.github/workflows/keep-alive.yml` reads one row every three days. Without its two secrets it
+   reports that there is nothing to keep awake. GitHub turns off a schedule after 60 days without
+   a commit only in a public repository, and this one is private.
+7. **Create the Turso database.** *Done 2026-12-07*, in `aws-eu-central-1`, with two tokens: a
    read-only one for Vercel and the keep-alive, since the site never writes, and a full one that
-   stays on Khalid's machine for imports. Turso refuses a write from the read-only one, and
-   `PRAGMA foreign_keys` answers 1 (`packages/db/turso/README.md`). *Still waits on Khalid:* the
-   keep-alive's two secrets on the repo (§1) and a first run of it.
-8. **Port `packages/db` to libSQL.** *Waits on 4 and 7.* `postgres` gives way to `@libsql/client`
+   stays on Khalid's machine for imports. Turso refuses a write from the read-only one,
+   `PRAGMA foreign_keys` answers 1 (`packages/db/turso/README.md`), and the keep-alive's first
+   run passed.
+8. **Port `packages/db` to libSQL.** *Next.* `postgres` gives way to `@libsql/client`
    and every query to the SQLite dialect, the migrator and `db:status` included, and `test:db`
    runs against a local libSQL file, so CI no longer needs a Postgres service.
 9. **Replace cohorts with departments.** *Waits on 8.* The `--cohort` flags, the `[cohort]`
