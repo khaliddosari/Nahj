@@ -139,24 +139,26 @@ export function outlook(reading: LineReading): Outlook {
   return { verdict: reading.next, ifPassed: reading.now !== reading.next };
 }
 
-export interface Saved {
-  readonly ticks: ReadonlyMap<string, Tick>;
-  readonly level: number | null;
+export interface Saved extends Standing {
+  /** Ticks on courses this plan does not list. Written back as they are, never counted. */
+  readonly unlisted: ReadonlyMap<string, Tick>;
 }
 
 /**
- * One key per plan, so ticks on one department's plan never reach another's,
- * or the plan that supersedes it. A plan's id is never reused (`plan.id` is
- * AUTOINCREMENT for this reason).
+ * One key per department and not per plan, so a student's ticks carry over
+ * when a new plan replaces the current one (Khalid, 2026-12-07), and never
+ * reach another department's.
  */
-export function savedKey(planId: number): string {
-  return `nahj:plan:${planId}`;
+export function savedKey(department: string): string {
+  return `nahj:ticks:${department}`;
 }
 
 /**
  * What a browser hands back is untrusted: an older page wrote it, someone
- * edited it, or a later import dropped a course. Anything that is not a tick
- * of a course this plan holds is dropped rather than guessed at.
+ * edited it, or a new plan dropped a course. A tick on a course this plan does
+ * not list is set aside rather than counted or thrown away: it is the
+ * student's own record, and a later plan may list the course again. Anything
+ * that is not a tick at all is dropped.
  */
 export function parseSaved(raw: string | null, codes: ReadonlySet<string>): Saved {
   let value: unknown = null;
@@ -171,17 +173,19 @@ export function parseSaved(raw: string | null, codes: ReadonlySet<string>): Save
   };
 
   const kept = new Map<string, Tick>();
+  const unlisted = new Map<string, Tick>();
   if (typeof ticks === "object" && ticks !== null) {
     for (const [code, tick] of Object.entries(ticks)) {
-      if (codes.has(code) && (tick === "passed" || tick === "taking")) kept.set(code, tick);
+      if (tick === "passed" || tick === "taking") (codes.has(code) ? kept : unlisted).set(code, tick);
     }
   }
   return {
     ticks: kept,
     level: typeof level === "number" && Number.isInteger(level) && level > 0 ? level : null,
+    unlisted,
   };
 }
 
 export function serialiseSaved(saved: Saved): string {
-  return JSON.stringify({ ticks: Object.fromEntries(saved.ticks), level: saved.level });
+  return JSON.stringify({ ticks: Object.fromEntries([...saved.unlisted, ...saved.ticks]), level: saved.level });
 }

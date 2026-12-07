@@ -222,6 +222,7 @@ export function PlanTicker({
   const countsHours = anyRule((group) => group.minCredits != null);
 
   const [ticks, setTicks] = useState<ReadonlyMap<string, Tick>>(new Map());
+  const [unlisted, setUnlisted] = useState<ReadonlyMap<string, Tick>>(new Map());
   const [level, setLevel] = useState<number | null>(null);
   const [restored, setRestored] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
@@ -237,6 +238,7 @@ export function PlanTicker({
     }
     const saved = parseSaved(raw, new Set(byCode.keys()));
     setTicks(saved.ticks);
+    setUnlisted(saved.unlisted);
     setLevel(saved.level);
     setRestored(true);
   }, [storageKey, byCode]);
@@ -244,12 +246,12 @@ export function PlanTicker({
   useEffect(() => {
     if (!restored) return;
     try {
-      if (ticks.size === 0 && level === null) window.localStorage.removeItem(storageKey);
-      else window.localStorage.setItem(storageKey, serialiseSaved({ ticks, level }));
+      if (ticks.size === 0 && unlisted.size === 0 && level === null) window.localStorage.removeItem(storageKey);
+      else window.localStorage.setItem(storageKey, serialiseSaved({ ticks, unlisted, level }));
     } catch {
       // As above: the marks stay on the page for this visit.
     }
-  }, [restored, storageKey, ticks, level]);
+  }, [restored, storageKey, ticks, unlisted, level]);
 
   const inputs = useMemo(() => inputsFor({ ticks, level }, credits), [ticks, level, credits]);
   const readings = useMemo(
@@ -379,6 +381,7 @@ export function PlanTicker({
             type="button"
             onClick={() => {
               setTicks(new Map());
+              setUnlisted(new Map());
               setLevel(null);
             }}
             className="w-fit text-xs text-muted-foreground underline underline-offset-2"

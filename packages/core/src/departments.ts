@@ -18,6 +18,14 @@ export interface Department {
   readonly programmes: readonly string[];
 }
 
+/*
+ * TOP PRIORITY, NEEDS REVIEW (Khalid, 2026-12-07). He is finding the six values
+ * still missing below: CCIS's college code, the department codes of CS, IS and
+ * IT, and the programme codes a plan report prints for the IS and IT plans.
+ * `nahj plan read` prints the programme codes, and each row of Banner's course
+ * listing carries `collegeCode` and `departmentCode`. No plan can be imported
+ * until they are in.
+ */
 export const DEPARTMENTS: readonly Department[] = [
   { shortCode: "CS", code: null, collegeCode: null, programmes: ["بكا-عال حاسب"] },
   { shortCode: "IS", code: null, collegeCode: null, programmes: [] },

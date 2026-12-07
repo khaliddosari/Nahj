@@ -127,7 +127,7 @@ export default async function PlanPage({ params }: { params: Promise<{ departmen
         </Empty>
       ) : (
         <PlanTicker
-          storageKey={savedKey(plan.planId)}
+          storageKey={savedKey(plan.department)}
           courses={courses}
           sections={sections}
         />

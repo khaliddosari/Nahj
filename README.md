@@ -20,8 +20,13 @@ endpoints are not written, so this is not yet a thing to send a student.
 
 **Moved to Turso and to departments, 2026-12-07** (PLAN §9). CS, IS and IT each have their own
 plan, the site shows each department's current one, and the code speaks libSQL. The Turso
-database holds nothing yet: loading it is the next step, and the plan import waits on the
-Banner codes Khalid is to give in `packages/core/src/departments.ts`.
+database holds nothing yet, and loading it is the next step.
+
+**Top priority, needs review:** the plan import waits on six values in
+`packages/core/src/departments.ts`, which Khalid is finding (2026-12-07). They are Banner's code
+for CCIS, its codes for the CS, IS and IT departments, and the codes a plan report prints for
+the IS and IT plans. `pnpm nahj plan read` prints the programme codes, and each row of Banner's
+course listing carries `collegeCode` and `departmentCode`.
 
 ---
 
@@ -50,7 +55,7 @@ pnpm install
 cp .env.example .env            # a file: address, so nothing here reaches Turso
 pnpm db:migrate                 # creates nahj.db and applies the schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 692 tests, no database server, no network
+pnpm test                       # 695 tests, no database server, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -143,7 +148,8 @@ accounts, and the unchecked items there come first.
    pnpm nahj unirate import unirate_imamu_instructors.json
    ```
 
-   The plan import waits on the codes in `packages/core/src/departments.ts`. The course listing
+   The plan import waits on the codes in `packages/core/src/departments.ts` (top priority,
+   above). The course listing
    goes before the prerequisites: Banner's rules name old plans' courses, and only the listing
    holds those, so without it their requirements arrive flagged. Both unirate captures go in,
    the August hand capture first: 69 people are only in it, and the sections that name them
@@ -269,8 +275,11 @@ the ticks into completed courses, and it is tested on its own, since the right f
 the wrong input is still a wrong verdict. A tick is the weakest pass, a D, which meets every
 minimum Banner prints for the 1447 plans; hours are the ticked courses' credits, which can only
 undercount; and a level is asked for only on a plan with a level rule, which none has yet.
-Ticks stay in `localStorage`, one key per plan, and never reach a server or a URL. A new plan
-therefore starts with nothing ticked; whether ticks should carry over is Khalid's to decide.
+
+Ticks stay in `localStorage` and never reach a server or a URL. There is one key per department,
+not per plan, so they carry over when the department's next plan replaces this one (Khalid,
+2026-12-07). A tick on a course the new plan does not list is set aside, neither counted nor
+thrown away, and counts again if a later plan lists the course.
 
 ### The same professor has three different names
 

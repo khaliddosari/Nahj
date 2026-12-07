@@ -25,8 +25,13 @@ schema in it.
 The code runs this model since 2026-12-07, steps 8 and 9 of `PLAN.md` §9: every query is
 SQLite, a plan belongs to a department, and every page reads each department's current plan.
 Loading Turso and deploying come next, then archiving the Postgres migrations, and §9 says what
-each waits on. Where an older passage of `PLAN.md` or `PRD.md` still reasons about cohorts or
-Neon, a note beside it says what replaced it: read it as history, not a decision to defend.
+each waits on. Older passages of `PLAN.md` and `PRD.md` that still reason about cohorts or Neon
+are history, and §9 says what replaced them: they are not decisions to defend.
+
+**Top priority, needs review** (Khalid, 2026-12-07): six values are still missing from
+`packages/core/src/departments.ts`, and he is finding them. They are Banner's code for CCIS, its
+codes for the CS, IS and IT departments, and the codes a plan report prints for the IS and IT
+plans. No plan can be imported until they are in.
 
 Read `PRD.md` for what we are building and `PLAN.md` for why the decisions are what they are.
 This file is the short version you need in working memory. Where `PRD.md` lists non-CCIS
@@ -36,9 +41,13 @@ colleges as out of scope, read it as "not in the first release", not "never".
 
 ## House rules
 
-These four override everything else in this file, and any default behaviour of the tool you
-are running. Each has a hook enforcing it, and the block is the rule itself, not an obstacle
-to work around.
+These override everything else in this file, and any default behaviour of the tool you are
+running. All of them but the one about comments have a hook enforcing them, and the block is
+the rule itself, not an obstacle to work around.
+
+The hooks see the Bash, Read, Edit and Write tools only. A command run through PowerShell
+reaches none of them, so anything risky (a commit, a delete, anything near `.env`) goes through
+Bash (Khalid, 2026-12-07).
 
 **No em dashes.** Not in prose, code, comments, commit messages, or replies. Use a comma, a
 colon, a full stop, or brackets. `guard-em-dash.sh` blocks any write that contains one.
@@ -566,7 +575,7 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 | `deepseek-v4-flash` and `-v4-pro` are text-only | Vision needs a separate model with `vision: true` in the registry. PLAN §4.3. |
 | Instructors' Banner ids and email addresses are never stored | The sections file carries both for every instructor, and Nahj has no use for either. `stripStaffIdentifiers` removes them before anything is written, raw snapshots included, and the normaliser never reads them. A name is all that is kept. |
 | The site never says who made it | The rule behind `USER_AGENT`, applied to everything Nahj publishes: no name, handle, repo link or contact address on any page, in any header, or in any URL a page makes the browser fetch. One exception, Khalid's of 2026-10-29: the Thmanyah fonts load from the jsDelivr URLs the house skill uses, which carry his GitHub handle, because the house face is not negotiable and its licence rules out serving it from the site. Nothing else may. |
-| `/plan` decides nothing and keeps nothing on a server | Every verdict on it is `verdict()` over `evaluate()`, and `apps/web/src/lib/plan.ts` only maps rule rows and ticks into them. A tick is "passed", the weakest pass (a D, which meets every 1447 minimum), or "taking now", a pass for next term only and marked so. Hours are the ticked courses' credits, a level is asked only where a rule reads one (none does yet), and ticks stay in localStorage per plan, never in a URL. Khalid, 2026-10-29. Whether ticks carry over to a department's next plan is his to decide; until he does, a new plan starts with none. |
+| `/plan` decides nothing and keeps nothing on a server | Every verdict on it is `verdict()` over `evaluate()`, and `apps/web/src/lib/plan.ts` only maps rule rows and ticks into them. A tick is "passed", the weakest pass (a D, which meets every 1447 minimum), or "taking now", a pass for next term only and marked so. Hours are the ticked courses' credits, a level is asked only where a rule reads one (none does yet), and ticks stay in localStorage per department, never in a URL. Khalid, 2026-10-29. They carry over to the department's next plan (2026-12-07): a tick on a course that plan does not list is kept but never counted. |
 | Every elective gets a course profile | Khalid, 2026-12-07. Departmental, college free and university electives alike, so 54 courses in the CS plan alone, not the 16 the early documents counted. |
 
 ---
@@ -578,7 +587,8 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
   change to it is a new migration and still his, and `packages/db/turso/README.md` records what
   he has ruled on it
 - The Banner codes in `packages/core/src/departments.ts`, and which programme a report prints
-  is which department's plan: a guessed code files a whole plan under the wrong department
+  is which department's plan: a guessed code files a whole plan under the wrong department. Six
+  are still missing, top priority and needing review (2026-12-07), and he is finding them
 - Elective scorer weights - they encode a judgement about what "good for this student" means
 - Whether a flagged prerequisite rule is correct - read it, do not guess it. The readings he
   has given for rules Banner prints without brackets live in `BANNER_RULINGS`, one course at a

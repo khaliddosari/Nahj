@@ -93,7 +93,7 @@ These are testable rules, not slogans. Each one has an enforcement mechanism.
 | P1 | **A wrong prerequisite is the worst possible bug.** Telling a student they are eligible for a course they cannot register for destroys trust permanently. | Unparseable rules are stored `needs_review = true`, never dropped. Eligibility returns `uncertain[]` and the UI shows it. An unloaded rule set is `null` rather than `[]`, so "we never knew" cannot render as "no prerequisites". Unit tests. |
 | P2 | **Never invent, always attribute.** Every fact on a page shows where it came from and when it was fetched. | `source_url` + `fetched_at` on every normalised row; UI renders a provenance line. |
 | P3 | **No blended scores.** "4.1 on unirate over 63 reviews, 3.8 on qeeem over 22" - never a single made-up number. | No aggregate column exists in the schema. |
-| P4 | **No university credentials, ever.** | There is no column for one. A `PreToolUse` hook blocks reading or writing `.env` and the Banner profile directory. |
+| P4 | **No university credentials, ever.** | There is no column for one. A `PreToolUse` hook blocks reading or writing `.env` and transcript files. |
 | P5 | **The deterministic layer decides, the model explains.** The model never picks what you are eligible for and never sees a course you cannot take. | `packages/core` is pure and LLM-free. Recommendation output is validated against the eligible set. |
 | P6 | **Degrade honestly.** No data is shown as "no data," never as a confident guess. Stale data shows its age. | `review_count = 0` renders an explicit empty state. Freshness banner when a source is > 30 days old. |
 | P7 | **The site works logged out.** Login buys persistence and contribution, not access. | Auth is stage S5, not S1. |
@@ -164,8 +164,8 @@ than a wasteful one, plus an explicit list of what survives.
 3. **Raw-first ingestion.** Store the snapshot, then parse. A parser bug is fixed by
    re-running normalisation, not by re-scraping the university, and "what changed this week"
    becomes a SQL query.
-4. **Content-hash dedupe on snapshots.** Keeps the append-only raw table survivable on a
-   512 MB free tier.
+4. **Content-hash dedupe on snapshots.** Keeps the append-only raw table survivable on a free
+   tier.
 5. **Manual Banner capture, no automation.** Given SAML + RSA 2FA and no unauthenticated
    endpoint, section data is pulled by hand in Khalid's own browser and imported as a dated
    file. See PLAN §4.2.
@@ -324,7 +324,7 @@ course_profile_revision (id, course_profile_id, changed_by, changed_at,
 
 Every write to `course_profile` inserts a revision row first. Nothing is overwritten silently,
 and "what did this course profile say last semester, and who changed it" is a query, not an
-archaeology exercise through git log. This is the same guarantee PLAN R5 wanted from
+archaeology exercise through git log. This is the same guarantee R5 wanted from
 pull-request review, achieved without requiring contributors to use git.
 
 ### 7.5 Every LLM call is logged, not just recommendations
@@ -406,7 +406,7 @@ Postgres.
 | Plan normaliser (`normalisePlan`, pure) | Blocks become a plan's `course`, `plan_course` and `elective_pool` rows, for the programme the page states and labelled with the year it states, which is never a key. Each programme's 46-course total reconciles independently of the per-block check. |
 | Schedule-sheet parser and importer (`nahj schedule read` / `import`) | The 1447 CS prerequisite source until Banner's table replaced it on 2026-10-13. 53 courses, 69 requirements, all resolving to courses the sheet lists, none needing review. Covers بكا-عال حاسب only. A later import leaves a course whose rules came from Banner alone. |
 | Prerequisite normalisers (`normaliseSyllabus`, `normaliseSchedule`, pure) | Courses become `prerequisite_group` and `prerequisite_option` rows. A course whose prerequisites were never recorded gets a group that nothing can satisfy, flagged for review, rather than no rows at all. |
-| Plan import → `course`, `plan`, `plan_course`, elective pools | Done for everything the plan carries. On Postgres, `--cohort 1447` wrote 6 programmes, 165 courses, 216 requirements and 31 pools over 266 options, idempotently. Since 2026-12-07 `pnpm nahj plan import <file> --year 1447` writes each department's own programme as that department's plan, skips the تجسير ones, and refuses until `packages/core/src/departments.ts` holds the department's Banner codes. The plan carries no prerequisites, so the graph comes from Banner's prerequisite table instead, by `nahj banner prereqs`. |
+| Plan import → `course`, `plan`, `plan_course`, elective pools | Done for everything the plan carries. On Postgres, `--cohort 1447` wrote 6 programmes, 165 courses, 216 requirements and 31 pools over 266 options, idempotently. Since 2026-12-07 `pnpm nahj plan import <file> --year 1447` writes each department's own programme as that department's plan, skips the تجسير ones, and refuses until `packages/core/src/departments.ts` holds the department's Banner codes, which are top priority and need review (§11). The plan carries no prerequisites, so the graph comes from Banner's prerequisite table instead, by `nahj banner prereqs`. |
 | Prerequisite parser with the Arabic shapes | ≥ 40 unit tests, and **every** unparseable string lands in `needs_review`, none dropped |
 | Arabic subject-code alias map (`عال` → `CS`, `نال` → `IS`, `تال` → `IT`, …) | Round-trips in tests, and every prefix is one seen in a real plan |
 | unirate importer + normaliser (`nahj unirate import`) | Done. The first hand capture gave 714 instructors over 59 departments, 589 rated, 125 stored as no score rather than as zero, 9 non-people excluded; all 9 extra pages of 8 shared names were merged onto their person, 4 by the department rule and 5 on Khalid's ruling. The newer scraper's full run, 2026-10-12, reads through an adapter for its bare-array format: 3,911 profiles, 12 of them not people, 3,738 instructors after merging 161 duplicate pages, 97 in a matching department and 64 that share a name with someone in another department, on Khalid's ruling of 2026-10-13 that a name in two departments is one person filed under the department with the most reviews; 3,231 rated and 507 stored as no score, and nothing left for review. Zero-width characters the scraper copied into departments are removed first, because they would stop two pages of one person merging. No row asserts a college. |
@@ -419,8 +419,8 @@ Postgres.
 | `pnpm db:status` - freshness, counts, storage, spend | Prints a readable table |
 | Weekly GH Actions workflow; opens an issue on failure | Manual `workflow_dispatch` run goes green |
 
-**Demo** `pnpm db:status` showing four programmes, ~200 courses, a populated prerequisite
-graph, and N instructors matched across two rating sites.
+**Demo** `pnpm db:status` showing the three departments' plans, ~200 courses, a populated
+prerequisite graph, and N instructors matched across two rating sites.
 
 **Hard gate** Do not leave this stage while any prerequisite rule is silently dropped. Run
 `pnpm nahj review prereqs` and read every flagged row yourself.
@@ -442,7 +442,7 @@ graph, and N instructors matched across two rating sites.
 | `/prerequisites` - department list + prerequisite graph explorer | Done, as far as the data allows. The list shows each department's current plan with its rule count. The explorer gives each course its rules, the longest chain of courses that must come before it, what names it, and how many courses cannot be taken without it, with every code linking to that course's own row. A chain that runs into a course with no recorded rules says "at least". Every current plan takes Banner's rules from `nahj banner prereqs`. |
 | `/plan` - what can I take next term, pulled forward from S4 | Done for eligibility, because a student registering for 144820 needs it before any scorer: the S4 ticker and `/plan` rows say what it does. Linked from the header, the home page, each plan page and each explorer, and listed in the sitemap for each current plan. |
 | `/programmes` and `/programmes/[department]` | Done. Each department's current plan, at `/programmes/CS` and the like, where a lower-case address redirects and an unknown department is a 404. Their pools with choose-counts, their required courses by level, a provenance footer and a freshness banner. The prerequisite panel says outright that nothing is recorded rather than showing an empty list, and links to the explorer when something is. |
-| Freshness banner when any source is > 30 days stale | |
+| Freshness banner when any source is > 30 days stale | Done, on the list, course, instructor, plan and prerequisite pages. It reads when each source was last looked at, not when its content last changed. |
 | `/policy` - what Nahj is, and the removal policy | Done. Written before it is needed, per PLAN 4.19. The contact method is the one thing left blank. |
 | `robots.txt`, `sitemap.xml`, OG tags in Arabic | Done. The sitemap is built from the database, so a plan imported next semester appears without anyone remembering, and lists only what the pages show: each department's current plan and the courses those plans place. Instructor pages carry `noindex` and are absent from the sitemap, while crawling stays open so the directive is actually read. |
 | Deployed on Vercel with the Turso connection | Public URL loads in under 2s on 3G |
@@ -484,7 +484,7 @@ for CS it is Khalid's to set again (§11).
 | Deliverable | Done when |
 |---|---|
 | `evaluate()` in `packages/core` - pure, no DB | ≥ 30 tests including every `uncertain` path |
-| Client-side course ticker: student marks each course passed or taking now | Done, at `/plan/CS` and the like. Works logged out, no server write, no PII, ticks in localStorage per plan and never in a URL, which would carry a student's record wherever the link went. "Taking now" counts as a pass for next term only, and a verdict resting on it says "if you pass". Grades are not asked: a tick is the weakest pass, a D, and every minimum Banner prints for the 1447 plans is 60, which is a D. They come back with the scorer, which reads them. Hours are summed from the ticks, and a level is asked only on a plan with a level rule, which none has yet (Khalid, 2026-10-29). |
+| Client-side course ticker: student marks each course passed or taking now | Done, at `/plan/CS` and the like. Works logged out, no server write, no PII, ticks in localStorage per department and never in a URL, which would carry a student's record wherever the link went. They carry over to the department's next plan (Khalid, 2026-12-07), and a tick on a course that plan does not list is kept but not counted. "Taking now" counts as a pass for next term only, and a verdict resting on it says "if you pass". Grades are not asked: a tick is the weakest pass, a D, and every minimum Banner prints for the 1447 plans is 60, which is a D. They come back with the scorer, which reads them. Hours are summed from the ticks, and a level is asked only on a plan with a level rule, which none has yet (Khalid, 2026-10-29). |
 | `/plan` - eligible / not-eligible / uncertain, with the *reason* for each | Done, as far as the data allows. Every course of the plan, each rule line marked met, met if you pass, unmet or unreadable, every verdict `verdict()` over `evaluate()`, and the unofficial line PLAN 4.18 asks for on the results. A flagged rule names its note. A course with no recorded rules reads uncertain. One Banner covered and found to need nothing reads available, which is 41 of the 86 CS courses, CS1111 among them (2026-10-29). |
 | Deterministic elective scorer with **explainable weights** | Every score decomposes into named contributions the UI can render |
 | Golden test set: 10 realistic student profiles with expected rankings | Ranking changes fail CI |
@@ -525,7 +525,7 @@ become machine learning.
 
 | Deliverable | Notes |
 |---|---|
-| Banner course and section import (`nahj banner courses` / `sections`, once per term) | Built, PLAN §4.2. Term 144810 is in: 11,822 courses over 152 subjects and 30 colleges, 15,674 sections with 29,545 meetings, staff ids and emails never stored, instructor names kept as printed and not linked to people. "Offered this term" is answerable for the plan: 118 of the 165 courses a plan names have a section. A term the capture does not cover degrades to "offered in the last 3 terms." |
+| Banner course and section import (`nahj banner courses` / `sections`, once per term) | Built, PLAN §4.2. Term 144810 went in on Postgres: 11,822 courses over 152 subjects and 30 colleges, 15,674 sections with 29,545 meetings, staff ids and emails never stored, instructor names kept as printed and not linked to people. "Offered this term" is answerable for the plan: 118 of the 165 courses a plan names have a section. Turso gets the term at PLAN §9 step 10. A term the capture does not cover degrades to "offered in the last 3 terms." |
 | Transcript upload as an alternative to the ticker | **Requires a vision-capable model.** `deepseek-v4-flash` is text-only. See PLAN §4.3. Text-layer PDFs can use the cheap text path; scans need vision. |
 | LLM explanation layer on the scorer output | The model receives only the already-ranked eligible set and writes prose. Cached on a context hash. Budget-capped. Fails to a static template. |
 | Admission-announcement ingestion for prerequisite changes | The messiest source. LLM parse with `derived_from` + `confidence` + mandatory human review. |
@@ -573,6 +573,10 @@ reports damage rather than preventing it.
 | `guard-attribution.sh` | `PreToolUse` on `Bash\|Edit\|Write` | AI attribution, on both routes it takes: trailers and footers on git-writing commands, and attribution typed into file content. |
 | `guard-doc-drift.sh` | `PreToolUse` on `Bash` | A `git commit` that would leave `CLAUDE.md` or `README.md` describing a repo that no longer exists. Mechanical checks for drift with an identifier behind it, and a standing review gate for the kind that has none. |
 
+They match only the Bash, Read, Edit and Write tools. A command run through PowerShell reaches
+none of them, so anything risky, a commit, a delete or anything near `.env`, goes through Bash
+(Khalid, 2026-12-07).
+
 All blocking hooks use **exit code 2 with a message on stderr**, which is the unambiguous
 documented way for a `PreToolUse` hook to prevent a tool call. The JSON
 `hookSpecificOutput.permissionDecision` route is also available but the string values differ
@@ -604,13 +608,19 @@ The first row is the only one that is non-negotiable.
 
 These are listed with options in `PLAN.md §4`. They are recorded here so they do not get lost.
 
-1. Repo strategy for the rebuild: new repo, `v2` branch, or in-place (PLAN §4.0)
+**TOP PRIORITY, needs review (2026-12-07): six values for `packages/core/src/departments.ts`.**
+Banner's code for CCIS, its codes for the CS, IS and IT departments, and the codes a plan report
+prints for the IS and IT plans. Khalid is finding them, and no plan can be imported until they
+are in (PLAN §9, step 10).
+
+1. Settled: the rebuild lives on `main` (PLAN §4.0)
 2. Whether to formally ask the college/deanship for data access (PLAN §4.2, option B)
 3. Which university email domain gates sign-up, and whether alumni are allowed
 4. Whether reviews are pseudonymous or fully anonymous, and whether the grade received is public
 5. The elective scorer's weights (S4) - these encode a value judgement about what "good for
    this student" means, and they should be yours
-6. What happens if a professor asks for their ratings page to be taken down (PLAN §4.19)
+6. Settled: what happens when a professor asks for their ratings page to be taken down is
+   written at `/policy` (PLAN §4.19)
 
 To do, left open when term 144810's sections were linked to instructors on 2026-10-13:
 

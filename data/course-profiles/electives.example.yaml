@@ -14,9 +14,6 @@
 # Every field is optional except `code`. Partial data is fine and useful:
 # the recommender is told what is missing and says so rather than guessing.
 
-program: CS
-admission_year: 1445
-
 electives:
   - code: CS4301
     title_ar: الذكاء الاصطناعي

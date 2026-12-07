@@ -41,8 +41,10 @@ course's row.
   arrays.
 - Sources are rows in `source_kind`, because they grow: a new one is an INSERT. Every other
   vocabulary is a CHECK, because changing one rebuilds a table and they rarely change.
-- `instructor` and `plan` use AUTOINCREMENT. Their ids appear in public URLs and in a student's
-  saved ticks, and a deleted id must never come back naming someone or something else.
+- `instructor` and `plan` use AUTOINCREMENT, so a deleted id never comes back naming someone or
+  something else. An instructor's id is in their public URL. The schema's comment on `plan` also
+  names a student's saved ticks, which since 2026-12-07 are filed under the department instead;
+  a committed migration is not edited to say so.
 - New indexes cover the reverse lookups pages make (what a course unlocks, which plans hold it,
   an instructor's sections), because Turso bills every row a query reads.
 

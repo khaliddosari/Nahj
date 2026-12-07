@@ -26,10 +26,10 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 
 ### Accounts and access
 
-- [x] **Neon** account, project created, `DATABASE_URL` copied. No card needed. 1 GB per project on the free plan, compute scales to zero after 5 min idle. Done 2026-10-29: project `nahj` in AWS Frankfurt on Postgres 18, linked with `neon init`, which wrote `DATABASE_URL` into `.env` and keeps its link in `.neon`. Not yet loaded.
+- [x] **Neon** account, project created, `DATABASE_URL` copied. No card needed. 1 GB per project on the free plan, compute scales to zero after 5 min idle. Done 2026-10-29: project `nahj` in AWS Frankfurt on Postgres 18, linked with `neon init`, which wrote `DATABASE_URL` into `.env` and keeps its link in `.neon`. Not yet loaded. Replaced by Turso before it ever was (below, and §9).
 - [x] **Turso** account, replacing Neon (§9). A group in `aws-eu-central-1`, Frankfurt, beside Vercel's functions, then the database and two tokens: read-only for Vercel and the keep-alive job, full access for imports, kept on your machine. Free plan: 5 GB, 500M rows read and 10M written a month, and a database idle for 10 days is archived until someone unarchives it.
-- [ ] **Vercel** Hobby account, linked to `khaliddosari/Nahj`. ⚠️ Vercel Hobby cannot connect to repos owned by a **GitHub organisation**. Keep the repo under your personal account.
-- [ ] **GitHub secrets** set on the repo: `DATABASE_URL`, `OPENROUTER_API_KEY`. Repo variable: `USER_AGENT`. `TURSO_DATABASE_URL` and `TURSO_READ_TOKEN` (the read-only token), which the keep-alive job reads, were set on 2026-12-07.
+- [x] **Vercel** Hobby account, linked to `khaliddosari/Nahj`. ⚠️ Vercel Hobby cannot connect to repos owned by a **GitHub organisation**. Keep the repo under your personal account. Linked on 2026-10-29. Every build so far has failed, and will until step 10 of §9 is done.
+- [ ] **GitHub secrets.** `TURSO_DATABASE_URL` and `TURSO_READ_TOKEN` (the read-only token), which the keep-alive job reads, were set on 2026-12-07. `OPENROUTER_API_KEY`, and the repo variable `USER_AGENT`, wait for the first workflow that uses them.
 - [ ] **OpenRouter** key. You have ~$20. §4.6 shows that this is not the binding constraint.
 - [ ] **A domain** (optional). `nahj.vercel.app` is fine for launch. A `.com` is ~$12/yr and is the only thing here that costs money.
 - [ ] **Email sending** for S5 magic links - Resend free tier (3k/month) or Postmark. Not needed until S5.
@@ -45,15 +45,20 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 
 ### Local environment
 
-- [ ] Node 22+, pnpm 9+
-- [ ] Docker (for local Postgres) **or** a native Postgres 14+
-- [ ] `pg_trgm`, `unaccent`, `pgcrypto` extensions available. `pg_trgm` is **not optional** - Arabic instructor matching uses its similarity operator and fails at query time without it.
-- [ ] `jq` (the hooks use it)
-- [ ] Claude Code, with `.claude/settings.json` from this deliverable in place
+- [x] Node 22+, pnpm 9+
+- [x] No database server, since 2026-12-07 (§9): a `file:` address is a SQLite file, the tests run libSQL in memory, and search is libSQL's own FTS5. Docker, Postgres and the `pg_trgm`, `unaccent` and `pgcrypto` extensions are no longer needed.
+- [x] `jq` (the hooks use it)
+- [x] Claude Code, with `.claude/settings.json` from this deliverable in place
 
 ### Information you must gather yourself
 
-- [ ] **Full Banner plan reports for the cohorts choosing electives now**, exported from
+- [ ] **TOP PRIORITY, needs review: six values for `packages/core/src/departments.ts`.** Banner's
+  code for CCIS, its codes for the CS, IS and IT departments, and the codes a plan report prints
+  for the IS and IT plans. `nahj plan read` prints the programme codes, and each row of Banner's
+  course listing carries `collegeCode` and `departmentCode`. Khalid is finding them
+  (2026-12-07). No plan can be imported until they are in, so step 10 of §9 waits on them.
+
+- [x] **Full Banner plan reports for the cohorts choosing electives now**, exported from
   SWRCAPP the way the 1447 one was. The 1444 and 1445 PDFs in the Docs folder are excerpts:
   page 3 of 6, and pages 1-2 of 6. The 1445 excerpt's blocks add up to 49 courses and 161
   credits against the 52 and 167 its header states, so it would be refused as incomplete, and
@@ -63,6 +68,9 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 
   **Deferred, 2026-10-29.** Khalid has scoped the site to the 1448 cohort for now, and 1448
   reads the 1447 report already imported. These reports are what adding an older cohort needs.
+
+  **Closed, 2026-12-06** (§9): there are no cohorts and the تجسير programmes are dropped, so no
+  older cohort's report is needed.
 
 - [x] **Confirm the elective list.** Read off the 1447 CCIS plan by the parser in
   `packages/core/src/plan.ts`, which reconciles all 85 blocks against the totals the document
@@ -83,7 +91,7 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
   included. That is 54 courses for CS alone, and the equivalent sets for IS and IT are in the
   same document and parse the same way. How many profiles are enough to start S4, and to call
   v2.0 covered, were counted against 16 and are Khalid's to set again (PRD §11).
-- [ ] **Confirm which admission cohorts are live.** As of Aug 2026 (≈ Safar 1448) that is likely 1444–1447 enrolled with 1448 incoming - **verify, do not assume.** The cohort list determines how many catalogs you build.
+- [x] **Confirm which admission cohorts are live.** As of Aug 2026 (≈ Safar 1448) that is likely 1444–1447 enrolled with 1448 incoming - **verify, do not assume.** The cohort list determines how many catalogs you build.
 
   **Answered for 1448:** there is no separate 1448 plan. Khalid confirms the department applies
   the newest published plan to the incoming cohort, which today is 1447. So a 1448 student reads
@@ -94,6 +102,9 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
   of catalogs is shown, the 1447 one, and everyone admitted earlier, 1447 included, is told
   their plan may differ and is not covered yet. Which older cohorts are live comes back when one
   is added. The filter is `apps/web/src/lib/cohort.ts`; nothing stored changes.
+
+  **Closed, 2026-12-06** (§9): nothing is keyed on an admission year, so there is no list of
+  cohorts to confirm, and `cohort.ts` is gone.
 - [ ] **Confirm the four CCIS department SharePoint page URLs still resolve.** v1 hardcoded paths like `/AcademicDepts/Pages/kesm Olom alhaseb.aspx`. SharePoint page paths are edited by hand and move.
 - [ ] **Collect 3–5 real transcripts** (yours + friends', with permission) as parser fixtures. Redact names and IDs before they touch the repo. Needed for S6, useful earlier for understanding grade formats.
 - [ ] **Recruit the curators.** You need ≥ 3 students per elective who have taken it. Start asking *now*, in parallel with S0. This is the long-lead item and §6 argues it is the real project.
@@ -113,10 +124,10 @@ malpractice, so here is the explicit ledger.
 
 | From v1 | Why it survives |
 |---|---|
-| Cohort-versioned catalog `(program, admission_year)` | The single most important modelling decision in the domain. A generic course catalog cannot express "1444 students have different prerequisites than 1445." |
+| Cohort-versioned catalog `(program, admission_year)` | The single most important modelling decision in the domain. A generic course catalog cannot express "1444 students have different prerequisites than 1445." Replaced 2026-12-06 (§9): a plan belongs to a department. What survives is that prerequisites hang off a plan and never off a course. |
 | Prerequisites as AND-groups of OR-options, with credit and level thresholds as their own clause | This is what the plan cells actually say. `(CS140 or CS141) and MATH201 and 90 hours` is three groups. |
 | `needs_review` instead of dropping unparseable rules | P1. A dropped prerequisite means telling a student they are eligible for a course they cannot register for. |
-| Raw-snapshot-first ingestion with content-hash dedupe | Parser bugs are fixed by re-running normalisation, not by re-scraping the university. Also keeps the raw table survivable on 512 MB. |
+| Raw-snapshot-first ingestion with content-hash dedupe | Parser bugs are fixed by re-running normalisation, not by re-scraping the university. Also keeps the raw table survivable on a free tier. |
 | Arabic subject alias map (`عال`→CS, `نال`→IS, `تال`→IT, `ريض`→MATH, `احص`→STAT, `فيز`→PHYS, `نجل`→ENG) | The *idea* is hard-won. The v1 table was not: it listed `نظم`/`تقن`/`درم`/`معل` and `حصء`, which are department words and a misspelling, not the prefixes any plan uses. Corrected against the 1447 CCIS plan by counting which prefix dominates each program's section. Verify a prefix against a real plan before adding it; a wrong entry resolves to a course that does not exist and nothing errors. |
 | Instructor matching = trigram similarity **plus** a first/last-token guard | Token-set similarity alone happily matches `محمد العتيبي` to `محمد الشمري`. |
 | Per-source ratings, never blended | P3. |
@@ -158,8 +169,8 @@ Order matters here:
 
 Migration discipline, carried from v1 and worth restating: **numbered SQL files, applied in
 order, checksummed in a `schema_migration` table. Editing an applied migration is an error,
-not a convenience.** The `block-applied-migration.sh` hook enforces this against Claude; your
-own discipline enforces it against you.
+not a convenience.** The `guard-migrations.sh` hook enforces this against Claude; your own
+discipline enforces it against you.
 
 ### S1 - Ingest
 
@@ -181,11 +192,13 @@ Build in this order, easiest to hardest, so you learn the shape of the domain on
    Its titles are cut at the cell's edge, 18 of them mid-title, so where Banner's listing
    prints the same title in full, Banner's is kept (CLAUDE.md, "A term is two files").
 
-   `nahj plan import` writes it. `normalisePlan` turns those blocks into the rows migration
-   003 wants, keyed on the programme and the admission year the page itself states. Every programme comes out the same
-   shape: 46 courses, of which a bachelor requires 32 outright and chooses 14 from pools, and a
-   تجسير requires 40 and chooses 6. That 46 is the report's own figure for each programme, so
-   the sum is a second independent check on top of the per-block one, and all six pass.
+   `nahj plan import` writes it. `normalisePlan` turns those blocks into a plan's course,
+   requirement and pool rows, labelled with the year the page states, which is never a key. Each
+   department's own programme becomes that department's plan, and the تجسير ones are skipped
+   (§9). Every programme comes out the same shape: 46 courses, of which a bachelor requires 32
+   outright and chooses 14 from pools, and a تجسير requires 40 and chooses 6. That 46 is the
+   report's own figure for each programme, so the sum is a second independent check on top of
+   the per-block one, and all six pass.
    Whether this replaces the SharePoint scrape or sits beside it is Khalid's call, and turns
    on whether the SharePoint pages carry anything this report does not.
 4. **Course-spec PDFs** - links extracted from the programme page. These are the legitimate
@@ -203,8 +216,8 @@ Build in this order, easiest to hardest, so you learn the shape of the domain on
 **Storage discipline.** `raw_snapshot` is append-only and will be your biggest table. For the
 plan pages (five of them, tricky parsing) keep the HTML. For instructor pages (hundreds of
 them, trivial parsing, review count ticks up most weeks so the hash changes every run) keep
-only the extracted fields. At ~60 KB of HTML per instructor, keeping it eats a 512 MB budget
-inside a year. §4.15.
+only the extracted fields. At ~60 KB of HTML per instructor, keeping it would have eaten Neon's
+512 MB inside a year. Turso's free plan allows 5 GB (§9), and the practice still holds. §4.15.
 
 ### S2 - Site
 
@@ -284,6 +297,9 @@ means it can be added later without becoming an architecture.
 Note on **B**: it is the *technically* better answer and the *practically* worse one. The
 question is not "which is better engineering" but "which one still has a maintainer in eight
 months."
+
+Drizzle went with Postgres on 2026-12-07: the row types are declared beside the SQL in
+`packages/db` now, and they still reach the React props.
 
 ---
 
@@ -498,8 +514,9 @@ held accountable for reviews.
 ✅ **A for S1–S4, B at S5.** Deferring auth past the useful product is the single biggest
 scope win available and it is why P7 exists.
 
-The ticker keeps its state in localStorage alone, one key per catalog, and never in the URL: a
-link carries a student's course record to wherever it is pasted (Khalid, 2026-10-29).
+The ticker keeps its state in localStorage alone and never in the URL: a link carries a
+student's course record to wherever it is pasted (Khalid, 2026-10-29). There is one key per
+department, so ticks carry over to the department's next plan (Khalid, 2026-12-07).
 
 ---
 
@@ -529,7 +546,8 @@ is for, from him, on purpose. A request header is not a channel he wants to be r
 
 **Issue.** Study plans live on the department SharePoint pages; per-cohort prerequisite
 *changes* are published as admission announcements. They will disagree. The announcements are
-messy PDFs and Word documents.
+messy PDFs and Word documents. (Written before 2026-12-06, when cohorts went, §9. Banner's
+table, below, is the source now.)
 
 | Option | Pros | Cons |
 |---|---|---|
@@ -571,8 +589,9 @@ rules included.** Laid side by side, the two disagreed on all 45 CS courses they
 that is Banner listing old plans' numbers as further options, but not all: the sheet requires
 STAT 1011 for CS 1201 and Banner does not, and the sheet requires CS 1461 for CS 1465 where
 Banner requires CS 1360. Asked which students should be told, Khalid chose Banner, since it is
-what registration checks. `nahj banner prereqs` writes it into every catalog holding the course,
-356 requirements across the six 1447 catalogs, and replaces what the sheet said.
+what registration checks. `nahj banner prereqs` replaces what the sheet said: on Postgres that
+was 356 requirements across the six 1447 catalogs, and since 2026-12-07 it writes into every
+current plan holding the course (§9).
 
 Banner still names old numbers where the plan has new ones: CS 1474 requires CS 1372, which
 carries the title the 1447 plan gives CS 1472. Whether registration treats the two as one is
@@ -581,8 +600,8 @@ than trusted or rewritten: 7 in each CS catalog (CS 1372, CS 1344, CS 1361, CS 1
 IS one (IS 1250 four times, and IS 1390 or IS 401 for IS 1497), none in IT. The six CS electives
 and five IS courses behind them read as uncertain until someone settles each. The importer
 holds the ruling in place: a later schedule or syllabus import leaves a course's Banner rules
-alone and names it. Each group's provenance is `banner_prerequisites`, its own source kind from
-migration 016, so its freshness is not the course listing's.
+alone and names it. Each group's provenance is `banner_prerequisites`, its own source kind since
+Postgres migration 016, so its freshness is not the course listing's.
 
 Two things that were open are answered:
 
@@ -725,9 +744,9 @@ evidence and does not merge.
 **Ruled 2026-10-11: all five are one person.** Each ruling is a line in `UNIRATE_SAME_PERSON`,
 keyed on unirate's doctor keys and applied by the parser on every import. That is how "a human
 decision must survive the next scrape" is met: a flag in one database would not reach a fresh
-import into Neon, and a ruling tied to capture order would break the first time unirate listed
-profiles differently. Rulings and the department rule join profiles transitively, so one ruling
-on مريم النملة's English profile carries the other English profile with it.
+import into another, and a ruling tied to capture order would break the first time unirate
+listed profiles differently. Rulings and the department rule join profiles transitively, so one
+ruling on مريم النملة's English profile carries the other English profile with it.
 
 **Also ruled: a person with several pages is filed under the department those pages hold the
 most reviews in**, summed per department, a tie staying on the first page's. That moved two of
@@ -767,7 +786,7 @@ from a student's plan.
 
 **Issue.** Free tiers have edges that will surprise you mid-build.
 
-Verified as of 2026-08-11:
+Vercel's and GitHub's lines were verified on 2026-08-11:
 
 - **Vercel Hobby:** runtime logs retained **1 hour** - a production error from last night is
   gone. 100 deployments/day. Function duration is capped (10s default / 60s max on the legacy
@@ -775,8 +794,9 @@ Verified as of 2026-08-11:
   does not belong in a serverless function). **Hobby projects cannot connect to Git repos owned
   by a GitHub organisation** - keep `Nahj` under your personal account. Verify the current
   function limits at `vercel.com/docs/limits` before relying on any specific number.
-- **Neon free:** 512 MB storage, compute scales to zero after ~5 min idle. First query after
-  idle takes ~0.5s while compute wakes.
+- **Turso free**, which replaced Neon (§9): 5 GB storage, 500M rows read and 10M written a
+  month. A database with no query for 10 days is archived until someone unarchives it, so
+  `keep-alive.yml` reads one row every three days.
 - **GitHub Actions:** free for public repos, generous for private. No duration cap that matters here.
 
 | Option for the scheduler | Pros | Cons |
@@ -820,6 +840,7 @@ sample size is itself a feature.
 **Issue.** `raw_snapshot` is append-only. Instructor pages change content hash most weeks
 (review counts tick up), so a naive implementation writes a fresh ~60 KB HTML row per
 instructor per week. A few hundred instructors × 52 weeks fills the free tier inside a year.
+(The tier was Neon's. Turso's 5 GB (§9) loosens this without removing it.)
 
 | Option | Pros | Cons |
 |---|---|---|
@@ -829,9 +850,9 @@ instructor per week. A few hundred instructors × 52 weeks fills the free tier i
 | **D. Upgrade to a paid tier** | Simple | Costs money on a no-income project |
 | **E. Archive old snapshots to a cheap object store** | Unbounded history | Another system, another credential |
 
-✅ **A + B.** Also: `pnpm db:status` should report database size, the five largest tables, and
-snapshot-versions-per-key. **A rising versions-per-key number means some source is changing
-its hash every run** - that is the metric to watch on a 512 MB budget.
+✅ **A + B.** Also: `pnpm db:status` reports database size, the five tables with the most rows,
+and snapshot versions per key. **A rising versions-per-key number means some source is
+changing its hash every run** - that is the metric to watch.
 
 ---
 
@@ -924,8 +945,8 @@ Also decided, and part of the same concern: **instructor pages carry `noindex`.*
 removed from Nahj can sit in a search cache for weeks, so keeping those pages out of the index
 in the first place is what makes the removal promise worth anything. Crawling is left open
 deliberately, because a `Disallow` stops a crawler ever reading the `noindex`, which is how a
-URL ends up indexed with no content and no route to removal. The catalog pages are indexable;
-only the pages naming a person are not. One line to reverse.
+URL ends up indexed with no content and no route to removal. The plan and course pages are
+indexable; only the pages naming a person are not. One line to reverse.
 
 Written: `/policy`, and the instructor pages point at it. It states the A/C policy outright,
 that a request needs no reason and no proof and is never referred to the university. The one
@@ -974,7 +995,8 @@ Things that will bite. Most have no clean fix; they need awareness.
 
 5. **Neon's cold start is real.** ~0.5s on the first query after idle. On a page a student
    opens once a week, that is the *typical* experience, not the exception. Use ISR so most
-   page loads never touch the database.
+   page loads never touch the database. (Neon was replaced by Turso, §9, whose free-plan risk
+   is the 10-day archive instead, which the keep-alive job guards. The ISR advice stands.)
 
 6. **Vercel Hobby runtime logs live for one hour.** If you need to debug a production error
    from last night, it is gone. Log anything you care about to the database.
@@ -994,9 +1016,9 @@ Things that will bite. Most have no clean fix; they need awareness.
    in course codes. Normalise once, at the boundary, in one function, with tests.
 
 10. **The `course_profile` table is the product.** Back up the database somewhere other than
-    Neon's own durability guarantees would suggest is necessary - the rows represent dozens
-    of hours of human interviews and are irreplaceable. A daily `pg_dump` to a second location
-    costs nothing and is the cheapest insurance in this whole plan.
+    the host's own durability guarantees would suggest is necessary - the rows represent dozens
+    of hours of human interviews and are irreplaceable. A daily dump to a second location costs
+    nothing and is the cheapest insurance in this whole plan. None is set up yet.
 
 11. **You will be tempted to build the chatbot early.** It is the most fun part and the least
     valuable. It is in S6 for a reason.
@@ -1010,6 +1032,7 @@ Things that will bite. Most have no clean fix; they need awareness.
 ## 6. Sanity check
 
 This section argues against parts of the plan above. Read it before committing three months.
+It was written before cohorts went (§9): read its "cohort" as a department's plan.
 
 ### 6.1 The honest value assessment
 
@@ -1104,6 +1127,8 @@ Decide these now, while you are not emotionally invested in sunk cost.
 
 ## 8. First five actions
 
+Written before S0 and kept as history. Where the work stands now is §9.
+
 1. Read §6.2 and decide whether to run the one-week test. *(Recommended: yes.)*
 2. Tag current `main` as `v1-archive`, create branch `v2`.
 3. Send two emails: the college/deanship about a data feed (§4.2 B), and the qeeem and unirate
@@ -1165,15 +1190,17 @@ A step that waits on Khalid does not start until he says so.
    list, which deletes the dropped courses' rules with them. Which department a report's
    programme belongs to is `packages/core/src/departments.ts`, and a plan import refuses until
    Khalid gives the codes there: Banner's code for the college and for each department, and the
-   programme codes the report prints for the IS and IT plans. A student's ticks are kept per
-   plan, so a new plan starts with nothing ticked. Whether they should carry over is still
-   his to decide.
-10. **Load Turso and deploy.** *Next, and waits on the codes above.* The imports from Khalid's
-    machine, then Vercel, as README "Deploying" now describes. Term 144810's two
-    instructor-linking SQL files are Postgres SQL, so they are redone for SQLite before they can
-    run.
+   programme codes the report prints for the IS and IT plans. Ruled later that day: a student's
+   ticks carry over to their department's next plan. They are kept per department in the
+   browser, and a tick on a course the new plan does not list is set aside, neither counted nor
+   thrown away.
+10. **Load Turso and deploy.** *Next. Waits on the codes above, which are TOP PRIORITY and need
+    review: Khalid is finding them (2026-12-07).* The imports from Khalid's machine, then
+    Vercel, as README "Deploying" now describes. Term 144810's two instructor-linking SQL files
+    are Postgres SQL, so they are redone for SQLite before they can run.
 11. **Archive the 17 Postgres migrations.** *Waits on 10.* Khalid's choice of 2026-12-07 over
-    deleting them or keeping them beside the SQLite series.
+    deleting them or keeping them beside the SQLite series. `docker-compose.yml`, the local
+    Postgres nothing reads now, is his to retire at the same time.
 
 **Outside the rework, not designed yet.** Khalid plans a vector or document database holding
 course slides, which an agent reads to give an informed suggestion (2026-12-07), so slides are

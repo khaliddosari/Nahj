@@ -12,6 +12,7 @@ import {
   parseSaved,
   read,
   rulesFor,
+  savedKey,
   serialiseSaved,
   type Tick,
   tickedHours,
@@ -208,22 +209,57 @@ describe("level", () => {
 describe("saved ticks", () => {
   const codes = new Set(["CS1111", "MATH1112"]);
 
+  const empty = { ticks: new Map(), level: null, unlisted: new Map() };
+
   it("round-trips", () => {
-    const saved = { ticks: ticks({ CS1111: "passed", MATH1112: "taking" }), level: 2 };
+    const saved = { ticks: ticks({ CS1111: "passed", MATH1112: "taking" }), level: 2, unlisted: ticks() };
     expect(parseSaved(serialiseSaved(saved), codes)).toEqual(saved);
   });
 
   it("starts empty from nothing or from what is not JSON", () => {
-    expect(parseSaved(null, codes)).toEqual({ ticks: new Map(), level: null });
-    expect(parseSaved("{", codes)).toEqual({ ticks: new Map(), level: null });
-    expect(parseSaved("[]", codes)).toEqual({ ticks: new Map(), level: null });
+    expect(parseSaved(null, codes)).toEqual(empty);
+    expect(parseSaved("{", codes)).toEqual(empty);
+    expect(parseSaved("[]", codes)).toEqual(empty);
   });
 
-  it("drops a course this plan does not hold, a state it does not know and a level that is no level", () => {
+  it("drops a state it does not know and a level that is no level, and sets aside a course the plan does not list", () => {
     const raw = JSON.stringify({
       ticks: { CS1111: "passed", MATH1112: "failed", CS1372: "passed" },
       level: 2.5,
     });
-    expect(parseSaved(raw, codes)).toEqual({ ticks: ticks({ CS1111: "passed" }), level: null });
+    expect(parseSaved(raw, codes)).toEqual({
+      ticks: ticks({ CS1111: "passed" }),
+      level: null,
+      unlisted: ticks({ CS1372: "passed" }),
+    });
+  });
+});
+
+// Khalid, 2026-12-07: a student's ticks carry over when their department
+// publishes a new plan.
+describe("ticks and a new plan", () => {
+  it("are filed under the department, not the plan", () => {
+    expect(savedKey("CS")).toBe("nahj:ticks:CS");
+    expect(savedKey("IS")).not.toBe(savedKey("CS"));
+  });
+
+  it("carry over for the courses the new plan lists, and are never counted for one it dropped", () => {
+    const before = serialiseSaved({
+      ticks: ticks({ CS1111: "passed", CS1372: "passed" }),
+      level: null,
+      unlisted: ticks(),
+    });
+    const after = parseSaved(before, new Set(["CS1111", "CS1472"]));
+    expect(after.ticks).toEqual(ticks({ CS1111: "passed" }));
+    expect(completedCourses(after.ticks).map((course) => course.code)).toEqual(["CS1111"]);
+  });
+
+  it("keeps a dropped course's tick for a later plan that lists it again", () => {
+    const first = parseSaved(
+      serialiseSaved({ ticks: ticks({ CS1372: "taking" }), level: null, unlisted: ticks() }),
+      new Set(["CS1111"]),
+    );
+    const later = parseSaved(serialiseSaved(first), new Set(["CS1372"]));
+    expect(later.ticks).toEqual(ticks({ CS1372: "taking" }));
   });
 });
