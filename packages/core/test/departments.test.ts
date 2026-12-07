@@ -52,4 +52,12 @@ describe("DEPARTMENTS", () => {
   it("covers the three departments of the ruling of 2026-12-06", () => {
     expect(DEPARTMENTS.map((d) => d.shortCode)).toEqual(["CS", "IS", "IT"]);
   });
+
+  it("files each one under the Banner codes Khalid gave on 2026-12-07", () => {
+    expect(DEPARTMENTS.map((d) => [d.shortCode, d.code, d.collegeCode])).toEqual([
+      ["CS", "0712", "07"],
+      ["IS", "0711", "07"],
+      ["IT", "0780", "07"],
+    ]);
+  });
 });

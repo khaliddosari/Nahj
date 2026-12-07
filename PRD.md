@@ -406,7 +406,7 @@ Postgres.
 | Plan normaliser (`normalisePlan`, pure) | Blocks become a plan's `course`, `plan_course` and `elective_pool` rows, for the programme the page states and labelled with the year it states, which is never a key. Each programme's 46-course total reconciles independently of the per-block check. |
 | Schedule-sheet parser and importer (`nahj schedule read` / `import`) | The 1447 CS prerequisite source until Banner's table replaced it on 2026-10-13. 53 courses, 69 requirements, all resolving to courses the sheet lists, none needing review. Covers بكا-عال حاسب only. A later import leaves a course whose rules came from Banner alone. |
 | Prerequisite normalisers (`normaliseSyllabus`, `normaliseSchedule`, pure) | Courses become `prerequisite_group` and `prerequisite_option` rows. A course whose prerequisites were never recorded gets a group that nothing can satisfy, flagged for review, rather than no rows at all. |
-| Plan import → `course`, `plan`, `plan_course`, elective pools | Done for everything the plan carries. On Postgres, `--cohort 1447` wrote 6 programmes, 165 courses, 216 requirements and 31 pools over 266 options, idempotently. Since 2026-12-07 `pnpm nahj plan import <file> --year 1447` writes each department's own programme as that department's plan, skips the تجسير ones, and refuses until `packages/core/src/departments.ts` holds the department's Banner codes, which are top priority and need review (§11). The plan carries no prerequisites, so the graph comes from Banner's prerequisite table instead, by `nahj banner prereqs`. |
+| Plan import → `course`, `plan`, `plan_course`, elective pools | Done for everything the plan carries. On Postgres, `--cohort 1447` wrote 6 programmes, 165 courses, 216 requirements and 31 pools over 266 options, idempotently. Since 2026-12-07 `pnpm nahj plan import <file> --year 1447` writes each department's own programme as that department's plan, skips the تجسير ones, and refuses a department whose Banner codes are not in `packages/core/src/departments.ts`. CS's plan can go in now; the IS and IT programme codes are top priority and need review (§11). The plan carries no prerequisites, so the graph comes from Banner's prerequisite table instead, by `nahj banner prereqs`. |
 | Prerequisite parser with the Arabic shapes | ≥ 40 unit tests, and **every** unparseable string lands in `needs_review`, none dropped |
 | Arabic subject-code alias map (`عال` → `CS`, `نال` → `IS`, `تال` → `IT`, …) | Round-trips in tests, and every prefix is one seen in a real plan |
 | unirate importer + normaliser (`nahj unirate import`) | Done. The first hand capture gave 714 instructors over 59 departments, 589 rated, 125 stored as no score rather than as zero, 9 non-people excluded; all 9 extra pages of 8 shared names were merged onto their person, 4 by the department rule and 5 on Khalid's ruling. The newer scraper's full run, 2026-10-12, reads through an adapter for its bare-array format: 3,911 profiles, 12 of them not people, 3,738 instructors after merging 161 duplicate pages, 97 in a matching department and 64 that share a name with someone in another department, on Khalid's ruling of 2026-10-13 that a name in two departments is one person filed under the department with the most reviews; 3,231 rated and 507 stored as no score, and nothing left for review. Zero-width characters the scraper copied into departments are removed first, because they would stop two pages of one person merging. No row asserts a college. |
@@ -608,10 +608,9 @@ The first row is the only one that is non-negotiable.
 
 These are listed with options in `PLAN.md §4`. They are recorded here so they do not get lost.
 
-**TOP PRIORITY, needs review (2026-12-07): six values for `packages/core/src/departments.ts`.**
-Banner's code for CCIS, its codes for the CS, IS and IT departments, and the codes a plan report
-prints for the IS and IT plans. Khalid is finding them, and no plan can be imported until they
-are in (PLAN §9, step 10).
+**TOP PRIORITY, needs review (2026-12-07): the IS and IT programme codes.** The codes a plan
+report prints for their plans, which Khalid is finding for `packages/core/src/departments.ts`.
+Until they are in, an import writes CS's plan and skips those two (PLAN §9, step 10).
 
 1. Settled: the rebuild lives on `main` (PLAN §4.0)
 2. Whether to formally ask the college/deanship for data access (PLAN §4.2, option B)

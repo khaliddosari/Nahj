@@ -28,10 +28,10 @@ Loading Turso and deploying come next, then archiving the Postgres migrations, a
 each waits on. Older passages of `PLAN.md` and `PRD.md` that still reason about cohorts or Neon
 are history, and §9 says what replaced them: they are not decisions to defend.
 
-**Top priority, needs review** (Khalid, 2026-12-07): six values are still missing from
-`packages/core/src/departments.ts`, and he is finding them. They are Banner's code for CCIS, its
-codes for the CS, IS and IT departments, and the codes a plan report prints for the IS and IT
-plans. No plan can be imported until they are in.
+**Top priority, needs review** (Khalid, 2026-12-07): the programme codes a plan report prints
+for the IS and IT plans are still missing from `packages/core/src/departments.ts`, and he is
+finding them. Banner's codes for CCIS and the three departments are in, so the CS plan can be
+imported now, while an import skips IS and IT until theirs arrive.
 
 Read `PRD.md` for what we are building and `PLAN.md` for why the decisions are what they are.
 This file is the short version you need in working memory. Where `PRD.md` lists non-CCIS
@@ -587,8 +587,8 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
   change to it is a new migration and still his, and `packages/db/turso/README.md` records what
   he has ruled on it
 - The Banner codes in `packages/core/src/departments.ts`, and which programme a report prints
-  is which department's plan: a guessed code files a whole plan under the wrong department. Six
-  are still missing, top priority and needing review (2026-12-07), and he is finding them
+  is which department's plan: a guessed code files a whole plan under the wrong department. The
+  IS and IT programme codes are still missing, top priority and needing review (2026-12-07)
 - Elective scorer weights - they encode a judgement about what "good for this student" means
 - Whether a flagged prerequisite rule is correct - read it, do not guess it. The readings he
   has given for rules Banner prints without brackets live in `BANNER_RULINGS`, one course at a
