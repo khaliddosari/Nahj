@@ -61,11 +61,11 @@ describe("DEPARTMENTS", () => {
     }
   });
 
-  it("files each one under the Banner codes Khalid gave on 2026-12-07", () => {
+  it("files each one under the codes Banner's course listing prints", () => {
     expect(DEPARTMENTS.map((d) => [d.shortCode, d.code, d.collegeCode])).toEqual([
-      ["CS", "0712", "07"],
-      ["IS", "0711", "07"],
-      ["IT", "0780", "07"],
+      ["CS", "0702", "07"],
+      ["IS", "0703", "07"],
+      ["IT", "0708", "07"],
     ]);
   });
 });

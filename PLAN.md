@@ -53,9 +53,9 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 ### Information you must gather yourself
 
 - [x] **The department codes and each department's programme**, in
-  `packages/core/src/departments.ts` (2026-12-07). Banner's codes are 07 for CCIS, 0712 for CS,
-  0711 for IS and 0780 for IT, and the 1447 report prints بكا-عال حاسب, بكا-عال نظم and
-  بكا-عال تقني for their plans.
+  `packages/core/src/departments.ts` (2026-12-07). Banner's codes are 07 for CCIS, 0702 for CS,
+  0703 for IS and 0708 for IT, as its course listing prints them, and the 1447 report prints
+  بكا-عال حاسب, بكا-عال نظم and بكا-عال تقني for their plans.
 
 - [x] **Full Banner plan reports for the cohorts choosing electives now**, exported from
   SWRCAPP the way the 1447 one was. The 1444 and 1445 PDFs in the Docs folder are excerpts:

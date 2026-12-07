@@ -4,6 +4,9 @@
  * here would file a whole plan under the wrong department, and a programme
  * left out is skipped and reported by the plan import, never assigned.
  *
+ * A code is the one Banner's course listing prints. Any other would give the
+ * plan a department row of its own, apart from the one its courses are on.
+ *
  * A code still null is one he has not given yet. An import that needs it
  * refuses and names it.
  */
@@ -19,9 +22,9 @@ export interface Department {
 }
 
 export const DEPARTMENTS: readonly Department[] = [
-  { shortCode: "CS", code: "0712", collegeCode: "07", programmes: ["بكا-عال حاسب"] },
-  { shortCode: "IS", code: "0711", collegeCode: "07", programmes: ["بكا-عال نظم"] },
-  { shortCode: "IT", code: "0780", collegeCode: "07", programmes: ["بكا-عال تقني"] },
+  { shortCode: "CS", code: "0702", collegeCode: "07", programmes: ["بكا-عال حاسب"] },
+  { shortCode: "IS", code: "0703", collegeCode: "07", programmes: ["بكا-عال نظم"] },
+  { shortCode: "IT", code: "0708", collegeCode: "07", programmes: ["بكا-عال تقني"] },
 ];
 
 export function departmentOfProgramme(
