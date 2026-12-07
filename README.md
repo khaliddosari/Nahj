@@ -49,7 +49,7 @@ pnpm install
 cp .env.example .env            # a file: address, so nothing here reaches Turso
 pnpm db:migrate                 # creates nahj.db and applies the schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 704 tests, no database server, no network
+pnpm test                       # 708 tests, no database server, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -85,7 +85,10 @@ pnpm nahj banner prereqs banner-prerequisites-144810.json --term 144810         
 It replaces what an older source said about every course it covers, "none" included, so a
 second run changes nothing. Banner still names old plans' numbers. One under the same name as a
 course of the plan is read as that course (Khalid, 2026-12-07), never where that would loosen a
-rule, and a requirement no course of the plan meets even so is flagged for review.
+rule, and a requirement no course of the plan meets even so is flagged for review. A few courses
+are held while another source disagrees with Banner or the rule is in doubt: they are listed per
+department in `packages/core/src/review-holds.ts`, and read as uncertain whatever Banner says,
+until Khalid lifts the hold and the import is run again.
 
 The two-semester schedule sheet, the department's CS document, was the source before that and
 still reads with `pnpm nahj schedule read`. Where both give a course's rules, Banner's stand

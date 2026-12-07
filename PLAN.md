@@ -607,6 +607,15 @@ what keeps IS 1497's seminar from being met by IS 1290, whose name IS 401 carrie
 capture, 5 of the CS plan's 7 are renumbered and so are IS 1250's four; CS 1446 and CS 1448 stay
 flagged, since nothing in the plan is named as CS 1344 is, and so does IS 1497.
 
+**Held for review, 2026-12-07.** The study plan files, laid against Banner, disagreed on IS 1486
+(they ask for IS 1383, Banner for IS 1350) and, for IT, on CS 1242 (they also ask for CS 1100),
+and Banner gives IT 1494, co-op training, no rule at all where the file says "See note 1" and
+prints no such note. Until Khalid has vetted them they must not read as open, so
+`review-holds.ts` names each with its department and `normaliseBannerPrerequisites` adds a
+requirement nothing meets, beside Banner's own. IT 1494 reads as uncertain for everyone, and the
+other two as not yet eligible until Banner's requirement is passed, then uncertain. PRD §11
+items 16 to 18.
+
 The importer holds the 2026-10-13 ruling in place: a later schedule or syllabus import leaves a
 course's Banner rules alone and names it. Each group's provenance is `banner_prerequisites`, its
 own source kind since Postgres migration 016, so its freshness is not the course listing's.

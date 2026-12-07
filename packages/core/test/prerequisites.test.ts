@@ -405,6 +405,25 @@ describe("normaliseBannerPrerequisites", () => {
     }
   });
 
+  // A held course is one a person has yet to settle: Banner's requirements
+  // stay, and one nothing meets is added, so it is never shown as open.
+  it("adds a requirement nothing meets to a held course, beside Banner's own", () => {
+    const draft = normaliseBannerPrerequisites(
+      [entry("CS1360", rules([[course("CS1312")]])), entry("CS1111", NONE)],
+      plan,
+      new Map(),
+      new Set(["CS1360", "CS1111"]),
+    );
+    expect(codesOf(draft)).toEqual([["CS1312"], [], []]);
+    expect(draft.groups[0]!.needsReview).toBe(false);
+    for (const group of draft.groups.slice(1)) {
+      expect(group).toMatchObject({ needsReview: true, minCompletedCredits: null, minLevel: null });
+      expect(group.noteAr).toMatch(/قيد التحقق/);
+    }
+    expect(draft.groups.map((group) => group.courseCode)).toEqual(["CS1360", "CS1360", "CS1111"]);
+    expect(draft.covered).toEqual(["CS1360", "CS1111"]);
+  });
+
   // A ruling is a person's reading of a rule Banner prints without brackets.
   // The page says so, and says nothing about who: the site never names anyone.
   it("marks a ruling's requirements as a person's reading, without a name", () => {

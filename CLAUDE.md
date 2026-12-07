@@ -192,6 +192,12 @@ goes back to being refused. It must account for every row once. A ruling is his 
 course, shown as a person's reading, and never a rule the parser applies to the next one. IT 1392
 and IS 1497 are the two there are.
 
+**A course not yet settled is held.** `REVIEW_HOLDS` (`packages/core/src/review-holds.ts`) names,
+per department, the courses that read as uncertain until Khalid has vetted them, whatever Banner
+says: IT1494, IS1486 and, for IT, CS1242 (2026-12-07). `normaliseBannerPrerequisites` keeps
+Banner's requirements and adds one nothing meets, so a held course is never shown as open. A hold
+goes in or out only on his word, and takes effect at the next `nahj banner prereqs`.
+
 **A minimum grade has a letter only where one is known.** Banner prints 60, which Khalid has said
 is a D, a bare pass. `BannerCondition.minGradeLetter` carries that beside the printed number, and
 no other number is given a letter. `evaluate()` reads letters and `gradePoints("60")` is null, so
@@ -283,8 +289,8 @@ packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        reconstruction, plan and prerequisite normalisation,
                        which programme is which department's plan,
                        prerequisite parsing, reading Banner's prerequisite
-                       table, its old numbers by name and the rulings on
-                       the rules it refuses,
+                       table, its old numbers by name, the rulings on the
+                       rules it refuses and the courses held for review,
                        eligibility, walking the prerequisite graph,
                        Arabic name folding, folding text for search,
                        telling a title a report cut short from a
@@ -405,9 +411,10 @@ pnpm nahj help                           # the command table, generated from it
 #                                        covered so that "none" reads as none,
 #                                        reads an old number under the same name
 #                                        as the plan's course, so run it after
-#                                        banner courses, and flags a requirement
-#                                        the plan's own courses cannot meet. The
-#                                        dry run reads the plans to show both
+#                                        banner courses, flags a requirement the
+#                                        plan's own courses cannot meet, and
+#                                        holds the courses in REVIEW_HOLDS. The
+#                                        dry run reads the plans to show these
 #   nahj profile edit CS3320             versioned in course_profile_revision
 #   nahj site refresh                    built: tells the deployed site the
 #                                        database changed, as every command
@@ -594,7 +601,8 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 - Elective scorer weights - they encode a judgement about what "good for this student" means
 - Whether a flagged prerequisite rule is correct - read it, do not guess it. The readings he
   has given for rules Banner prints without brackets live in `BANNER_RULINGS`, one course at a
-  time, and a ruling goes in only on his word
+  time, and a ruling goes in only on his word. So does a course held in `REVIEW_HOLDS`, and so
+  does lifting one
 - Whether an instructor alias match is the same person, **except** where Khalid has already
   ruled: two profiles from one source whose names fold to one key are one person whenever each
   states a department, whether or not the departments match (2026-10-13; until then only a

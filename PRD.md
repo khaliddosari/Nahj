@@ -654,17 +654,19 @@ To do, left open when every elective was given a profile on 2026-12-07:
 13. **How many profiles are enough.** Two bars were set against 16 electives: S4 starts at 10
     with real profiles, and v2.0 counts as covered at 14 `human_reviewed`. CS alone has 54.
 
-To vet, flagged for later on 2026-12-07. 14 and 15 read as uncertain. 16 to 18 read as Banner
-has them, which in each is the easier of the two readings.
+To vet, flagged for later on 2026-12-07. All of 14 to 18 read as uncertain: 14 and 15 because
+Banner's requirement names a course the plan does not hold, and 16 to 18 because Khalid asked
+for them to (2026-12-07), so each is held in `packages/core/src/review-holds.ts` beside Banner's
+rule until it is settled.
 
 14. **CS1446 and CS1448**, two of the 19 electives CS students pick 3 from. Banner asks for
     CS1344 تطوير التطبيقات, and the 1447 CS plan holds no course by that number or name. CS1445
     asks for CS1352 and CS1351, and CS1447 for those and CS1360.
 15. **IS1497, co-op training.** Its ruling wants IS1390 or IS401 and the 1447 IS plan holds
     neither (item 11). The IS study plan file asks only for IS1235, IS1321, IS1330 and IS1290.
-16. **IT1494, co-op training**, reads as available with nothing ticked. Banner gives it no rule,
-    while the IT study plan file says "See note 1" and carries no such note. The CS and IS co-op
-    courses, CS1494 and IS1497, require specific courses.
+16. **IT1494, co-op training.** Banner gives it no rule, while the IT study plan file says
+    "See note 1" and carries no such note. The CS and IS co-op courses, CS1494 and IS1497,
+    require specific courses.
 17. **IS1486** asks for IS1350, which Banner prints as IS1250. The IS study plan file asks for
     IS1383, which itself needs IS1350.
 18. **CS1242 for IT students** asks for CS1241. The IT study plan file also asks for CS1100; the

@@ -23,6 +23,7 @@
 import {
   bannerSubject,
   bannerTerm,
+  heldForReview,
   normaliseBannerCatalog,
   normaliseBannerPrerequisites,
   normaliseBannerSections,
@@ -347,7 +348,7 @@ export async function bannerPrereqs(argv: readonly string[]): Promise<void> {
     for (const plan of await currentPlans(db)) {
       const held = await planCourseCodes(db, plan.planId);
       const titles = await courseTitles(db, [...new Set([...held, ...asked])]);
-      const draft = normaliseBannerPrerequisites(courses, held, titles);
+      const draft = normaliseBannerPrerequisites(courses, held, titles, heldForReview(plan.department));
       if (draft.covered.length === 0) continue;
 
       const review = draft.groups.filter((group) => group.needsReview);

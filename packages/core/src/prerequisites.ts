@@ -228,6 +228,8 @@ function sameNameIn(
 }
 
 // The notes are shown to students as they are, so they are in Arabic.
+const HELD_NOTE = "قيد التحقق: مصدر آخر لا يتفق مع بانر في متطلبات هذا المقرر";
+
 function conditionProblem(condition: BannerCondition): string | null {
   if (condition.kind === "test") {
     return `اختبار ${condition.test ?? "غير مسمى"} بدرجة ${condition.minScore ?? "غير مذكورة"}، ولا يمكن التحقق منه هنا`;
@@ -331,12 +333,14 @@ function bannerGroups(
  * by its students as written, whatever registration does behind it, so it is
  * flagged and never trusted. "None" writes no group, which is the source
  * saying so; anything Banner printed that cannot be checked here is flagged
- * rather than dropped.
+ * rather than dropped. A course `onHold` also gets a flagged requirement
+ * nothing meets, whatever Banner says of it.
  */
 export function normaliseBannerPrerequisites(
   courses: readonly BannerCourseRules[],
   catalogCourses: ReadonlySet<string>,
   titles: ReadonlyMap<string, string | null> = new Map(),
+  onHold: ReadonlySet<string> = new Set(),
 ): BannerPrerequisiteDraft {
   const groups: PrerequisiteGroupDraft[] = [];
   const covered: string[] = [];
@@ -349,6 +353,17 @@ export function normaliseBannerPrerequisites(
       ...bannerGroups(courseCode, rules.catalog, catalogCourses, false, successorOf, renumbered),
       ...bannerGroups(courseCode, rules.programme, catalogCourses, true, successorOf, renumbered),
     );
+    if (onHold.has(courseCode)) {
+      groups.push({
+        courseCode,
+        kind: "prerequisite",
+        minCompletedCredits: null,
+        minLevel: null,
+        noteAr: HELD_NOTE,
+        needsReview: true,
+        options: [],
+      });
+    }
   }
   return { groups, warnings: [], covered, renumbered };
 }
