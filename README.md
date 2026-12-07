@@ -22,11 +22,6 @@ endpoints are not written, so this is not yet a thing to send a student.
 plan, the site shows each department's current one, and the code speaks libSQL. The Turso
 database holds nothing yet, and loading it is the next step.
 
-**Top priority, needs review:** the IS and IT plans wait on the codes a plan report prints for
-them, which Khalid is finding (2026-12-07) for `packages/core/src/departments.ts`.
-`pnpm nahj plan read` prints every programme's code. Banner's codes for CCIS and the three
-departments are in, so the CS plan can be imported now.
-
 ---
 
 ## What problem this solves
@@ -54,7 +49,7 @@ pnpm install
 cp .env.example .env            # a file: address, so nothing here reaches Turso
 pnpm db:migrate                 # creates nahj.db and applies the schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 696 tests, no database server, no network
+pnpm test                       # 697 tests, no database server, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -147,13 +142,11 @@ accounts, and the unchecked items there come first.
    pnpm nahj unirate import unirate_imamu_instructors.json
    ```
 
-   Until the IS and IT programme codes are in (top priority, above), the plan import writes
-   CS's plan and skips the other two. Once they are, run it again, and then `banner prereqs`
-   again so the new plans get their rules. The course listing
-   goes before the prerequisites: Banner's rules name old plans' courses, and only the listing
-   holds those, so without it their requirements arrive flagged. Both unirate captures go in,
-   the August hand capture first: 69 people are only in it, and the sections that name them
-   link to nobody without it.
+   The plan import writes the CS, IS and IT plans and skips the report's three تجسير ones. The
+   course listing goes before the prerequisites: Banner's rules name old plans' courses, and
+   only the listing holds those, so without it their requirements arrive flagged. Both unirate
+   captures go in, the August hand capture first: 69 people are only in it, and the sections
+   that name them link to nobody without it.
 
    To try the run on a copy first, set the address in front of each command. A variable
    already set wins over `.env`, so these write to `nahj.db` at the repo root and Turso is not

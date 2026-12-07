@@ -52,11 +52,10 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 
 ### Information you must gather yourself
 
-- [ ] **TOP PRIORITY, needs review: the IS and IT programme codes.** What a plan report prints
-  for their plans, for `packages/core/src/departments.ts`. `nahj plan read` prints every
-  programme's code. Khalid is finding them (2026-12-07), and an import skips IS and IT until
-  they are in. Banner's codes for CCIS (07) and for CS (0712), IS (0711) and IT (0780) came the
-  same day.
+- [x] **The department codes and each department's programme**, in
+  `packages/core/src/departments.ts` (2026-12-07). Banner's codes are 07 for CCIS, 0712 for CS,
+  0711 for IS and 0780 for IT, and the 1447 report prints بكا-عال حاسب, بكا-عال نظم and
+  بكا-عال تقني for their plans.
 
 - [x] **Full Banner plan reports for the cohorts choosing electives now**, exported from
   SWRCAPP the way the 1447 one was. The 1444 and 1445 PDFs in the Docs folder are excerpts:
@@ -1188,16 +1187,14 @@ A step that waits on Khalid does not start until he says so.
    2026-12-07: a later stated year supersedes the current plan, the same year updates it in place,
    and a same-year report that adds or drops courses stops unless `--update` says to replace the
    list, which deletes the dropped courses' rules with them. Which department a report's
-   programme belongs to is `packages/core/src/departments.ts`: Banner's codes for the college and
-   each department are there, and the programme codes the report prints for the IS and IT plans
-   are still to come, so an import skips those two. Ruled later that day: a student's ticks carry
-   over to their department's next plan. They are kept per department in the browser, and a tick
-   on a course the new plan does not list is set aside, neither counted nor thrown away.
-10. **Load Turso and deploy.** *Next. CS can go in now; IS and IT wait on their programme codes,
-    TOP PRIORITY and needing review, which Khalid is finding (2026-12-07).* The imports from
-    Khalid's machine, then Vercel, as README "Deploying" now describes. Term 144810's two
-    instructor-linking SQL files are Postgres SQL, so they are redone for SQLite before they can
-    run.
+   programme belongs to is `packages/core/src/departments.ts`, which holds Banner's codes and each
+   department's programme in the 1447 report, so an import writes all three plans and skips the
+   تجسير programmes. Ruled later that day: a student's ticks carry over to their department's
+   next plan. They are kept per department in the browser, and a tick on a course the new plan
+   does not list is set aside, neither counted nor thrown away.
+10. **Load Turso and deploy.** *Next.* The imports from Khalid's machine, then Vercel, as README
+    "Deploying" now describes. Term 144810's two instructor-linking SQL files are Postgres SQL,
+    so they are redone for SQLite before they can run.
 11. **Archive the 17 Postgres migrations.** *Waits on 10.* Khalid's choice of 2026-12-07 over
     deleting them or keeping them beside the SQLite series. `docker-compose.yml`, the local
     Postgres nothing reads now, is his to retire at the same time.

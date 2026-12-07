@@ -18,15 +18,10 @@ export interface Department {
   readonly programmes: readonly string[];
 }
 
-/*
- * TOP PRIORITY, NEEDS REVIEW (Khalid, 2026-12-07): the programme codes a plan
- * report prints for the IS and IT plans are still missing, so an import skips
- * both. `nahj plan read` prints every programme's code.
- */
 export const DEPARTMENTS: readonly Department[] = [
   { shortCode: "CS", code: "0712", collegeCode: "07", programmes: ["بكا-عال حاسب"] },
-  { shortCode: "IS", code: "0711", collegeCode: "07", programmes: [] },
-  { shortCode: "IT", code: "0780", collegeCode: "07", programmes: [] },
+  { shortCode: "IS", code: "0711", collegeCode: "07", programmes: ["بكا-عال نظم"] },
+  { shortCode: "IT", code: "0780", collegeCode: "07", programmes: ["بكا-عال تقني"] },
 ];
 
 export function departmentOfProgramme(

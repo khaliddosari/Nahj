@@ -53,6 +53,14 @@ describe("DEPARTMENTS", () => {
     expect(DEPARTMENTS.map((d) => d.shortCode)).toEqual(["CS", "IS", "IT"]);
   });
 
+  it("takes each one's bachelor plan from the 1447 report, and no تجسير programme", () => {
+    const programmes = ["بكا-عال حاسب", "بكا-عال نظم", "بكا-عال تقني"];
+    expect(programmes.map((code) => departmentOfProgramme(code)?.shortCode)).toEqual(["CS", "IS", "IT"]);
+    for (const bridging of ["تج-عال حاسب", "تج-عال نظم", "تج-عال تقني"]) {
+      expect(departmentOfProgramme(bridging)).toBeNull();
+    }
+  });
+
   it("files each one under the Banner codes Khalid gave on 2026-12-07", () => {
     expect(DEPARTMENTS.map((d) => [d.shortCode, d.code, d.collegeCode])).toEqual([
       ["CS", "0712", "07"],
