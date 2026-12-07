@@ -146,12 +146,12 @@ in Postgres migration 017). The Banner import records every course its capture c
 included, and a reader returns an empty rule list only for a covered course: `planPrerequisites`
 maps it to `[]`, `coursePrerequisites` returns its plan with no groups and `coveredBy` naming the
 source, and `/plan` reads it as available. A course nobody covered still has no rows and no coverage,
-and every reader still takes it as `null`, "not recorded", the safe direction. On the whole
-144810 capture that opened 41 courses of the 1447 CS plan, the level-1 ones among them. Only
-part 1 of that capture is still on hand (Khalid, 2026-12-07): 46 courses, of which it says none
-for CS1111 and IS1130 alone. Only Banner records coverage so far: a schedule or syllabus "none"
-still reads as not recorded. And since a course Banner said has none has no group to mark it,
-the importers find it by its coverage row when they leave Banner's rules alone.
+and every reader still takes it as `null`, "not recorded", the safe direction. In the 1447 CS
+plan that opens the 41 courses Banner says need nothing, CS1111 and the other level-1 courses
+among them, so a student with nothing ticked sees 41 available rather than none. Only Banner
+records coverage so far: a schedule or syllabus "none" still reads as not recorded. And since a
+course Banner said has none has no group to mark it, the importers find it by its coverage row
+when they leave Banner's rules alone.
 
 `walkPrerequisites` marks a chain "at least" where the quickest way through runs via a course
 this plan does not hold, so the chain is a floor: CS1220's rule is "CS104 or CS1100", an old

@@ -603,9 +603,9 @@ IS 1497), none in IT.
 plan carries the name, and the rule's note says what Banner printed. It never loosens a rule:
 beside a number the plan holds an old one is only dropped as that course's twin, and none is
 renumbered into the course itself or into one another requirement of the rule asks for, which is
-what keeps IS 1497's seminar from being met by IS 1290, whose name IS 401 carries. On the part of
-the capture still on hand, 5 of the CS plan's 7 are renumbered, and CS 1446 and CS 1448 stay
-flagged, since nothing in the plan is named as CS 1344 is.
+what keeps IS 1497's seminar from being met by IS 1290, whose name IS 401 carries. On the 144810
+capture, 5 of the CS plan's 7 are renumbered and so are IS 1250's four; CS 1446 and CS 1448 stay
+flagged, since nothing in the plan is named as CS 1344 is, and so does IS 1497.
 
 The importer holds the 2026-10-13 ruling in place: a later schedule or syllabus import leaves a
 course's Banner rules alone and names it. Each group's provenance is `banner_prerequisites`, its
@@ -1203,8 +1203,9 @@ A step that waits on Khalid does not start until he says so.
    does not list is set aside, neither counted nor thrown away.
 10. **Load Turso and deploy.** *Next.* The imports from Khalid's machine, then Vercel, as README
     "Deploying" now describes. Term 144810's two instructor-linking SQL files are Postgres SQL,
-    so they are redone for SQLite before they can run. Only part 1 of the 144810 prerequisite
-    capture is on hand (2026-12-07), 46 courses, so most courses will load as not told.
+    so they are redone for SQLite before they can run. The 144810 prerequisite capture is a file
+    again (2026-12-07), all 166 courses, rebuilt from the raw snapshots the old database holds:
+    a query in Neon's SQL editor, saved as the importer reads it.
 11. **Archive the 17 Postgres migrations.** *Waits on 10.* Khalid's choice of 2026-12-07 over
     deleting them or keeping them beside the SQLite series. `docker-compose.yml`, the local
     Postgres nothing reads now, is his to retire at the same time.

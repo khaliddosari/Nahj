@@ -138,7 +138,7 @@ accounts, and the unchecked items there come first.
    pnpm nahj plan import "1447 CCIS first sem plan.pdf" --year 1447
    pnpm nahj banner courses courses_144810.json --term 144810
    pnpm nahj banner sections sections_144810.json --term 144810
-   pnpm nahj banner prereqs banner-prereq-part1-144810-2026-10-11.json --term 144810
+   pnpm nahj banner prereqs banner-prereq-144810-2026-10-11.json --term 144810
    pnpm nahj unirate import imamu_doctors_full.json
    pnpm nahj unirate import unirate_imamu_instructors.json
    ```
@@ -146,8 +146,8 @@ accounts, and the unchecked items there come first.
    The plan import writes the CS, IS and IT plans and skips the report's three تجسير ones. The
    course listing goes before the prerequisites: Banner's rules name old plans' courses, and
    only the listing holds those and their names, so without it their requirements arrive
-   flagged. The prerequisite file is part 1 of its capture, 46 courses, and the only part on
-   hand: every other course reads as not told. Both unirate
+   flagged. The prerequisite file is the whole capture, 166 courses, which covers every course
+   of the three plans. Both unirate
    captures go in, the August hand capture first: 69 people are only in it, and the sections
    that name them link to nobody without it.
 

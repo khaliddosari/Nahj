@@ -637,9 +637,8 @@ To do, left open when Banner's prerequisite table became the source on 2026-10-1
 
 10. **Settled 2026-12-07 where the names match: an old number under the same name is the plan's
     course** (PLAN §4.9). Left are the requirements no course of the plan meets even so, listed
-    by `pnpm nahj review prereqs`: on part 1 of the 144810 capture, the only part on hand,
-    CS1446 and CS1448, which ask for CS1344 تطوير التطبيقات. They read as uncertain. The IS ones
-    cannot be rechecked without the rest of the capture.
+    by `pnpm nahj review prereqs`: on the 144810 capture, CS1446 and CS1448, which ask for
+    CS1344 تطوير التطبيقات, and IS1497 (item 11). They read as uncertain.
 11. **IS1497's ruling may pair IS401 with the wrong course.** The ruling reads IS1290 as always
     required and lets IS401 stand in for IS1390. But Banner titles IS401 علاقات الأعمال, the
     same as IS1290, while IS1390 is ندوة, which suggests IS401 is IS1290's old number. The
@@ -650,6 +649,9 @@ To do, left open when Banner's prerequisite table became the source on 2026-10-1
     of the 86 CS ones on the whole 144810 capture, read as having none on every page and as
     available in `/plan`. A schedule or syllabus "none" is not recorded yet and still reads as
     not recorded.
+13. **IT1494, co-op training, reads as available with nothing ticked.** Banner gives it no rule,
+    while the IT study plan file says "See note 1" and carries no such note. Whether it should
+    read as uncertain until the note is found is Khalid's call.
 
 To do, left open when every elective was given a profile on 2026-12-07:
 
