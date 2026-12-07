@@ -485,7 +485,7 @@ for CS it is Khalid's to set again (§11).
 |---|---|
 | `evaluate()` in `packages/core` - pure, no DB | ≥ 30 tests including every `uncertain` path |
 | Client-side course ticker: student marks each course passed or taking now | Done, at `/plan/CS` and the like. Works logged out, no server write, no PII, ticks in localStorage per department and never in a URL, which would carry a student's record wherever the link went. They carry over to the department's next plan (Khalid, 2026-12-07), and a tick on a course that plan does not list is kept but not counted. "Taking now" counts as a pass for next term only, and a verdict resting on it says "if you pass". Grades are not asked: a tick is the weakest pass, a D, and every minimum Banner prints for the 1447 plans is 60, which is a D. They come back with the scorer, which reads them. Hours are summed from the ticks, and a level is asked only on a plan with a level rule, which none has yet (Khalid, 2026-10-29). |
-| `/plan` - eligible / not-eligible / uncertain, with the *reason* for each | Done, as far as the data allows. Every course of the plan, each rule line marked met, met if you pass, unmet or unreadable, every verdict `verdict()` over `evaluate()`, and the unofficial line PLAN 4.18 asks for on the results. A flagged rule names its note. A course with no recorded rules reads uncertain. One Banner covered and found to need nothing reads available, which is 41 of the 86 CS courses, CS1111 among them (2026-10-29). |
+| `/plan` - eligible / not-eligible / uncertain, with the *reason* for each | Done, as far as the data allows. Every course of the plan, each rule line marked met, met if you pass, unmet or unreadable, every verdict `verdict()` over `evaluate()`, and the unofficial line PLAN 4.18 asks for on the results. A flagged rule names its note. A course with no recorded rules reads uncertain. One Banner covered and found to need nothing reads available, which on the whole 144810 capture was 41 of the 86 CS courses, CS1111 among them (2026-10-29). |
 | Deterministic elective scorer with **explainable weights** | Every score decomposes into named contributions the UI can render |
 | Golden test set: 10 realistic student profiles with expected rankings | Ranking changes fail CI |
 | Pair-load warning ("these two together is ~18 hrs/week") | |
@@ -635,17 +635,21 @@ To do, left open when term 144810's sections were linked to instructors on 2026-
 
 To do, left open when Banner's prerequisite table became the source on 2026-10-13:
 
-10. **The requirements no course of the plan meets as written**, 7 in the CS plan and 5 in the
-    IS one on the 144810 capture, listed by `pnpm nahj review prereqs` (PLAN §4.9). Each names an old number, such as
-    CS1372 where the plan has CS1472 under the same title. Whether registration accepts the new
-    course for it is for the department to say; until then those courses read as uncertain.
+10. **Settled 2026-12-07 where the names match: an old number under the same name is the plan's
+    course** (PLAN §4.9). Left are the requirements no course of the plan meets even so, listed
+    by `pnpm nahj review prereqs`: on part 1 of the 144810 capture, the only part on hand,
+    CS1446 and CS1448, which ask for CS1344 تطوير التطبيقات. They read as uncertain. The IS ones
+    cannot be rechecked without the rest of the capture.
 11. **IS1497's ruling may pair IS401 with the wrong course.** The ruling reads IS1290 as always
     required and lets IS401 stand in for IS1390. But Banner titles IS401 علاقات الأعمال, the
-    same as IS1290, while IS1390 is ندوة, which suggests IS401 is IS1290's old number.
+    same as IS1290, while IS1390 is ندوة, which suggests IS401 is IS1290's old number. The
+    same-name ruling of 2026-12-07 leaves this rule as it is, since renumbering IS401 would let
+    IS1290 meet both. The 1447 IS plan holds no IS1390, so IS1497 reads as uncertain.
 12. **Settled 2026-10-29: which courses a source covered is recorded.** Khalid chose to keep
-    Banner's coverage, in `prerequisite_coverage`, so the 41 of the 86 CS courses Banner states
-    "none" for read as having none on every page and as available in `/plan`. A schedule or
-    syllabus "none" is not recorded yet and still reads as not recorded.
+    Banner's coverage, in `prerequisite_coverage`, so the courses Banner states "none" for, 41
+    of the 86 CS ones on the whole 144810 capture, read as having none on every page and as
+    available in `/plan`. A schedule or syllabus "none" is not recorded yet and still reads as
+    not recorded.
 
 To do, left open when every elective was given a profile on 2026-12-07:
 

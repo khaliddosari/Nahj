@@ -37,6 +37,7 @@ export {
   type InstructorImportResult,
 } from "./instructor-import.js";
 export {
+  courseTitles,
   currentPlan,
   currentPlans,
   electivePools,

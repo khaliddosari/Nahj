@@ -11,7 +11,7 @@
  * never shown as what a student follows now.
  */
 import type { Database } from "./client.js";
-import { all, asDate, first } from "./sql.js";
+import { all, asDate, first, lookup } from "./sql.js";
 
 export interface PlanSummary {
   readonly planId: number;
@@ -189,4 +189,14 @@ export async function planCourseCodes(db: Database, planId: number): Promise<Set
     [planId, planId],
   );
   return new Set(rows.map((row) => row.code));
+}
+
+/** The name of each of these courses that Nahj holds one for. */
+export async function courseTitles(db: Database, codes: readonly string[]): Promise<Map<string, string>> {
+  const rows = await lookup<{ code: string; title_ar: string }>(
+    db,
+    (m) => `SELECT code, title_ar FROM course WHERE title_ar IS NOT NULL AND code IN (${m})`,
+    codes,
+  );
+  return new Map(rows.map((row) => [row.code, row.title_ar]));
 }

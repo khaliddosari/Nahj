@@ -22,6 +22,7 @@
 import { type BannerCondition, type BannerPrerequisites, type BannerRuleSet } from "./banner-prereq.js";
 import { type PrereqGroup, parsePrerequisites } from "./prereq.js";
 import { type ScheduleCourse } from "./schedule.js";
+import { foldSearchText } from "./search.js";
 import { type SyllabusCourse } from "./syllabus.js";
 
 /** Mirrors the `prereq_kind` enum in migration 003. */
@@ -192,6 +193,38 @@ export interface BannerPrerequisiteDraft extends PrerequisiteDraft {
    * where Banner writes no group.
    */
   readonly covered: readonly string[];
+  /** Old numbers read as the plan's course of the same name, where a requirement offered no number of the plan. */
+  readonly renumbered: readonly Renumbering[];
+}
+
+export interface Renumbering {
+  readonly courseCode: string;
+  readonly from: string;
+  readonly to: string;
+}
+
+/**
+ * Khalid's ruling of 2026-12-07: an old number under the same name as a course
+ * of the plan is that course. The subject has to match too, and only one course
+ * of the plan may carry the name, since two departments each have a ندوة.
+ */
+function sameNameIn(
+  catalogCourses: ReadonlySet<string>,
+  titles: ReadonlyMap<string, string | null>,
+): (code: string) => string | null {
+  const keyOf = (code: string) => {
+    const name = foldSearchText(titles.get(code));
+    return name === "" ? null : `${code.replace(/\d+$/, "")}|${name}`;
+  };
+  const held = new Map<string, string | null>();
+  for (const code of catalogCourses) {
+    const key = keyOf(code);
+    if (key !== null) held.set(key, held.has(key) ? null : code);
+  }
+  return (code) => {
+    const key = catalogCourses.has(code) ? null : keyOf(code);
+    return key === null ? null : (held.get(key) ?? null);
+  };
 }
 
 // The notes are shown to students as they are, so they are in Arabic.
@@ -213,6 +246,8 @@ function bannerGroups(
   set: BannerRuleSet,
   catalogCourses: ReadonlySet<string>,
   fromProgramme: boolean,
+  successorOf: (code: string) => string | null,
+  renumbered: Renumbering[],
 ): PrerequisiteGroupDraft[] {
   if (set.state === "none") return [];
   if (set.state === "unreadable" || set.groups === null) {
@@ -234,7 +269,8 @@ function bannerGroups(
     ? `قراءة بشرية بتاريخ ${set.ruling.on}، لأن بانر يجمع «و» و«أو» هنا بلا أقواس`
     : null;
 
-  return set.groups.map((group) => {
+  const asked = set.groups.map((group) => new Set(group.options.map((option) => option.code)));
+  return set.groups.map((group, index) => {
     const problems: string[] = [];
     if (fromProgramme) problems.push("قاعدة يضيفها بانر لبعض البرامج، والصفحة لا تذكر أيها");
     for (const condition of group.options) {
@@ -242,12 +278,34 @@ function bannerGroups(
       if (problem) problems.push(problem);
     }
     const codes = group.options.map((option) => option.code).filter((code): code is string => code !== null);
-    if (!codes.some((code) => catalogCourses.has(code))) {
+    const offered = new Set(codes.filter((code) => catalogCourses.has(code)));
+    const renamed: string[] = [];
+    const options = new Map<string, PrerequisiteOptionDraft>();
+    for (const option of group.options) {
+      if (option.kind !== "course" || option.code === null) continue;
+      let code = option.code;
+      const successor = successorOf(code);
+      if (successor !== null && successor !== courseCode) {
+        if (offered.has(successor)) continue;
+        // Never where it would loosen the rule: beside a number the plan already
+        // holds, or into a course another requirement of the rule asks for. On
+        // IS1497 that would leave IS1290 standing in for the seminar.
+        if (offered.size === 0 && !asked.some((codes, i) => i !== index && codes.has(successor))) {
+          renumbered.push({ courseCode, from: code, to: successor });
+          renamed.push(`يذكر بانر ${code}، وعُرض بدلاً منه ${successor} لأن اسم المقررين واحد`);
+          code = successor;
+        }
+      }
+      if (!options.has(code)) {
+        options.set(code, { requiresCourseCode: code, minGrade: option.minGradeLetter ?? option.minGrade });
+      }
+    }
+    if (![...options.keys()].some((code) => catalogCourses.has(code))) {
       problems.push(
         `لا يحقق هذا الشرط كما كُتب أي مقرر في هذه الخطة، فبانر لا يذكر إلا ${codes.join("، ") || "ما لم يُعرف رمزه"}`,
       );
     }
-    const notes = [reading, ...problems].filter((note): note is string => note !== null);
+    const notes = [reading, ...problems, ...renamed].filter((note): note is string => note !== null);
 
     return {
       courseCode,
@@ -256,9 +314,7 @@ function bannerGroups(
       minLevel: null,
       noteAr: notes.length > 0 ? notes.join("؛ ") : null,
       needsReview: problems.length > 0,
-      options: group.options
-        .filter((option) => option.kind === "course" && option.code !== null)
-        .map((option) => ({ requiresCourseCode: option.code!, minGrade: option.minGradeLetter ?? option.minGrade })),
+      options: [...options.values()],
     };
   });
 }
@@ -269,26 +325,30 @@ function bannerGroups(
  * The table is per course rather than per cohort, so the caller passes the
  * same parsed capture for every catalog and this keeps the courses that
  * catalog holds. Each requirement is then checked against the catalog's own
- * courses: Banner still names old plans' numbers, and a requirement that only
- * one of those meets cannot be met by this plan's students as written,
- * whatever registration does behind it. It is flagged, never trusted and never
- * rewritten to the course it probably means. "None" writes no group, which is
- * the source saying so; anything Banner printed that cannot be checked here
- * is flagged rather than dropped.
+ * courses: Banner still names old plans' numbers. `titles` is how one of those
+ * is recognised as a course of this plan under the same name, and without it
+ * none is. A requirement that still offers no course of the plan cannot be met
+ * by its students as written, whatever registration does behind it, so it is
+ * flagged and never trusted. "None" writes no group, which is the source
+ * saying so; anything Banner printed that cannot be checked here is flagged
+ * rather than dropped.
  */
 export function normaliseBannerPrerequisites(
   courses: readonly BannerCourseRules[],
   catalogCourses: ReadonlySet<string>,
+  titles: ReadonlyMap<string, string | null> = new Map(),
 ): BannerPrerequisiteDraft {
   const groups: PrerequisiteGroupDraft[] = [];
   const covered: string[] = [];
+  const renumbered: Renumbering[] = [];
+  const successorOf = sameNameIn(catalogCourses, titles);
   for (const { courseCode, rules } of courses) {
     if (!catalogCourses.has(courseCode)) continue;
     covered.push(courseCode);
     groups.push(
-      ...bannerGroups(courseCode, rules.catalog, catalogCourses, false),
-      ...bannerGroups(courseCode, rules.programme, catalogCourses, true),
+      ...bannerGroups(courseCode, rules.catalog, catalogCourses, false, successorOf, renumbered),
+      ...bannerGroups(courseCode, rules.programme, catalogCourses, true, successorOf, renumbered),
     );
   }
-  return { groups, warnings: [], covered };
+  return { groups, warnings: [], covered, renumbered };
 }

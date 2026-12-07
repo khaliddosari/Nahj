@@ -593,14 +593,23 @@ was 356 requirements across the six 1447 catalogs, and since 2026-12-07 it write
 current plan holding the course (§9).
 
 Banner still names old numbers where the plan has new ones: CS 1474 requires CS 1372, which
-carries the title the 1447 plan gives CS 1472. Whether registration treats the two as one is
-not on the page, so a requirement no course of the catalog meets as written is flagged rather
-than trusted or rewritten: 7 in each CS catalog (CS 1372, CS 1344, CS 1361, CS 1251), 5 in each
-IS one (IS 1250 four times, and IS 1390 or IS 401 for IS 1497), none in IT. The six CS electives
-and five IS courses behind them read as uncertain until someone settles each. The importer
-holds the ruling in place: a later schedule or syllabus import leaves a course's Banner rules
-alone and names it. Each group's provenance is `banner_prerequisites`, its own source kind since
-Postgres migration 016, so its freshness is not the course listing's.
+carries the title the 1447 plan gives CS 1472. Until 2026-12-07 a requirement no course of the
+catalog met as written was flagged rather than rewritten: 7 in each CS catalog (CS 1372,
+CS 1344, CS 1361, CS 1251), 5 in each IS one (IS 1250 four times, and IS 1390 or IS 401 for
+IS 1497), none in IT.
+
+**Ruled 2026-12-07: an old number under the same name is the new course.**
+`normaliseBannerPrerequisites` renumbers it, within one subject and where a single course of the
+plan carries the name, and the rule's note says what Banner printed. It never loosens a rule:
+beside a number the plan holds an old one is only dropped as that course's twin, and none is
+renumbered into the course itself or into one another requirement of the rule asks for, which is
+what keeps IS 1497's seminar from being met by IS 1290, whose name IS 401 carries. On the part of
+the capture still on hand, 5 of the CS plan's 7 are renumbered, and CS 1446 and CS 1448 stay
+flagged, since nothing in the plan is named as CS 1344 is.
+
+The importer holds the 2026-10-13 ruling in place: a later schedule or syllabus import leaves a
+course's Banner rules alone and names it. Each group's provenance is `banner_prerequisites`, its
+own source kind since Postgres migration 016, so its freshness is not the course listing's.
 
 Two things that were open are answered:
 
@@ -1194,7 +1203,8 @@ A step that waits on Khalid does not start until he says so.
    does not list is set aside, neither counted nor thrown away.
 10. **Load Turso and deploy.** *Next.* The imports from Khalid's machine, then Vercel, as README
     "Deploying" now describes. Term 144810's two instructor-linking SQL files are Postgres SQL,
-    so they are redone for SQLite before they can run.
+    so they are redone for SQLite before they can run. Only part 1 of the 144810 prerequisite
+    capture is on hand (2026-12-07), 46 courses, so most courses will load as not told.
 11. **Archive the 17 Postgres migrations.** *Waits on 10.* Khalid's choice of 2026-12-07 over
     deleting them or keeping them beside the SQLite series. `docker-compose.yml`, the local
     Postgres nothing reads now, is his to retire at the same time.

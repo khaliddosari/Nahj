@@ -226,7 +226,8 @@ describe("normaliseSchedule", () => {
 // catalog that holds the course, and each catalog is checked on its own: a
 // requirement only an old plan's course can meet is one this plan's students
 // cannot meet as written, whatever registration does behind it. That is
-// flagged, never trusted and never corrected to the course it probably meant.
+// flagged and never trusted, and an old number is renumbered only where a
+// course of the plan carries its name.
 describe("normaliseBannerPrerequisites", () => {
   const course = (code: string, minGrade: string | null = "60", minGradeLetter: string | null = "D"): BannerCondition => ({
     kind: "course",
@@ -327,6 +328,81 @@ describe("normaliseBannerPrerequisites", () => {
     const draft = normaliseBannerPrerequisites([entry("IS1290", rules([[course("IS1130")]]))], plan);
     expect(draft.groups).toEqual([]);
     expect(draft.covered).toEqual([]);
+  });
+
+  // Khalid's ruling of 2026-12-07: an old number under the same name as a
+  // course of this plan is that course.
+  const named = (titles: Record<string, string>) => new Map(Object.entries(titles));
+  const security = named({ CS1372: "أمن المعلومات", CS372: "أمن المعلومات", CS1472: "أمن المعلومات" });
+
+  it("takes the plan's number for an old one under the same name, and says so", () => {
+    const draft = normaliseBannerPrerequisites([entry("CS1474", rules([[course("CS1372")]]))], plan, security);
+    expect(codesOf(draft)).toEqual([["CS1472"]]);
+    expect(draft.groups[0]).toMatchObject({ needsReview: false, options: [{ minGrade: "D" }] });
+    expect(draft.groups[0]!.noteAr).toMatch(/CS1372.*CS1472/);
+    expect(draft.renumbered).toEqual([{ courseCode: "CS1474", from: "CS1372", to: "CS1472" }]);
+  });
+
+  it("writes the new number once however many old ones carry its name", () => {
+    const draft = normaliseBannerPrerequisites([entry("CS1474", rules([[course("CS1372"), course("CS372")]]))], plan, security);
+    expect(codesOf(draft)).toEqual([["CS1472"]]);
+  });
+
+  it("reads one name through its spelling and its digits", () => {
+    const draft = normaliseBannerPrerequisites(
+      [entry("CS1475", rules([[course("CS1251")]]))],
+      new Set(["CS1475", "CS1351"]),
+      named({ CS1251: "هندسه البرمجيات 2", CS1351: "هندسة البرمجيات ٢" }),
+    );
+    expect(codesOf(draft)).toEqual([["CS1351"]]);
+  });
+
+  it("keeps the old number, flagged, unless exactly one course of its subject shares the name", () => {
+    const cases: [Set<string>, Map<string, string>][] = [
+      [new Set(["CS1446"]), named({ CS1344: "تطوير التطبيقات", CS1446: "تطوير تطبيقات الجوال" })],
+      [new Set(["CS1446", "CS1390", "CS1490"]), named({ CS1344: "ندوة", CS1390: "ندوة", CS1490: "ندوة" })],
+      [new Set(["CS1446", "IS1344"]), named({ CS1344: "تطوير التطبيقات", IS1344: "تطوير التطبيقات" })],
+      [new Set(["CS1446"]), named({})],
+    ];
+    for (const [holds, titles] of cases) {
+      const draft = normaliseBannerPrerequisites([entry("CS1446", rules([[course("CS1344")]]))], holds, titles);
+      expect(codesOf(draft)).toEqual([["CS1344"]]);
+      expect(draft.groups[0]!.needsReview).toBe(true);
+      expect(draft.renumbered).toEqual([]);
+    }
+  });
+
+  // Banner's rule for CS1241 offers CS151, which is CS1241's own old number.
+  it("never makes a course require itself", () => {
+    const draft = normaliseBannerPrerequisites(
+      [entry("CS1241", rules([[course("CS151")]]))],
+      new Set(["CS1241"]),
+      named({ CS151: "البرمجة الشيئية", CS1241: "البرمجة الشيئية" }),
+    );
+    expect(codesOf(draft)).toEqual([["CS151"]]);
+    expect(draft.groups[0]!.needsReview).toBe(true);
+  });
+
+  it("drops an old number offered beside the new one that carries its name", () => {
+    const draft = normaliseBannerPrerequisites([entry("CS1474", rules([[course("CS1472"), course("CS1372")]]))], plan, security);
+    expect(codesOf(draft)).toEqual([["CS1472"]]);
+    expect(draft.groups[0]!.noteAr).toBeNull();
+  });
+
+  // IS401 carries IS1290's name and stands beside the seminar, IS1390, in
+  // IS1497's rule, which asks for IS1290 as well. Renumbering it would leave
+  // IS1290 alone meeting both. The 1447 IS plan holds no IS1390.
+  it("never renumbers into a way round another requirement", () => {
+    for (const seminar of [["IS1390"], []]) {
+      const draft = normaliseBannerPrerequisites(
+        [{ courseCode: "IS1497", rules: parseBannerPrerequisites(IS1497, "IS1497") }],
+        new Set(["IS1497", "IS1235", "IS1321", "IS1330", "IS1290", ...seminar]),
+        named({ IS401: "علاقات الأعمال", IS1290: "علاقات الأعمال", IS1390: "ندوة" }),
+      );
+      expect(codesOf(draft).at(-1)).toEqual(["IS1390", "IS401"]);
+      expect(draft.groups.at(-1)!.needsReview).toBe(seminar.length === 0);
+      expect(draft.renumbered).toEqual([]);
+    }
   });
 
   // A ruling is a person's reading of a rule Banner prints without brackets.

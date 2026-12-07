@@ -49,7 +49,7 @@ pnpm install
 cp .env.example .env            # a file: address, so nothing here reaches Turso
 pnpm db:migrate                 # creates nahj.db and applies the schema
 pnpm db:status                  # freshness, counts, storage, spend
-pnpm test                       # 697 tests, no database server, no network
+pnpm test                       # 704 tests, no database server, no network
 pnpm dev                        # http://localhost:3000
 ```
 
@@ -83,8 +83,9 @@ pnpm nahj banner prereqs banner-prerequisites-144810.json --term 144810         
 ```
 
 It replaces what an older source said about every course it covers, "none" included, so a
-second run changes nothing. Banner still names old plans' numbers, and a requirement no course
-of the plan meets as written is flagged for review rather than trusted or rewritten.
+second run changes nothing. Banner still names old plans' numbers. One under the same name as a
+course of the plan is read as that course (Khalid, 2026-12-07), never where that would loosen a
+rule, and a requirement no course of the plan meets even so is flagged for review.
 
 The two-semester schedule sheet, the department's CS document, was the source before that and
 still reads with `pnpm nahj schedule read`. Where both give a course's rules, Banner's stand
@@ -137,14 +138,16 @@ accounts, and the unchecked items there come first.
    pnpm nahj plan import "1447 CCIS first sem plan.pdf" --year 1447
    pnpm nahj banner courses courses_144810.json --term 144810
    pnpm nahj banner sections sections_144810.json --term 144810
-   pnpm nahj banner prereqs banner-prerequisites-144810-2026-10-11.json --term 144810
+   pnpm nahj banner prereqs banner-prereq-part1-144810-2026-10-11.json --term 144810
    pnpm nahj unirate import imamu_doctors_full.json
    pnpm nahj unirate import unirate_imamu_instructors.json
    ```
 
    The plan import writes the CS, IS and IT plans and skips the report's three تجسير ones. The
    course listing goes before the prerequisites: Banner's rules name old plans' courses, and
-   only the listing holds those, so without it their requirements arrive flagged. Both unirate
+   only the listing holds those and their names, so without it their requirements arrive
+   flagged. The prerequisite file is part 1 of its capture, 46 courses, and the only part on
+   hand: every other course reads as not told. Both unirate
    captures go in, the August hand capture first: 69 people are only in it, and the sections
    that name them link to nobody without it.
 

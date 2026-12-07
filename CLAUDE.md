@@ -146,17 +146,17 @@ in Postgres migration 017). The Banner import records every course its capture c
 included, and a reader returns an empty rule list only for a covered course: `planPrerequisites`
 maps it to `[]`, `coursePrerequisites` returns its plan with no groups and `coveredBy` naming the
 source, and `/plan` reads it as available. A course nobody covered still has no rows and no coverage,
-and every reader still takes it as `null`, "not recorded", the safe direction. In the 1447 CS
-plan that opens the 41 courses Banner says need nothing, CS1111 and the other level-1 courses
-among them, so a student with nothing ticked sees 41 available rather than none. Only Banner
-records coverage so far: a schedule or syllabus "none" still reads as not recorded. And since a
-course Banner said has none has no group to mark it, the importers find it by its coverage row
-when they leave Banner's rules alone.
+and every reader still takes it as `null`, "not recorded", the safe direction. On the whole
+144810 capture that opened 41 courses of the 1447 CS plan, the level-1 ones among them. Only
+part 1 of that capture is still on hand (Khalid, 2026-12-07): 46 courses, of which it says none
+for CS1111 and IS1130 alone. Only Banner records coverage so far: a schedule or syllabus "none"
+still reads as not recorded. And since a course Banner said has none has no group to mark it,
+the importers find it by its coverage row when they leave Banner's rules alone.
 
-`walkPrerequisites` still marks 41 of the 45 CS chains "at least". Where Banner offers an old
-plan's number beside the current one, as in CS1220 or CS125, the quickest way through runs via a
-course this plan does not hold, so the chain is a floor; only one is long enough to show.
-Verdicts are unaffected, because `evaluate()` is satisfied by whichever option a student passed.
+`walkPrerequisites` marks a chain "at least" where the quickest way through runs via a course
+this plan does not hold, so the chain is a floor: CS1220's rule is "CS104 or CS1100", an old
+number under another name beside the current one. Verdicts are unaffected, because
+`evaluate()` is satisfied by whichever option a student passed.
 
 **A rule can parse cleanly and still point nowhere.** The transit syllabi require CS 242,
 CS 364 and CS 393, none of which that document describes, and each is one digit from a real
@@ -170,11 +170,16 @@ digit apart. `planCourseCodes` is how an importer finds out, and `nahj schedule 
 names every such course rather than skipping it quietly. A course with no prerequisites
 produces no group at all, so nothing further down the chain can see it go missing.
 
-Banner's table does it with old plans' numbers. CS1474 requires CS1372, under the title the
-1447 plan gives CS1472, and nothing on the page says registration treats the two as one. A
-requirement no course of the plan meets as written is flagged by
-`normaliseBannerPrerequisites`, 7 in the CS plan and 5 in the IS one on the 144810 capture, and
-never rewritten to the number it probably means.
+Banner's table does it with old plans' numbers: CS1474 requires CS1372, under the name the 1447
+plan gives CS1472. **An old number under the same name is the new course** (Khalid,
+2026-12-07), so `normaliseBannerPrerequisites` reads CS1372 as CS1472, and the page says Banner
+printed the other. The subject has to match, and one course of the plan alone may carry the
+name. It never loosens a rule: beside a number the plan holds, an old one is only dropped where
+it is that course's twin, and none is renumbered into the course itself, or into a course
+another requirement of the same rule asks for. Without that IS1497 would lose its seminar,
+since IS401 carries IS1290's name. A requirement still offering no course of the plan is
+flagged, never rewritten to what it probably means: CS1446 and CS1448 ask for CS1344, and
+nothing in the 1447 CS plan carries its name.
 
 **A rule that mixes و and أو without brackets is refused, never read.** Which binds first is not
 on Banner's page, and the two readings admit different students: IS 1497 ends "1290 و 1390 أو
@@ -278,7 +283,8 @@ packages/core/         PURE. No DB, no network, no LLM. Source-text folding,
                        reconstruction, plan and prerequisite normalisation,
                        which programme is which department's plan,
                        prerequisite parsing, reading Banner's prerequisite
-                       table and the rulings on the rules it refuses,
+                       table, its old numbers by name and the rulings on
+                       the rules it refuses,
                        eligibility, walking the prerequisite graph,
                        Arabic name folding, folding text for search,
                        telling a title a report cut short from a
@@ -397,9 +403,11 @@ pnpm nahj help                           # the command table, generated from it
 #                                        Replaces what older sources said, "none"
 #                                        included, records which courses it
 #                                        covered so that "none" reads as none,
-#                                        and flags a requirement the plan's own
-#                                        courses cannot meet. The dry run reads
-#                                        the plans to show it
+#                                        reads an old number under the same name
+#                                        as the plan's course, so run it after
+#                                        banner courses, and flags a requirement
+#                                        the plan's own courses cannot meet. The
+#                                        dry run reads the plans to show both
 #   nahj profile edit CS3320             versioned in course_profile_revision
 #   nahj site refresh                    built: tells the deployed site the
 #                                        database changed, as every command

@@ -34,6 +34,7 @@ import {
 } from "@nahj/core";
 import {
   connect,
+  courseTitles,
   currentPlans,
   type Database,
   finishRun,
@@ -337,11 +338,16 @@ export async function bannerPrereqs(argv: readonly string[]): Promise<void> {
         ? null
         : await snapshotBySubject(db, runId, "banner_prerequisites", `banner:prereqs:${options.term}`, PREREQUISITES_URL, rows, "subjectCode", captured.date);
 
+    const asked = courses.flatMap(({ rules }) =>
+      [...rules.catalog.conditions, ...rules.programme.conditions].flatMap((condition) => condition.code ?? []),
+    );
+
     let written = 0;
     let flagged = 0;
     for (const plan of await currentPlans(db)) {
       const held = await planCourseCodes(db, plan.planId);
-      const draft = normaliseBannerPrerequisites(courses, held);
+      const titles = await courseTitles(db, [...new Set([...held, ...asked])]);
+      const draft = normaliseBannerPrerequisites(courses, held, titles);
       if (draft.covered.length === 0) continue;
 
       const review = draft.groups.filter((group) => group.needsReview);
@@ -351,6 +357,9 @@ export async function bannerPrereqs(argv: readonly string[]): Promise<void> {
           `${draft.groups.length} requirements, ${review.length} flagged for review`,
       );
       for (const group of review) console.log(`    ${group.courseCode}  ${group.noteAr}`);
+      for (const { courseCode, from, to } of draft.renumbered) {
+        console.log(`    ${courseCode}  ${from} read as ${to}, which has the same name`);
+      }
       if (uncovered.length > 0) {
         console.log(`    ${uncovered.length} of its courses are not in this capture and keep what they had: ${uncovered.join(", ")}`);
       }
