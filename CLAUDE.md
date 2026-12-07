@@ -422,7 +422,7 @@ pnpm nahj help                           # the command table, generated from it
 #                                        database changed, as every command
 #                                        that writes already does when it is
 #                                        not a dry run. For a write no command
-#                                        made, such as a term's SQL files
+#                                        made, such as a term's instructor links
 ```
 
 Workspace package names are `@nahj/core`, `@nahj/db`, `@nahj/pipeline`, `@nahj/llm`, and
@@ -622,12 +622,13 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
   instruction, because no matcher can tell a dropped family or middle name from a different
   person. A "same" given with high confidence is merged, and its alias carries confidence 0.90
   where a folded-name match carries 1.0; a "different" becomes an instructor of its own;
-  anything else waits for him. Term 144810's sections were linked this way once, by SQL files
-  kept outside the repo, not by a command; a later term's sections stay unlinked until it is
-  done again. Those files are Postgres SQL, so on Turso they are redone for SQLite first. The
-  course page links only the first-listed name, the one the ruling covers, and shows every
-  other name as printed, even one that matches a linked person; an instructor's page likewise
-  lists only the sections linked to them.
+  anything else waits for him. Term 144810's sections were linked this way on Turso on
+  2026-12-07, by a script kept outside the repo, not by a command; a later term's sections stay
+  unlinked until it is done again. A name that differs from someone's only by ال or a space can
+  score under 82, so the rule would read it as new: the 38 found that day wait for him beside the
+  63 the reading could not settle. The course page links only the first-listed name, the one the
+  ruling covers, and shows every other name as printed, even one that matches a linked person; an
+  instructor's page likewise lists only the sections linked to them.
 - Promoting a course profile from `llm_draft` to `human_reviewed`
 - Anything involving contacting the university, a professor, or another site's maintainer
 - Anything that changes what a student is told they are eligible for

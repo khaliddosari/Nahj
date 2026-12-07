@@ -118,7 +118,7 @@ per request and hold their reads for the hour instead. A visit costs the databas
 its page is held. An import still shows at once: every command that writes tells the site, which
 rebuilds each page on its next visit, whenever `SITE_URL` and `REVALIDATE_SECRET` name the
 deployed site, and the hour brings it round otherwise. After a write no command made, such as
-the SQL files below, `pnpm nahj site refresh` tells the site the same way.
+the instructor links below, `pnpm nahj site refresh` tells the site the same way.
 
 Search needs nothing installed: libSQL builds in FTS5, whose trigram index finds Arabic
 substrings. `docker-compose.yml` is the Postgres the code ran on before the move, and nothing
@@ -170,11 +170,10 @@ accounts, and the unchecked items there come first.
    TURSO_DATABASE_URL=file:nahj.db pnpm nahj plan import "1447 CCIS first sem plan.pdf" --year 1447
    ```
 
-   Term 144810's sections were linked to instructors on Postgres by two SQL files kept with that
-   term's Banner files, after both unirate imports. They are files rather than a command on
-   purpose, because a term's names are reviewed once. They are Postgres SQL, so they are redone
-   for SQLite before they run on Turso. Until then every name on the course and instructor pages
-   shows as printed, linked to no one.
+   Last, after both unirate imports, link the term's sections to instructors with the script kept
+   with that term's Banner files. It is a script rather than a command on purpose, because a
+   term's names are reviewed once. Turso has term 144810's links since 2026-12-07. A name the
+   review could not settle stays unlinked, shown as printed.
 
 3. **Vercel.** Import the repository with Root Directory `apps/web`; Vercel finds the pnpm
    workspace above it and runs `next build`. Set `TURSO_DATABASE_URL` to the `libsql://`

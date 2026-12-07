@@ -1211,11 +1211,15 @@ A step that waits on Khalid does not start until he says so.
    next plan. They are kept per department in the browser, and a tick on a course the new plan
    does not list is set aside, neither counted nor thrown away.
 10. **Load Turso and deploy.** *Loaded 2026-12-07; Vercel is next*, as README "Deploying"
-    describes. Term 144810's two instructor-linking SQL files are Postgres SQL, so they are redone
-    for SQLite before they can run, and until then no section is linked to an instructor. The
-    144810 prerequisite capture is a file again (2026-12-07), all 166 courses, rebuilt from the
-    raw snapshots the old database holds: a query in Neon's SQL editor, saved as the importer
-    reads it.
+    describes. The 144810 prerequisite capture is a file again (2026-12-07), all 166 courses,
+    rebuilt from the raw snapshots the old database holds: a query in Neon's SQL editor, saved as
+    the importer reads it.
+
+    Term 144810's sections were linked to instructors on Turso the same day, read again from the
+    names, since October's links had reached only a local Postgres. Of the 11,348 sections that
+    name anyone, 10,995 are linked: 997 names matched an instructor exactly, 770 close ones were
+    read as the same person, and 1,136 became instructors of their own. 101 names over 353
+    sections wait for Khalid (PRD §11, 7).
 
     On Khalid's word, the load records the plan report, the two Banner listings and the full
     unirate run as captured on 2026-12-07, the day they were loaded. They were taken earlier: the

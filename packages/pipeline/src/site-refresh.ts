@@ -2,7 +2,7 @@
  * Tells the deployed site that the database changed, so every held page is
  * rebuilt on its next visit rather than within the hour. The CLI does this
  * after each command that writes; `nahj site refresh` does it after anything
- * else that writes, such as a term's SQL files run by hand.
+ * else that writes, such as a term's instructor links.
  *
  * It needs REVALIDATE_SECRET and SITE_URL, the pair the site holds too. A
  * refresh that fails never fails the import before it: the data is in, and the

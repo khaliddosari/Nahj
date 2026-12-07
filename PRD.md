@@ -617,13 +617,13 @@ These are listed with options in `PLAN.md §4`. They are recorded here so they d
 6. Settled: what happens when a professor asks for their ratings page to be taken down is
    written at `/policy` (PLAN §4.19)
 
-To do, left open when term 144810's sections were linked to instructors on 2026-10-13:
+To do, left open when term 144810's sections were linked to instructors, on 2026-10-13 and
+again on Turso on 2026-12-07:
 
-7. **The 224 names the instructor review left.** `instructor-review-144810.csv`, kept outside
-   the repo with the linking SQL: 125 judged the same person but not with high confidence, 99
-   the reviewer could not settle, over 785 sections. Fill `same_person`; a "yes" links an
-   unlinked name to its candidate or merges a name holding its own id into it, as one-off SQL.
-   Until then those sections stay unlinked or on an instructor of their own.
+7. **The 101 names the instructor review left.** `instructor-review-144810.csv`, kept outside
+   the repo with the linking script: 63 the reading could not settle and 38 that differ from an
+   instructor only by ال or a space, over 353 sections. Fill the last column with "same" or
+   "new". Until then those sections stay unlinked, their names shown as printed.
 8. **Three pairs of unirate pages whose names are close but do not fold together**, each
    probably one person: عبدالله التويم and عبدالله التويمي (العلاقات العامة), فاطة العريني and فاطمة
    العريني (اللغة الانجليزية), تركية حمود المطير and تركيه المطيري (اللغة العربية والعلوم الاسلامية).
@@ -677,6 +677,14 @@ rule until it is settled.
 20. **The IT study plan file against the 1447 report.** It prints ENG1040 where the report has
     ENG1050, makes ENG1001 compulsory, leaves out نحو1001, and has two free electives of 3 hours
     where the report has three of 2. Nahj follows the report.
+
+To fix, found while linking on 2026-12-07:
+
+21. **Name folding drops الشيخ as a title, even where it is the family name.** آل الشيخ folds to
+    ال, and a page named ساره الشيخ to ساره. No 144810 link came out wrong from it. Fixing it
+    means rewriting the stored keys of the names that hold the word.
+22. **Some unirate pages are not people**, among them keyboard mashing and names of subjects
+    such as التجويد and بكتيريا. Each shows on the site as an instructor.
 
 ---
 
