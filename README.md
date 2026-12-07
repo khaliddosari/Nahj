@@ -15,13 +15,13 @@ plan's whole graph: what each course needs, the longest chain of courses behind 
 waits on it. `/plan` is the first thing a student uses for themselves: they mark what they have
 passed and what they are taking now, and every course of their plan reads as available, not
 available or uncertain for next term, with each rule behind it, in the browser and logged out.
-Every page has been checked at 360px. Nothing is deployed and the scrapers that need live
-endpoints are not written, so this is not yet a thing to send a student.
+Every page has been checked at 360px. The site is live at https://nahj-courses.vercel.app. The
+scrapers that need live endpoints are not written.
 
 **Moved to Turso and to departments, 2026-12-07** (PLAN §9). CS, IS and IT each have their own
 plan, the site shows each department's current one, and the code speaks libSQL. The Turso
 database was loaded that day with the three 1447 plans, term 144810's courses, sections and
-prerequisites, and both unirate captures. Deploying is next.
+prerequisites, and both unirate captures, and the site was deployed on Vercel from it.
 
 ---
 
@@ -128,7 +128,7 @@ reads it now; it is Khalid's to retire with the Postgres migrations (PLAN §9).
 
 Vercel serves the site and Turso holds the database, both in Frankfurt: Turso's database is in
 `aws-eu-central-1`, and `apps/web/vercel.json` runs the functions in `fra1`. PLAN §1 lists the
-accounts, and the unchecked items there come first.
+accounts. These steps were done on 2026-12-07, and are what a fresh setup would repeat.
 
 1. **Turso.** The database exists (2026-12-07), with two tokens. The full-access one goes only
    in `.env` on Khalid's machine, as `TURSO_AUTH_TOKEN` beside the `libsql://` address in
@@ -179,14 +179,18 @@ accounts, and the unchecked items there come first.
    workspace above it and runs `next build`. Set `TURSO_DATABASE_URL` to the `libsql://`
    address and `TURSO_AUTH_TOKEN` to the read-only token, `SITE_URL` to the production address
    and `REVALIDATE_SECRET` to a long random string, for Production and Preview alike, since
-   every build reads the database.
-4. **Push.** Every push to `main` deploys. Until steps 2 and 3 are done the build fails, as every
-   build so far has, and nothing is served.
+   every build reads the database. Save the token and the secret as Secret and the two addresses
+   as Config. Vercel flags the database address as if it held a password, which a Turso address
+   does not.
+4. **Deploy.** Every push to `main` deploys. A changed variable takes effect only at the next
+   deploy, so redeploy after editing one.
 5. **Check** that `/robots.txt` and `/sitemap.xml` name the production address rather than
-   localhost, and that `/prerequisites` lists the departments.
+   localhost, and that `/prerequisites` lists the departments. Then put the same `SITE_URL` and
+   `REVALIDATE_SECRET` in `.env` beside the database and run `pnpm nahj site refresh`, which
+   says whether the site was told.
 
-From then on, with `SITE_URL` and `REVALIDATE_SECRET` in `.env` beside the database, an import
-tells the site as well as writing the database, so the site shows it at once.
+From then on an import tells the site as well as writing the database, so the site shows it at
+once.
 
 Share only the production address. Vercel's per-deployment URLs carry the account name, and
 preview deployments should stay behind its deployment protection, which is on by default.

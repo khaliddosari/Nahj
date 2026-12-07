@@ -445,7 +445,7 @@ prerequisite graph, and N instructors matched across two rating sites.
 | Freshness banner when any source is > 30 days stale | Done, on the list, course, instructor, plan and prerequisite pages. It reads when each source was last looked at, not when its content last changed. |
 | `/policy` - what Nahj is, and the removal policy | Done. Written before it is needed, per PLAN 4.19. The contact method is the one thing left blank. |
 | `robots.txt`, `sitemap.xml`, OG tags in Arabic | Done. The sitemap is built from the database, so a plan imported next semester appears without anyone remembering, and lists only what the pages show: each department's current plan and the courses those plans place. Instructor pages carry `noindex` and are absent from the sitemap, while crawling stays open so the directive is actually read. |
-| Deployed on Vercel with the Turso connection | Public URL loads in under 2s on 3G |
+| Deployed on Vercel with the Turso connection | Done 2026-12-07. The bar was a public URL that loads in under 2s on 3G, and that is not measured yet. |
 
 **Demo** Send the URL to five students in a group chat and watch what they click.
 

@@ -28,10 +28,10 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
 
 - [x] **Neon** account, project created, `DATABASE_URL` copied. No card needed. 1 GB per project on the free plan, compute scales to zero after 5 min idle. Done 2026-10-29: project `nahj` in AWS Frankfurt on Postgres 18, linked with `neon init`, which wrote `DATABASE_URL` into `.env` and keeps its link in `.neon`. Not yet loaded. Replaced by Turso before it ever was (below, and §9).
 - [x] **Turso** account, replacing Neon (§9). A group in `aws-eu-central-1`, Frankfurt, beside Vercel's functions, then the database and two tokens: read-only for Vercel and the keep-alive job, full access for imports, kept on your machine. Free plan: 5 GB, 500M rows read and 10M written a month, and a database idle for 10 days is archived until someone unarchives it.
-- [x] **Vercel** Hobby account, linked to `khaliddosari/Nahj`. ⚠️ Vercel Hobby cannot connect to repos owned by a **GitHub organisation**. Keep the repo under your personal account. Linked on 2026-10-29. Every build so far has failed, and will until step 10 of §9 is done.
+- [x] **Vercel** Hobby account, linked to `khaliddosari/Nahj`. ⚠️ Vercel Hobby cannot connect to repos owned by a **GitHub organisation**. Keep the repo under your personal account. Linked on 2026-10-29. First deployed on 2026-12-07 (§9, step 10); every build before that had failed for want of the database.
 - [ ] **GitHub secrets.** `TURSO_DATABASE_URL` and `TURSO_READ_TOKEN` (the read-only token), which the keep-alive job reads, were set on 2026-12-07. `OPENROUTER_API_KEY`, and the repo variable `USER_AGENT`, wait for the first workflow that uses them.
 - [ ] **OpenRouter** key. You have ~$20. §4.6 shows that this is not the binding constraint.
-- [ ] **A domain** (optional). `nahj.vercel.app` is fine for launch. A `.com` is ~$12/yr and is the only thing here that costs money.
+- [ ] **A domain** (optional). `nahj-courses.vercel.app` is fine for launch. A `.com` is ~$12/yr and is the only thing here that costs money.
 - [ ] **Email sending** for S5 magic links - Resend free tier (3k/month) or Postmark. Not needed until S5.
 - [x] **A typeface the site may serve.** Thmanyah loads from a jsDelivr URL that carries the
   maker's GitHub handle, which the no-identity rule forbids, and the Thmanyah Font License
@@ -1210,10 +1210,14 @@ A step that waits on Khalid does not start until he says so.
    تجسير programmes. Ruled later that day: a student's ticks carry over to their department's
    next plan. They are kept per department in the browser, and a tick on a course the new plan
    does not list is set aside, neither counted nor thrown away.
-10. **Load Turso and deploy.** *Loaded 2026-12-07; Vercel is next*, as README "Deploying"
-    describes. The 144810 prerequisite capture is a file again (2026-12-07), all 166 courses,
-    rebuilt from the raw snapshots the old database holds: a query in Neon's SQL editor, saved as
-    the importer reads it.
+10. **Load Turso and deploy.** *Done 2026-12-07*, as README "Deploying" describes. The 144810
+    prerequisite capture is a file again, all 166 courses, rebuilt from the raw snapshots the old
+    database holds: a query in Neon's SQL editor, saved as the importer reads it.
+
+    The site is at `https://nahj-courses.vercel.app`, and was checked there the same day: pages
+    open without a Vercel login, Arabic search finds what the local copy finds, `/api/revalidate`
+    refuses a caller without the secret, and after `nahj site refresh` each page was rebuilt on its
+    next visit. The addresses Vercel makes with the account name in them ask for a login.
 
     Term 144810's sections were linked to instructors on Turso the same day, read again from the
     names, since October's links had reached only a local Postgres. Of the 11,348 sections that
@@ -1226,7 +1230,7 @@ A step that waits on Khalid does not start until he says so.
     report was generated on 2026-07-02, and the old database dates the course listing
     2026-10-11T22:24:02Z, the section listing 2026-10-11T22:44:17Z and the unirate run
     2026-10-12T03:12:08Z. The prerequisite capture and the August one kept their own dates.
-11. **Archive the 17 Postgres migrations.** *Waits on 10.* Khalid's choice of 2026-12-07 over
+11. **Archive the 17 Postgres migrations.** *Next, now that 10 is done.* Khalid's choice of 2026-12-07 over
     deleting them or keeping them beside the SQLite series. `docker-compose.yml`, the local
     Postgres nothing reads now, is his to retire at the same time.
 

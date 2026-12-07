@@ -4,7 +4,7 @@
 (PLAN §9) it is `migrations/001_schema.sql`, the first migration of the SQLite series, unchanged
 but for its header comment: `pnpm db:migrate` applies it and every query in `packages/db` reads
 it. A change to it is a new numbered migration beside it, and still Khalid's. The 17 Postgres
-migrations are archived once the site runs on Turso. `pnpm test` runs `test/schema.test.ts`,
+migrations are to be archived now that the site runs on Turso. `pnpm test` runs `test/schema.test.ts`,
 which loads the schema into libSQL in memory and checks every promise below, and the suites in
 `packages/db/test` migrate a database in memory the same way.
 

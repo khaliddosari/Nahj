@@ -24,8 +24,8 @@ schema in it.
 
 The code runs this model since 2026-12-07, steps 8 and 9 of `PLAN.md` §9: every query is
 SQLite, a plan belongs to a department, and every page reads each department's current plan.
-Turso was loaded on 2026-12-07. Deploying comes next, then archiving the Postgres migrations,
-and §9 says what each waits on. Older passages of `PLAN.md` and `PRD.md` that still reason about cohorts or Neon
+Turso was loaded and the site deployed on 2026-12-07. Archiving the Postgres migrations comes
+next (§9, step 11). Older passages of `PLAN.md` and `PRD.md` that still reason about cohorts or Neon
 are history, and §9 says what replaced them: they are not decisions to defend.
 
 Read `PRD.md` for what we are building and `PLAN.md` for why the decisions are what they are.
@@ -462,9 +462,9 @@ days later, somewhere else. Hook-blocked.
 
 **Two series, and only one runs.** The migrator applies `packages/db/turso/migrations/`, whose
 `001_schema.sql` is the schema Khalid approved on 2026-12-07. The 17 Postgres migrations in
-`packages/db/migrations/` predate the move and no longer run anywhere. They get archived once
-the site runs on Turso (Khalid, 2026-12-07), so until then leave them where they are and
-untouched: the rule above still holds for both series, and the hook guards both.
+`packages/db/migrations/` predate the move and no longer run anywhere. They are to be archived
+now that the site runs on Turso (Khalid, 2026-12-07), and until that is done leave them where
+they are and untouched: the rule above still holds for both series, and the hook guards both.
 
 **Write the test first for anything in `packages/core`.** Not dogma - those functions have
 exactly one correct answer and the tests are cheaper than the bug. For the scorer specifically,
@@ -578,7 +578,7 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 | TypeScript everywhere, not Python + TS | One unpaid maintainer. See PLAN §4.1. |
 | No LangChain | Three LLM call sites. A framework is a maintenance tax here. PLAN §4.6. |
 | $0 a month, on Vercel and Next.js | Khalid, 2026-12-06. The site must take heavy traffic through caching and Vercel's scaling, and an import must show on the site as soon as it lands. Vercel and Next.js are fixed; anything else, the database included, is chosen to meet that for free. An import shows at once: it tells the site, which rebuilds each page on its next visit (2026-12-06). |
-| Turso for the database, on its free plan, replacing Neon | Khalid, 2026-12-06, after weighing Cloudflare D1, Supabase and staying on Neon. It is SQLite (libSQL), reached over HTTP from Vercel's functions and from the CLI, and it lives in Frankfurt (`aws-eu-central-1`), where Vercel's functions run too (`fra1`, set in `apps/web/vercel.json`; Khalid, 2026-12-06). A free database is archived after 10 days with no activity and stays so until someone unarchives it, so `.github/workflows/keep-alive.yml` reads one row every three days with a read-only token (running since 2026-12-07). The code speaks libSQL since 2026-12-07 (PLAN §9, step 8), and Turso was loaded that day. PLAN §4.5 records the Neon reasoning this replaces. |
+| Turso for the database, on its free plan, replacing Neon | Khalid, 2026-12-06, after weighing Cloudflare D1, Supabase and staying on Neon. It is SQLite (libSQL), reached over HTTP from Vercel's functions and from the CLI, and it lives in Frankfurt (`aws-eu-central-1`), where Vercel's functions run too (`fra1`, set in `apps/web/vercel.json`; Khalid, 2026-12-06). A free database is archived after 10 days with no activity and stays so until someone unarchives it, so `.github/workflows/keep-alive.yml` reads one row every three days with a read-only token (running since 2026-12-07). The code speaks libSQL since 2026-12-07 (PLAN §9, step 8), and Turso was loaded and the site deployed that day. PLAN §4.5 records the Neon reasoning this replaces. |
 | GitHub Actions, not Vercel Cron | Vercel Hobby caps function duration at 60s; a full scrape exceeds it. PLAN §4.13. |
 | No realtime database | Nothing here is realtime. Plans change yearly, sections per semester. PLAN §4.5. |
 | Banner is captured by Khalid, never by Nahj | SAML + RSA two-step on every login, no unauthenticated endpoint. Khalid signs in and the listings arrive as dated files from a scraper he runs outside this repo, so no login state ever enters it. The capture tools are external, and Nahj gets no capture command (Khalid, 2026-12-07). PLAN §4.2. |
