@@ -80,9 +80,7 @@ and every write must end by checking `pragma_foreign_key_check` before it commit
 - **Department keys** are Banner's department codes, with CS, IS and IT as short codes.
 - **A rule that changes while a plan is current is overwritten**, as today. The raw snapshot
   keeps the old capture, and there is no table of past rules.
-
-## Still open for Khalid
-
-**What counts as a new plan.** Proposed: a report with a later stated year supersedes the
-current plan, and one with the same year refreshes it in place, except that a same-year report
-that adds or drops courses stops and asks. Or is every changed report a new plan?
+- **What counts as a new plan.** A report with a later stated year supersedes the current plan.
+  One with the same year updates it in place, except that a same-year report that adds or drops
+  courses stops and asks. The importer makes that call from `plan.stated_year`, so the schema
+  needs nothing more for it.

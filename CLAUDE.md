@@ -16,9 +16,11 @@ IS and IT each have their own set of courses, prerequisites and electives, and n
 on an admission year any more. The تجسير programmes are dropped. Prerequisites are stored per
 department, even where Banner's rule for a course the departments share is the same in all
 three. When the university publishes a new plan it replaces that department's current one, and
-the old plan is kept whole as history, never edited. The database moves from Postgres on Neon
-to Turso (libSQL, which is SQLite), and Khalid has the final say on its design and every schema
-in it.
+the old plan is kept whole as history, never edited. A new plan is a report with a later stated
+year. One with the same year updates the current plan in place, unless it adds or drops a
+course, and then the import stops and asks (2026-12-07). The database moves from Postgres on
+Neon to Turso (libSQL, which is SQLite), and Khalid has the final say on its design and every
+schema in it.
 
 This is in progress, step by step in `PLAN.md` §9, which says what each step waits on. Until
 the rework lands, the code still runs the cohort model: catalogs keyed on
@@ -546,6 +548,7 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 | Instructors' Banner ids and email addresses are never stored | The sections file carries both for every instructor, and Nahj has no use for either. `stripStaffIdentifiers` removes them before anything is written, raw snapshots included, and the normaliser never reads them. A name is all that is kept. |
 | The site never says who made it | The rule behind `USER_AGENT`, applied to everything Nahj publishes: no name, handle, repo link or contact address on any page, in any header, or in any URL a page makes the browser fetch. One exception, Khalid's of 2026-10-29: the Thmanyah fonts load from the jsDelivr URLs the house skill uses, which carry his GitHub handle, because the house face is not negotiable and its licence rules out serving it from the site. Nothing else may. |
 | `/plan` decides nothing and keeps nothing on a server | Every verdict on it is `verdict()` over `evaluate()`, and `apps/web/src/lib/plan.ts` only maps rule rows and ticks into them. A tick is "passed", the weakest pass (a D, which meets every 1447 minimum), or "taking now", a pass for next term only and marked so. Hours are the ticked courses' credits, a level is asked only where a rule reads one (none does yet), and ticks stay in localStorage per catalog, never in a URL. Khalid, 2026-10-29. |
+| Every elective gets a course profile | Khalid, 2026-12-07. Departmental, college free and university electives alike, so 54 courses in the CS plan alone, not the 16 the early documents counted. |
 
 ---
 
@@ -553,7 +556,7 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
 
 - The database design and every schema in it (2026-12-06): draft and propose, never decide.
   `packages/db/turso/` holds the schema he approved on 2026-12-07, a change to it is still
-  his, and its README ends with the question still open
+  his, and its README records what he has ruled on it
 - Elective scorer weights - they encode a judgement about what "good for this student" means
 - Whether a flagged prerequisite rule is correct - read it, do not guess it. The readings he
   has given for rules Banner prints without brackets live in `BANNER_RULINGS`, one course at a
@@ -566,9 +569,8 @@ holds that line: a later schedule or syllabus import leaves a course's Banner ru
   doctor keys and applied on every import. A ruling goes in that list only on his word. He has
   also ruled where such a person is filed: under the department their pages hold the most
   reviews in, a tie staying on the first page's. He named the department with the latest reviews
-  as well, but no capture carries a review's date, so only the count decides until one does.
-  Whether "latest" or "most" wins when they disagree is his to say. And on 2026-10-13, for
-  Banner's sections: a
+  as well, and ruled on 2026-12-07 that the count wins where the two disagree. And on
+  2026-10-13, for Banner's sections: a
   section's first-listed name that folds to exactly the name of an instructor Nahj holds is that
   instructor, and a name like no one's becomes an instructor of its own, with no department or
   college asserted. A name only similar to someone's (a score of 82 or more), or one whose parts

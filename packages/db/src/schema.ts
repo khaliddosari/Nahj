@@ -243,7 +243,7 @@ export const profileReviewState = pgEnum("profile_review_state", [
 ]);
 
 // Hand-curated course content. This is the moat: qeeem and unirate rate
-// professors, nobody describes what these 16 electives are actually like.
+// professors, nobody describes what these electives are actually like.
 export const courseProfile = pgTable(
   "course_profile",
   {

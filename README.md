@@ -293,7 +293,7 @@ order the capture lists profiles in.
 Someone with several pages is filed under the department those pages hold the most reviews in,
 which is where students actually rate them. Each page keeps the department it states, and a
 department another source set is never moved by a unirate import. Khalid also named the
-department with the latest reviews, which no capture records yet.
+department with the latest reviews, and has ruled that the count wins where the two disagree.
 
 ### Ratings are never blended
 

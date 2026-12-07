@@ -89,8 +89,8 @@ export interface UnirateCollision {
    * The department the person is filed under: whichever their kept and merged
    * pages hold the most reviews in, summed per department, with a tie staying
    * on the kept page's. Khalid's rule. Each page keeps stating its own. He
-   * also named the department holding the latest reviews, which no capture
-   * carries yet, so only the count decides.
+   * also named the department holding the latest reviews, and the count wins
+   * where the two disagree.
    */
   readonly department: string | null;
 }

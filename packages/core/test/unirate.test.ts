@@ -346,7 +346,7 @@ describe("the rulings Nahj ships with", () => {
 // Khalid: a person with several pages is listed under the department those
 // pages hold the most reviews in. Each page still states its own department;
 // this decides only which one the person is filed under. He also named the
-// department with the latest reviews, which no capture carries yet.
+// department with the latest reviews, and the count wins where they disagree.
 describe("the department a person with several pages is listed under", () => {
   function page(key: string, name: string, department: string, reviews: number) {
     return { doctor_key: key, name, department, overall_rating: "70%", reviews_count: reviews };

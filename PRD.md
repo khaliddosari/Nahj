@@ -39,7 +39,7 @@ it does not get built.
 
 | # | The question | What answers it | Deterministic? |
 |---|---|---|---|
-| Q1 | "Which of the 16 electives should I register in?" | Ranked eligible list, scored | Yes, scored; LLM writes the explanation |
+| Q1 | "Which electives should I register in?" | Ranked eligible list, scored | Yes, scored; LLM writes the explanation |
 | Q2 | "Is this course hard?" | Difficulty / workload / weekly-hours from student reviews | Yes |
 | Q3 | "Can I take these two together, or is that too much?" | Pair-load score from curated profiles + review workload | Yes |
 | Q4 | "Who usually teaches this course?" | Instructor history per course per term | Yes |
@@ -105,11 +105,10 @@ These are testable rules, not slogans. Each one has an enforcement mechanism.
 
 ### In scope for v2.0
 
-- Public course pages for all CCIS electives (16 for CS, plus the equivalent sets for IS, IT, IST)
-  - Neither number nor list survived the 1447 plan. It shows **six** programmes, bachelor and
-    تجسير for CS, IS and IT, and no IST at all; and a CS student makes six separate choices
-    rather than one from sixteen, the departmental pool being 3 of 19. Whether IST still
-    exists and which pools Nahj advises on are both open, see PLAN §1.
+- Public course pages for every elective of CS, IS and IT
+  - Every pool counts, the university ones included, and each elective gets a profile (Khalid,
+    2026-12-07). This first read "16 for CS", which did not survive the 1447 plan: a CS student
+    makes seven separate choices out of 54 courses, see PLAN §1.
 - Cohort-versioned prerequisite graph, browsable and explainable
   - Shown for one cohort for now, students admitted in 1448, on the 1447 plan (§3).
 - Client-side "what can I take" - student ticks completed courses, gets eligibility, no account
@@ -249,8 +248,9 @@ program ──< catalog ──< catalog_requirement >── course
 ```
 
 A `catalog_requirement` row carries `kind` (`university_required`, `college_required`,
-`program_required`, `program_elective`, `free_elective`) and `level`. Electives are
-`kind = 'program_elective'`, which is how "the 16" is derived rather than hardcoded.
+`program_required`, `program_elective`, `free_elective`) and `level`. Electives are the courses
+of a catalog's elective pools (`elective_pool`), whatever kind a pool is, so the list is derived
+rather than hardcoded.
 
 ### 7.2 Prerequisites are boolean expressions with provenance
 
@@ -442,14 +442,14 @@ graph, and N instructors matched across two rating sites.
 ### S3 - Get the data that does not exist
 
 **Entry** S2 deployed. **This stage is mostly not code.**
-**Estimate** ~3 weeks, mostly waiting on humans
+**Estimate** ~3 weeks, mostly waiting on humans, made when the electives were thought to be 16
 
 | Deliverable | Done when |
 |---|---|
 | `course_profile` + `course_profile_revision` schema, admin write path, and validator | Writing a profile through the intake form or the admin view creates a revision row and rejects malformed input |
-| LLM drafting pass: official course spec PDF → draft profile | 16 drafts exist, all `review_state: llm_draft`, cost < $0.50 total |
+| LLM drafting pass: official course spec PDF → draft profile | Every elective has a draft, all `review_state: llm_draft`, cost < $0.50 total |
 | A structured intake form (Google Form or a page on the site) | Live, linked, and shared |
-| **≥ 3 human respondents per elective** | 16 × 3 = 48 responses collected |
+| **≥ 3 human respondents per elective** | 3 responses for every elective: 162 for the CS plan's 54 alone |
 | Every profile promoted to `human_reviewed` | `SELECT count(*) FROM course_profile WHERE review_state='llm_draft'` returns 0 |
 | `pairs_well_with` / `pairs_badly_with` filled from respondent answers | |
 
@@ -463,7 +463,8 @@ getting this data if the form does not fill up.
 
 ### S4 - Eligibility, scoring, and the ticker
 
-**Entry** S3 has real profiles for at least 10 of the 16 electives.
+**Entry** S3 has real profiles for enough of the electives. The bar was 10 of 16, and with 54
+for CS it is Khalid's to set again (§11).
 **Estimate** ~2 weeks
 
 | Deliverable | Done when |
@@ -575,7 +576,7 @@ Non-commercial, so no revenue metric. What matters:
 | Metric | Target for v2.0 | How measured |
 |---|---|---|
 | Prerequisite correctness | **Zero** reported cases of "Nahj said I was eligible and registration rejected me" | Feedback link on every plan result |
-| Coverage | ≥ 14 of 16 electives at `human_reviewed` | SQL |
+| Coverage | Electives at `human_reviewed`. Was ≥ 14 of 16; with every elective profiled the number is Khalid's to set again (§11) | SQL |
 | Contribution | ≥ 30 approved student reviews | SQL |
 | Use during a registration window | ≥ 100 distinct `/plan` completions | Vercel Analytics (privacy-preserving, no cookies) |
 | Maintainer burden | < 2 hours per semester of manual work | Honest self-report |
@@ -609,9 +610,9 @@ To do, left open when term 144810's sections were linked to instructors on 2026-
    العريني (اللغة الانجليزية), تركية حمود المطير and تركيه المطيري (اللغة العربية والعلوم الاسلامية).
    `UNIRATE_SAME_PERSON` refuses a ruling between names that do not fold together, so merging
    any of them needs that decided first, and a way to record it.
-9. **"Latest" against "most" reviews.** A person listed in several departments is filed under
-   the one with the most reviews. The department with the latest reviews was named too, but no
-   capture records a review's date. If one ever does: which wins when they disagree.
+9. **Settled 2026-12-07: most reviews beats latest reviews.** A person listed in several
+   departments is filed under the one with the most reviews, even where another department's
+   reviews are later.
 
 To do, left open when Banner's prerequisite table became the source on 2026-10-13:
 
@@ -626,6 +627,11 @@ To do, left open when Banner's prerequisite table became the source on 2026-10-1
     Banner's coverage, in `prerequisite_coverage`, so the 41 of the 86 CS courses Banner states
     "none" for read as having none on every page and as available in `/plan`. A schedule or
     syllabus "none" is not recorded yet and still reads as not recorded.
+
+To do, left open when every elective was given a profile on 2026-12-07:
+
+13. **How many profiles are enough.** Two bars were set against 16 electives: S4 starts at 10
+    with real profiles, and v2.0 counts as covered at 14 `human_reviewed`. CS alone has 54.
 
 ---
 

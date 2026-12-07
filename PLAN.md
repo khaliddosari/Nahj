@@ -79,11 +79,10 @@ Nothing in §3 starts until every unchecked box here is ticked. Most take minute
   | المهارات التواصلية والشخصية | 1 | 4 | 2 |
   | متطلب جامعي ٥ | 2 | 4 | 4 |
 
-  PRD still says 16 in three places (Q1, the S4 entry condition, and the success metrics).
-  **Khalid to decide** which pools Nahj actually advises on before those are rewritten: the
-  19 departmental electives are clearly the product, the 13 free electives plausibly are, and
-  the university pools may be out of scope. The equivalent sets for IS and IT are in the same
-  document and parse the same way.
+  **Ruled 2026-12-07: every elective gets a profile**, in all seven pools, the university ones
+  included. That is 54 courses for CS alone, and the equivalent sets for IS and IT are in the
+  same document and parse the same way. How many profiles are enough to start S4, and to call
+  v2.0 covered, were counted against 16 and are Khalid's to set again (PRD §11).
 - [ ] **Confirm which admission cohorts are live.** As of Aug 2026 (≈ Safar 1448) that is likely 1444–1447 enrolled with 1448 incoming - **verify, do not assume.** The cohort list determines how many catalogs you build.
 
   **Answered for 1448:** there is no separate 1448 plan. Khalid confirms the department applies
@@ -220,14 +219,15 @@ Two things that are cheap now and expensive later:
 
 The only stage where the bottleneck is people. Run it as a campaign, not a task:
 
-1. Draft all 16 from the official course-spec PDFs with one cheap LLM pass. Total cost ~$0.02.
-   Mark everything `llm_draft`.
+1. Draft every elective from the official course-spec PDFs with one cheap LLM pass. About $0.05
+   for CS's 54. Mark everything `llm_draft`.
 2. Publish the course pages with the draft badge visible and a prominent "this is a draft -
    correct it" CTA. A visibly wrong draft attracts corrections far better than a blank page
    attracts submissions.
 3. Ask specific people directly. Broadcast requests to a group chat get ~2% response; a direct
    message to someone who took the course gets ~60%.
-4. Do not gate the site on this stage completing. Ship with 6 profiles and 10 empty states.
+4. Do not gate the site on this stage completing. Ship with the profiles there are, and an
+   honest empty state for every other elective.
 
 ### S4 - Scoring
 
@@ -380,13 +380,13 @@ A call that passes images against a `vision: false` model is a **type error**, n
 
 **Issue.** `course_profile` is the moat and it is empty. Professor ratings already exist on
 qeeem and unirate - scraping them adds convenience, not value. What nobody has written down
-is *what these 16 electives are actually like*. Without it Nahj is a nicer-looking mirror of
+is *what these electives are actually like*. Without it Nahj is a nicer-looking mirror of
 data students already have.
 
 | Option | Pros | Cons |
 |---|---|---|
-| **A. Structured intake form, 3 respondents per course** ✅ | Real experiential data. Multiple respondents dilute one person's bias. | 48 responses that do not exist yet. Slow. Depends on goodwill. |
-| **B. LLM drafts from the official course-spec PDFs, human approves** ✅ | Instant coverage of the *factual* layer: topics, credit hours, assessment weights. ~$0.02 for all 16. Citable. | Gets you nothing on difficulty, workload, or "is this professor's version harder" |
+| **A. Structured intake form, 3 respondents per course** ✅ | Real experiential data. Multiple respondents dilute one person's bias. | 162 responses, for CS alone, that do not exist yet. Slow. Depends on goodwill. |
+| **B. LLM drafts from the official course-spec PDFs, human approves** ✅ | Instant coverage of the *factual* layer: topics, credit hours, assessment weights. ~$0.05 for CS's 54. Citable. | Gets you nothing on difficulty, workload, or "is this professor's version harder" |
 | **C. Mine the Box materials** - slide counts, topic headings, project briefs | Reveals what is actually taught vs the official description | Student-maintained and out of date. Metadata only; do not host or redistribute. |
 | **D. Publish visibly-wrong drafts to bait corrections** ✅ | People correct errors far more readily than they fill blank forms. Well-documented behaviour. | Requires the draft badge to be genuinely prominent or you have published misinformation |
 | **E. Seed from your own experience, one author** | Fast, available today | One person's opinion presented as data. Fragile and unfalsifiable. |
@@ -395,8 +395,9 @@ data students already have.
 ✅ **B for the factual layer, A for the experiential layer, D as the acquisition tactic, F as
 the honest default for anything not yet covered.**
 
-Concretely: draft all 16 from spec PDFs (B), publish with the draft badge (D), direct-message
-three specific people per course (A), and never render a fabricated difficulty number (F).
+Concretely: draft every elective from spec PDFs (B), publish with the draft badge (D),
+direct-message three specific people per course (A), and never render a fabricated difficulty
+number (F).
 
 ---
 
@@ -451,7 +452,7 @@ taken on that operational chore.
 | Surface | Model | Tokens/call | Cost/call | $20 buys |
 |---|---|---|---|---|
 | Explanation prose over an already-ranked set | `deepseek-v4-pro` | ~3k in / 500 out | **$0.0017** | ~11,700 uncached |
-| Course profile drafting from spec PDF | `deepseek-v4-flash` | ~10k in / 1.5k out | **$0.0009** | one-off, ~$0.02 for all 16 |
+| Course profile drafting from spec PDF | `deepseek-v4-flash` | ~10k in / 1.5k out | **$0.0009** | one-off, ~$0.05 for CS's 54 |
 | Transcript OCR (S6, optional) | `gpt-5.6-luna` | ~4.5k in / 1.5k out | **$0.0014** | ~14,000 transcripts |
 
 With the context-hash cache, a student refreshing the page costs nothing. **Your time is the
@@ -736,9 +737,9 @@ case rather than each page: profiles that fold to one key and each state a depar
 person whatever the departments, filed under the department with the most reviews. All 161
 duplicate pages of the full run now merge and 30 people moved department. A page that states no
 department still waits, since it carries no evidence at all. He also named the department with
-the latest reviews; no capture records a review's date, so the count alone decides until one
-does, and which wins when the two disagree is his call. The trade is deliberate: two different
-people who share a name now share a page, each card still showing only its own figure (P3).
+the latest reviews, and ruled on 2026-12-07 that the count wins where the two disagree. The
+trade is deliberate: two different people who share a name now share a page, each card still
+showing only its own figure (P3).
 
 ---
 
@@ -953,7 +954,7 @@ Things that will bite. Most have no clean fix; they need awareness.
    it is that unparseable input is *visible* rather than dropped.
 
 3. **"16 electives" did not survive contact with reality.** Verified against the 1447 plan: CS
-   has 19 departmental electives choose-3, not 16, and that is one of six separate choices a
+   has 19 departmental electives choose-3, not 16, and that is one of seven separate choices a
    student makes. See the checklist in §1. The underlying warning stands for everything else
    in this document: different tracks, different years, and courses that are elective for one
    programme and required for another. Verify before hardcoding anything.
@@ -1010,7 +1011,7 @@ Nahj has three layers. They are not equally valuable.
 | **Cohort-versioned prerequisites + eligibility** | No. Genuinely scattered and genuinely hard. | **High.** This is the project. |
 | **What is actually taught / how hard is it** | No, only in people's heads | **High**, and entirely dependent on §4.4 succeeding |
 | **Professor ratings** | Yes - qeeem and unirate already do this | **Low.** Convenience only. |
-| **LLM recommendation** | No | **Medium at best**, and the flashiest part. With 16 courses and known eligibility, a scored list is 90% of the value and the prose is polish. |
+| **LLM recommendation** | No | **Medium at best**, and the flashiest part. With a few dozen courses and known eligibility, a scored list is 90% of the value and the prose is polish. |
 
 **Implication:** the ranking of stages in the PRD is deliberately the inverse of how exciting
 the parts are. If you find yourself building S6 during S1, that is the signal to stop.
@@ -1024,8 +1025,9 @@ expensive way.
 **The one-week test.** Before S0:
 
 1. Hand-write a single static page - one HTML file, no database, no pipeline - covering the
-   16 CS electives. For each: the official description, what it is actually like (your own
-   knowledge plus three friends'), typical instructors, prerequisites for the current cohort.
+   19 departmental CS electives. For each: the official description, what it is actually like
+   (your own knowledge plus three friends'), typical instructors, prerequisites for the current
+   cohort.
 2. Deploy it anywhere. GitHub Pages is free.
 3. Share it in the student group chats during or just before a registration window.
 4. Watch: do people open it? Share it onward? Correct it? Ask for more?
@@ -1041,7 +1043,7 @@ message might be).
 
 ### 6.3 Where this plan is probably wrong
 
-- **Sixteen courses is a very small number.** A well-maintained spreadsheet serves most of the
+- **Fifty-four courses is still a small number.** A well-maintained spreadsheet serves most of the
   need. The parts that genuinely justify software are (a) per-cohort prerequisite logic and
   (b) per-student eligibility. If you built *only* those two and hand-maintained everything
   else, you would capture most of the value for a fraction of the effort. That is a legitimate
@@ -1052,8 +1054,9 @@ message might be).
   respectable retreat, not a failure.
 - **The estimates are guesses.** "One week" for S0 assumes uninterrupted focus that a student
   with coursework does not have. Multiply by two or three and plan accordingly.
-- **S3 may simply not happen.** 48 form responses from volunteers is a real ask. If it stalls,
-  the honest move is to ship the factual layer alone (§4.4 option F) rather than to fabricate.
+- **S3 may simply not happen.** 162 form responses from volunteers, for CS alone, is a real
+  ask. If it stalls, the honest move is to ship the factual layer alone (§4.4 option F) rather
+  than to fabricate.
 
 ### 6.4 What would make this obviously worth building
 
@@ -1119,7 +1122,7 @@ A step that waits on Khalid does not start until he says so.
    Neon's project is in Frankfurt too, so the setting helps before the move as well as after it.
 4. **Draft the SQLite schema.** *Drafted 2026-12-06, approved by Khalid 2026-12-07.*
    `packages/db/turso/` holds it, tests that run it on libSQL in memory, and a README with what
-   it decides, what he has ruled and the one question still open.
+   it decides and what he has ruled.
 5. **Show an import on the site at once.** *Done 2026-12-06.* Every command that writes tells the
    deployed site through `/api/revalidate`, and `nahj site refresh` does it after a write no
    command made. Each held page is rebuilt on its next visit, and the hourly hold stays as the
@@ -1138,8 +1141,11 @@ A step that waits on Khalid does not start until he says so.
    and every query to the SQLite dialect, the migrator and `db:status` included, and `test:db`
    runs against a local libSQL file, so CI no longer needs a Postgres service.
 9. **Replace cohorts with departments.** *Waits on 8.* The `--cohort` flags, the `[cohort]`
-   routes and `apps/web/src/lib/cohort.ts` go. A plan import names a department and supersedes
-   its current plan, and every page reads each department's current plan.
+   routes and `apps/web/src/lib/cohort.ts` go. A plan import names a department, and every page
+   reads each department's current plan. What the import does with a report was ruled on
+   2026-12-07: a later stated year supersedes the current plan, the same year updates it in place,
+   and a same-year report that adds or drops courses stops and asks. Whether a student's ticks
+   carry over to a new plan is not decided, and is asked here.
 10. **Load Turso and deploy.** *Waits on 9.* README "Deploying" is rewritten for Turso: the
     imports from Khalid's machine, then Vercel.
 11. **Archive the 17 Postgres migrations.** *Waits on 10.* Khalid's choice of 2026-12-07 over
